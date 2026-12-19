@@ -11,11 +11,18 @@ fn word(number: u64) -> Waiting {
 
 #[test]
 fn room_for_one_passes_then_tells_in_order_without_touching_questions() {
+    // A change that takes no questions still passes its requester's words to its producer.
+    for route in [Route::Up, Route::None] {
+        room_for_one_passes_then_tells_in_order(route);
+    }
+}
+
+fn room_for_one_passes_then_tells_in_order(route: Route) {
     for stands in
         [Stands::Taken, Stands::Asked, Stands::Held { answer: b"Wait".as_slice().into(), question: 0, blocked: None }]
     {
         let mut questions = Questions {
-            route: Route::Up,
+            route,
             taken: 1,
             open: Box::new([Open {
                 asker: PRODUCER,

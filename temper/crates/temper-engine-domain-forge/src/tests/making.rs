@@ -690,6 +690,25 @@ fn dismissing_no_row_is_kept() {
     assert!(!requests.iter().any(|r| if let Request::Erase { .. } | Request::MarkedForges = r { true } else { false }));
 }
 #[test]
+fn dismissing_no_row_needs_an_owner_too() {
+    for role in [
+        None,
+        Some(jig_domain_people::Role::Observer),
+        Some(jig_domain_people::Role::Member),
+        Some(jig_domain_people::Role::Maintainer),
+    ] {
+        let mut d = kept();
+        let requests = dismiss(&mut d, &intent(), role);
+        answer(&d, MakeAnswer::Refused(MakeRefusal::NotOwner));
+        assert!(d.making(&intent().key).is_none());
+        assert!(!requests.iter().any(|r| if let Request::Erase { .. } | Request::MarkedForges = r {
+            true
+        } else {
+            false
+        }));
+    }
+}
+#[test]
 fn dismissing_a_running_row_refuses_and_leaves_it_unchanged() {
     for state in [
         MakingState::Waiting,

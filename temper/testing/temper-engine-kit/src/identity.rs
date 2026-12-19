@@ -6,8 +6,7 @@ use jig_domain_core::documents::{Watched, Window};
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
-use temper_engine_domain_forge::{self as forge_top, settings};
-use temper_engine_domain_world::kinds;
+use temper_engine_domain_forge as forge_top;
 
 /// The seed project.
 const PROJECT: u32 = 1;
@@ -54,39 +53,6 @@ impl D {
             kinds: Box::new([]),
         }));
         self.run_until_quiet();
-    }
-
-    /// The owner asks every landing of the project to wait for `distinct` approvals of people holding the role
-    /// numbered `role` (0 is the owner's): whether the root took the rule.
-    pub fn require_approvals(&mut self, role: u32, distinct: u32) -> bool {
-        let owner = self.world.signed_in.expect("deployment owner signed in");
-        let key = self.next_key();
-        let revision = kinds::revision(&self.world.store.rows);
-        let landing = settings::Value::Rule(settings::LandingRule {
-            sets: Box::new([]),
-            pattern: forge_top::GatePattern {
-                segments: Box::new([b"forge".as_slice().into()]),
-                last: forge_top::GateLast::Open(Box::new([])),
-            },
-            enforce: true,
-            ci: true,
-            up_to_date: true,
-            pull_request: true,
-            gates: Box::new([settings::RuleGate {
-                number: 1,
-                blocking: true,
-                freshness: forge_top::JudgeFreshness::Clean,
-            }]),
-            approvals: Box::new([settings::RuleApproval {
-                role,
-                people: distinct,
-                freshness: forge_top::JudgeFreshness::Clean,
-            }]),
-        });
-        let item = kinds::item(PROJECT, 0, 1, &landing);
-        self.world.send(kinds::change(owner, revision, key, Box::new([item])));
-        self.run_until_quiet();
-        kinds::revision(&self.world.store.rows) == revision + 1
     }
 
     /// The forge user asks changes of the pull in `words`, and the deployment hears of it.

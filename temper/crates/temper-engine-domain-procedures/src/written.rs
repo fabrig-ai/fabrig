@@ -121,8 +121,24 @@ fn room(size: u64, limit: u64) -> forge::WaysRefusal {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    reason = "tests build fixtures and compare texts with strings and vectors"
+)]
 mod tests {
     use super::*;
+
+    fn request(files: usize, text: usize) -> v1::WriteRequest {
+        let files = (0..files).map(|number| v1::WriteFile {
+            path: format!(".temper/ways/variant-{number}.toml").into_bytes().into(),
+            text: vec![b' '; text].into(),
+        });
+        v1::WriteRequest {
+            message: b"Change how work runs".as_slice().into(),
+            files: List::from_boxed(files.collect()),
+        }
+    }
 
     #[test]
     fn the_member_bound_counts_base64_not_the_worker_bytes() {
@@ -140,5 +156,37 @@ mod tests {
         let refused = parameter(&request, smaller).expect_err("one byte past the member room");
         assert_eq!(refused.faults, room(exact, smaller).faults);
         assert_eq!(refused.past, 0);
+    }
+
+    #[test]
+    fn files_past_the_write_job_or_the_members_room_are_refused_in_bytes() {
+        let text =
+            usize::try_from(temper_client_protocol_wire::v1::CEILINGS.batch_file_text).expect("a file bound") - 1;
+        let limit = u64::from(forge::jobs::write_request_room());
+        // How many files, each at the client's bound, and the room the member has: refused by the write job's room
+        // (true, counted in the worker's bytes), by the member's (false, in base64 text), or not at all.
+        for (files, member, refused_by) in
+            [(1, u64::MAX, None), (7, u64::MAX, None), (8, u64::MAX, Some(true)), (1, 100, Some(false))]
+        {
+            let request = request(files, text);
+            let size = request.measure(&v1::CEILINGS).expect("files within the worker's bounds");
+            let answer = parameter(&request, member);
+            let Some(by_job) = refused_by else {
+                assert!(u64::from(size) <= limit && answer.is_ok(), "{files} files: {size} of {limit}");
+                continue;
+            };
+            let expected = if by_job { room_words(u64::from(size), limit) } else { room_words(encoded(size), member) };
+            let refused = answer.expect_err("past the room");
+            assert_eq!((refused.faults, refused.past), (expected.faults, 0), "{files} files, room {member}");
+        }
+    }
+
+    fn encoded(size: u32) -> u64 {
+        u64::from(base64::encoded_len(base64::Alphabet::Standard, size).expect("bounded write request"))
+    }
+
+    fn room_words(size: u64, limit: u64) -> forge::WaysRefusal {
+        let words = format!(".temper/: the files to write hold {size} bytes, past the {limit} one change carries");
+        fault(words.into_bytes().into())
     }
 }

@@ -4,16 +4,15 @@ use super::super::super::{
     work_documents::{edit, record, save},
 };
 use super::{
-    delegate::{chat, close_handover, refuse_finish},
+    delegate::{chat, close_handover},
     milestone::{act, unadopted_milestone},
-    multiple::{GOALS, UNBUDGETED_GOALS, deliver_exit, deliver_milestone},
+    multiple::{GOALS, deliver_exit, deliver_milestone},
     *,
 };
 use forge_top::{CopyOfferState as State, LandRefusal};
 use jig_domain_contract::{recipes::WorkOrigin, settings::Budgets};
 use jig_domain_core::{Bound, Thing, Unbounded, Wait, WaitKind, WaitObject, documents, reads};
 use temper_client_protocol_wire::waits::{COPY_LANDING, THING_OFFER};
-use temper_protocol_temper_dir::{read_change, write_change};
 
 const GOAL_WAY: &[u8] = b"goal";
 const GOAL_PATH: &[u8] = b".temper/ways/goal.toml";
@@ -22,31 +21,7 @@ const GOAL_BUDGET: u64 = 700;
 const LAND_BUDGET: u64 = 105;
 const MILESTONE_BUDGET: u64 = 6_000;
 const ACCEPT: u8 = 185;
-const WORK_PROMPT: &[u8] = b"It lands nothing by itself.";
 const FIRST_PROMPT: &[u8] = b"First this lands at once; then the work starts. It lands nothing by itself.";
-
-fn stock_goal_chat() -> (World, u64, engine::Assignment) {
-    let mut world = world();
-    let (holder, run) = chat(&mut world);
-    (world, holder, run)
-}
-
-#[test]
-fn a_stock_goal_at_the_copy_base_starts_without_landing() {
-    let (mut world, holder, run) = stock_goal_chat();
-    let base = raw_commit(copy(&world, holder).base);
-    deliver_as(&mut world, &run, base, offer_facts(wire::FinishHook::Same, Some(GOAL_WAY), None));
-    assert!(copy(&world, holder).offer(1).expect("stock Goal offer").landing.is_none());
-
-    let before = world.root.deployment().tasks;
-    let answer = accept(&mut world, ACCEPT, accept_request(holder, 1));
-    let (goal, _) = work_started(&answer, None);
-    assert_eq!(goal, before + 1);
-    assert_eq!(world.root.deployment().tasks, goal, "only the goal was opened");
-    assert!(copy(&world, holder).change.is_none());
-    assert_eq!(first_turn(&mut world, goal).task, goal);
-    world.close();
-}
 
 fn land_first_world() -> World {
     goal_world(unadopted_milestone(), LAND_AT_ONCE)
@@ -85,63 +60,6 @@ fn a_goal_offer_pins_the_projects_landing_exit_past_the_base() {
     assert_eq!(landing.recipe, land.recipe);
     assert_eq!(landing.spend, Some(105));
     assert_eq!(landing.spend, land.spend);
-    world.close();
-}
-
-#[test]
-fn a_goal_offer_at_the_copy_base_has_no_preliminary_landing() {
-    let mut world = land_first_world();
-    let (task, run) = chat(&mut world);
-    let base = raw_commit(copy(&world, task).base);
-    let facts = wire::OfferFacts { wake: true, ..offer_facts(wire::FinishHook::Same, Some(GOAL_WAY), None) };
-    deliver_as(&mut world, &run, base, facts);
-    let offer = copy(&world, task).offer(1).unwrap();
-    assert!(offer.wake);
-    assert_eq!(offer.commit, offer.base);
-    assert_eq!(offer.landing, None);
-    assert_eq!(offer.prompt.as_ref(), WORK_PROMPT);
-    let before = world.root.deployment().tasks;
-    let (goal, _) = work_started(&accept(&mut world, ACCEPT, goal_call(task, 1)), None);
-    assert_eq!(goal, before + 1);
-    assert!(live_task(&world, goal).dependencies.is_empty());
-    assert_eq!(first_turn(&mut world, goal).task, goal);
-    assert!(copy(&world, task).change.is_none());
-    world.close();
-}
-
-#[test]
-fn a_changed_preliminary_landing_reoffers_the_same_goal_commit() {
-    let mut world = land_first_world();
-    let (task, run) = chat(&mut world);
-    let head = deliver_exit(&mut world, &run, GOAL_WAY, b"Checked edit");
-    let old = copy(&world, task).offer(1).unwrap().clone();
-    let revised = std::str::from_utf8(LAND_AT_ONCE).unwrap().replace("ci = false", "ci = true");
-    let revision = observe_revision(&mut world, &[(EXIT_FILE, revised.as_bytes())]);
-    assert!(revision > old.revision);
-    assert_eq!(
-        application(&mut world, 182, 182, Application::AcceptOffer(accept_request(task, 1))),
-        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
-            task,
-            offer: 1,
-            reason: forge_top::LandRefusal::RecipeChanged {
-                way: LAND.into(),
-                offered_revision: old.revision,
-                current_revision: revision,
-                again: Some(2),
-            },
-        }),
-    );
-    let again = copy(&world, task).offer(2).unwrap();
-    assert_eq!(again.way.as_deref(), Some(GOAL_WAY));
-    assert_eq!((again.commit, again.base, again.recipe_digest), (old.commit, old.base, old.recipe_digest));
-    assert_eq!(again.revision, revision);
-    assert_eq!(again.prompt.as_ref(), b"First this lands after CI; then the work starts. It lands nothing by itself.");
-    let old_landing = old.landing.unwrap();
-    let mut changed = read_change(&old_landing.recipe).unwrap();
-    changed.landing.ci = true;
-    assert_eq!(again.landing, Some(forge_top::OfferLanding { recipe: write_change(&changed), ..old_landing }));
-    assert_eq!(world.fake.branch(REPO_PATH, &run.workspace.repositories[0].copy.as_ref().unwrap().offer), Some(head));
-    assert!(copy(&world, task).change.is_none());
     world.close();
 }
 
@@ -426,48 +344,7 @@ fn a_red_preliminary_change_is_held_for_the_chat_while_its_goal_waits() {
     world.close();
 }
 
-#[test]
-fn a_budgetless_landing_reserves_nothing_and_failure_or_close_holds_the_goal() {
-    let land = land_with_ci().replace("budget = 1.05\n", "");
-    for failed in [false, true] {
-        let mut world = goal_world(unadopted_milestone().with_budgets_on().with_finish_job(), land.as_bytes());
-        let (holder, run) = chat(&mut world);
-        let branch = run.workspace.repositories[0].push.as_deref().unwrap();
-        let head = world.run_push_edit(&run, branch, b"chat.txt", b"Checked edit", 1);
-        let hook = if failed { wire::FinishHook::Other } else { wire::FinishHook::Same };
-        deliver_as(&mut world, &run, head, offer_facts(hook, Some(GOAL_WAY), None));
-        set_left(&mut world, 181, GOAL_BUDGET);
-        let change = world.root.deployment().tasks + 1;
-        let answer = accept(&mut world, ACCEPT, goal_call(holder, 1));
-        let (goal, _) = work_started(&answer, Some(change));
-        assert_eq!(live_task(&world, change).numbers.budget, 0);
-        assert_eq!(live_task(&world, goal).numbers.budget, GOAL_BUDGET);
-        assert_eq!(live_task(&world, goal).waiting_on.as_ref(), &[change]);
-        if failed {
-            refuse_finish(&mut world);
-        } else {
-            super::super::super::cancel_task_with_key(&mut world, change, 188);
-        }
-        for _ in 0..BOUND {
-            if matches!(live_task(&world, goal).phase, tasks::Phase::Held { why: tasks::Hold::Dependency(task), .. } if task == change)
-            {
-                break;
-            }
-            world.tick();
-        }
-        assert!(
-            matches!(live_task(&world, goal).phase, tasks::Phase::Held { why: tasks::Hold::Dependency(task), .. } if task == change)
-        );
-        assert!(!world.assigned.iter().any(|run| run.task == goal));
-        world.close();
-    }
-}
-
 fn offered_milestone() -> (World, forge_top::AcceptOffer, u64) {
-    offered_milestone_with(Budgets::On, GOALS)
-}
-
-fn offered_milestone_with(budgets: Budgets, file: &[u8]) -> (World, forge_top::AcceptOffer, u64) {
     let method = [b"takes = ['diff', 'words', 'documents']\n".as_slice(), GATHER].concat();
     let mut world = method_world(
         unadopted_milestone().with_budgets_on(),
@@ -479,37 +356,13 @@ fn offered_milestone_with(budgets: Budgets, file: &[u8]) -> (World, forge_top::A
             (b".temper/ways/milestone.toml", &method),
         ],
     );
-    set_budgets(&mut world, 178, budgets);
+    set_budgets(&mut world, 178, Budgets::On);
     let (holder, run) = chat(&mut world);
-    let documents = save(&mut world, &run, None, b"goals.md", file, edit(b"goals.md", wire::DocumentEdit::Added));
-    deliver_milestone(&mut world, &run, file);
+    let documents = save(&mut world, &run, None, b"goals.md", GOALS, edit(b"goals.md", wire::DocumentEdit::Added));
+    deliver_milestone(&mut world, &run, GOALS);
     let call =
         forge_top::AcceptOffer { budget: forge_top::OpenBudget::Amount(MILESTONE_BUDGET), ..accept_request(holder, 1) };
     (world, call, documents)
-}
-
-#[test]
-fn an_unbudgeted_milestone_refuses_before_opening_its_preliminary_landing() {
-    let (mut world, call, _) = offered_milestone_with(Budgets::Off, UNBUDGETED_GOALS);
-    set_budgets(&mut world, 181, Budgets::On);
-    world.drain_cut();
-    let standing = copy(&world, call.task).clone();
-    assert!(standing.offer(call.offer).unwrap().landing.is_some());
-    let before = world.root.deployment().tasks;
-    assert_eq!(
-        accept(&mut world, ACCEPT, call),
-        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
-            task: call.task,
-            offer: call.offer,
-            reason: LandRefusal::Words {
-                words: b"offer 1's goal `reads` has no budget: it was offered while budgets were off; the chat delivers it again".as_slice().into(),
-            },
-        })
-    );
-    world.drain_cut();
-    assert_eq!(world.root.deployment().tasks, before);
-    assert_eq!(copy(&world, call.task), &standing);
-    world.close();
 }
 
 #[test]

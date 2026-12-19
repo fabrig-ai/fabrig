@@ -1,12 +1,11 @@
 //! A goal's documents travel beside its code.
-use super::goal_branch::{GOAL_PLAN_LINE, assert_design_home, branch_tip, forge_hold};
+use super::goal_branch::{assert_design_home, branch_tip};
 use super::*;
 use jig_domain_contract::{
     ops::{MessageKind, Op},
     requests::ApplicationScope,
 };
 use jig_domain_core::test_access;
-use skein_forge::api::Read;
 use temper_protocol_worker_wire::v1 as wire;
 
 #[path = "work_documents/holdings.rs"]
@@ -281,9 +280,8 @@ fn correction_words(world: &World, task: u64, subscription: u64) -> Vec<&[u8]> {
         .collect()
 }
 
-/// Two corrections of the goal's documents reach a change's agent. A read between them hears each with its own
-/// commits and diff; unread, jig's inbox merges them and the newer alone stays (documents/README.md, 5).
-fn two_corrections(read_between: bool) {
+#[test]
+fn corrections_read_between_are_each_heard_and_wake_a_changes_agent_without_changing_its_snapshot() {
     let (mut world, designer, _) = goal_branch::running_stock_goal();
     let first = save(&mut world, &designer, None, CONTRACTS, CONTENT, edit(CONTRACTS, wire::DocumentEdit::Added));
     let producer = producer(&mut world, &designer);
@@ -303,16 +301,14 @@ fn two_corrections(read_between: bool) {
     change.cut = 231;
     let second = save(&mut world, &designer, Some(first), CONTRACTS, b"One review per change.\n", change);
     let mut heard: Vec<Vec<u8>> = Vec::new();
-    if read_between {
-        world.until(Until::Ready);
-        heard.extend(correction_words(&world, producer.task, subscription).into_iter().map(<[u8]>::to_vec));
-        world.scripted_read_inbox(&producer);
-        assert_eq!(
-            correction_words(&world, producer.task, subscription),
-            Vec::<&[u8]>::new(),
-            "read news leaves the inbox"
-        );
-    }
+    world.until(Until::Ready);
+    heard.extend(correction_words(&world, producer.task, subscription).into_iter().map(<[u8]>::to_vec));
+    world.scripted_read_inbox(&producer);
+    assert_eq!(
+        correction_words(&world, producer.task, subscription),
+        Vec::<&[u8]>::new(),
+        "read news leaves the inbox"
+    );
     let third = save(
         &mut world,
         &designer,
@@ -340,25 +336,11 @@ fn two_corrections(read_between: bool) {
     );
     world.until(Until::Ready);
     heard.extend(correction_words(&world, producer.task, subscription).into_iter().map(<[u8]>::to_vec));
-    if read_between {
-        assert_eq!(heard, [changed.as_bytes(), added.as_bytes()]);
-    } else {
-        assert_eq!(heard, [added.as_bytes()]);
-    }
+    assert_eq!(heard, [changed.as_bytes(), added.as_bytes()]);
     assert_eq!(goal_landing::ended(&world, ended.task).expect("the ended task").inbox, ended_inbox);
     assert!(live_task(&world, designer.task).inbox.iter().all(|word| word.words.as_ref() != changed.as_bytes()));
     assert_eq!(reader.start, Some(translate::commit(first)), "the assignment pins its own version");
     world.close();
-}
-
-#[test]
-fn corrections_read_between_are_each_heard_and_wake_a_changes_agent_without_changing_its_snapshot() {
-    two_corrections(true);
-}
-
-#[test]
-fn corrections_read_after_both_merge_into_the_newer_alone() {
-    two_corrections(false);
 }
 
 fn read_stale_save(world: &mut World, next: &engine::Assignment, commit: [u8; 32]) {
@@ -488,183 +470,5 @@ fn a_goal_designers_documents_settle_before_the_delivery_and_reach_its_next_runs
         ask_documents(&mut world, &producer, reading, &item.reference, Some(commit), [8; 32]),
         Some(refused(b"this task's attempt has no writable documents assignment"))
     );
-    world.close();
-}
-
-#[test]
-fn new_goals_record_documents_with_or_without_dot_goal_but_make_no_empty_ref() {
-    for project_plan in [false, true] {
-        let (mut world, request) = goal_branch::stock_goal_world();
-        if project_plan {
-            goal_landing::project_plan(&mut world);
-        }
-        world.forge_reads = Some(Vec::new());
-        let designer = goal_branch::assign_goal(&mut world, 92, request);
-        let branch = format!("temper/{}/g{}", designer.task, designer.task);
-        assert_eq!(forge_hold(&world, branch.as_bytes()).unwrap().dot_goal, forge_top::DotGoal::Documents);
-        assert!(
-            world
-                .forge_reads
-                .as_ref()
-                .unwrap()
-                .iter()
-                .all(|(_, read)| !matches!(read, Read::File { path, .. } if path.as_ref() == b".goal"))
-        );
-        park_with_documents(&mut world, &designer, forge_top::CopyLanding::Unchanged);
-        assert!(record(&world, designer.task).is_none());
-        assert!(world.store.rows.keys().all(|key| !matches!(key, Key::Forge(forge_top::Key::Writes(name)) if matches!(&name.what, forge_top::What::Branch(parts) if parts.first().is_some_and(|part| part.as_ref() == b"refs")))));
-        world.close();
-    }
-}
-
-#[test]
-fn a_restored_goals_hold_selects_its_plan_location() {
-    for ownership in [forge_top::DotGoal::Goal, forge_top::DotGoal::Project, forge_top::DotGoal::Unrecorded] {
-        let (mut world, request) = goal_branch::stock_goal_world();
-        let run = goal_branch::assigned_goal_with_ownership(&mut world, request, ownership);
-        if ownership == forge_top::DotGoal::Goal {
-            assert!(run.workspace.documents.is_none());
-            assert_design_home(&run, GOAL_PLAN_LINE);
-        } else {
-            let documents = run.workspace.documents.as_ref().expect("the old hold gains documents");
-            assert_eq!(documents.name.as_ref(), b"documents");
-            assert!(documents.writable);
-            assert_design_home(&run, &goal_line("documents"));
-        }
-        world.close();
-    }
-}
-
-fn handed_world(gate: Gate) -> (World, engine::Assignment, Box<[u8]>) {
-    let world = World::configured_limits(
-        true,
-        true,
-        true,
-        1000,
-        gate,
-        None,
-        goal_branch::with_goals(StoryLimits {
-            brief: Some(temper_limits_fixtures::small().root.brief),
-            result_bytes: Some(512),
-            ..StoryLimits::default()
-        }),
-    );
-    let mut world = goal_branch::method(world);
-    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    goal_branch::running_goal_in(world)
-}
-
-fn handed_change(world: &mut World, goal: &engine::Assignment, base: &[u8], value: &[u8]) -> u64 {
-    super::close_change::make_change(
-        world,
-        goal,
-        base,
-        b"",
-        Some(tasks::Parameter::Bytes { name: forge_top::routing::HANDED_DOCUMENTS, value: value.into() }),
-    )
-}
-
-#[test]
-fn a_malformed_handed_documents_parameter_refuses_the_change_start() {
-    let (mut world, goal, _) = handed_world(Gate::default());
-    let change = handed_change(&mut world, &goal, b"main", b"10:1a2b3c4d5e6f");
-    world.until(Until::Ready);
-    assert!(world.store.change(change).is_none());
-    let tasks::Phase::Held { source: Some(account), .. } = &live_task(&world, change).phase else {
-        panic!("a malformed parameter holds the start");
-    };
-    let tasks::HoldSource::Account { words, .. } = account.as_ref() else { panic!("a malformed parameter account") };
-    assert!(words.starts_with(b"malformed handed documents parameter 23: expected TASK:COMMIT"));
-    assert_eq!(world.assigned.len(), 1, "no producer starts");
-    world.close();
-}
-
-#[test]
-fn an_unsaved_documents_holding_survives_failure_and_settles_on_a_noop_delivery() {
-    let (mut world, first, _) = goal_branch::running_stock_goal();
-    await_report(&mut world, &first);
-    let file_too_large = forge_top::CopyLanding::Explained(forge_top::CopyPushFailure {
-        repository: None,
-        reason: forge_top::CopyPushReason::TooLarge,
-        diagnostic: forge_top::CopyDiagnostic { output: b"draft.md is past its bound".as_slice().into(), cut: 0 },
-    });
-    park_with_documents(&mut world, &first, file_too_large.clone());
-    let kept = record(&world, first.task).unwrap().unsaved_holding.as_ref().expect("first unsaved run is held").clone();
-    assert_eq!(kept.holding.generation, 1);
-    assert_eq!(kept.holding.state, forge_top::HoldingState::Delivered);
-    assert_eq!(kept.line.as_ref(), format!("Your documents weren't saved as run {} ended: draft.md is past its bound. They stay empty; the edits since weren't kept.", first.task).as_bytes());
-    let second = invite_next(&mut world, &first, 188);
-    let noop = wire::Ask::Documents(wire::DocumentsEnd {
-        landing: wire::DocumentsLanding::Unchanged,
-        phase: Some(wire::DocumentsSavePhase::Delivery),
-    });
-    assert_eq!(world.ask_worker((CHANNEL, second.task, second.attempt), &noop), Some(wire::Answer::Kept));
-    assert_eq!(
-        record(&world, first.task).unwrap().unsaved_holding.as_ref(),
-        Some(&kept),
-        "a save without receipt settles nothing"
-    );
-    world.scripted_read_inbox(&second);
-    assert!(matches!(record(&world, first.task).unwrap().unsaved_holding.as_ref().unwrap().holding.state,
-        forge_top::HoldingState::Heard { attempt, .. } if u64::from(attempt) == second.attempt));
-    assert_eq!(world.ask_worker((CHANNEL, second.task, second.attempt), &noop), Some(wire::Answer::Kept));
-    assert_eq!(
-        record(&world, first.task).unwrap().unsaved_holding.as_ref().unwrap().holding.state,
-        forge_top::HoldingState::Settled
-    );
-
-    park_with_documents(&mut world, &second, file_too_large.clone());
-    let third = invite_next(&mut world, &second, 189);
-    world.scripted_read_inbox(&third);
-    let owed = record(&world, first.task).unwrap().unsaved_holding.as_ref().unwrap().clone();
-    assert_eq!(owed.holding.generation, 2);
-    park_with_documents(&mut world, &third, file_too_large);
-    assert_eq!(
-        record(&world, first.task).unwrap().unsaved_holding.as_ref(),
-        Some(&owed),
-        "repeat failure keeps the same generation and receipt"
-    );
-    let fourth = invite_next(&mut world, &third, 190);
-    park_with_documents(&mut world, &fourth, forge_top::CopyLanding::Moved);
-    assert_eq!(
-        record(&world, first.task).unwrap().unsaved_holding.as_ref().unwrap().holding.state,
-        forge_top::HoldingState::Settled,
-        "a stale save is done once heard"
-    );
-    world.close();
-}
-
-#[test]
-fn a_final_push_failure_keeps_the_prior_save_until_the_run_ends() {
-    let (mut world, first, _) = goal_branch::running_stock_goal();
-    let version = save(&mut world, &first, None, CONTRACTS, CONTENT, edit(CONTRACTS, wire::DocumentEdit::Added));
-    let before = record(&world, first.task).unwrap().saved.clone();
-    let item = first.workspace.documents.as_ref().unwrap();
-    let next = world.worker_commit(version, CONTRACTS, b"Revised notes");
-    assert_eq!(
-        ask_documents(
-            &mut world,
-            &first,
-            item,
-            &item.reference,
-            Some(translate::commit(version)),
-            translate::commit(next)
-        ),
-        Some(wire::Answer::Admitted)
-    );
-    let request = wire::Ask::Documents(wire::DocumentsEnd {
-        landing: wire::DocumentsLanding::Failed,
-        phase: Some(wire::DocumentsSavePhase::RunEnd),
-    });
-    assert_eq!(world.ask_worker((CHANNEL, first.task, first.attempt), &request), Some(wire::Answer::Kept));
-    let waiting = record(&world, first.task).unwrap();
-    assert_eq!(waiting.saved, before, "a told final push leaves the prior outcome until the end");
-    assert!(waiting.unsaved_holding.is_none());
-    assert_eq!(waiting.head, Some(translate::commit(version)));
-    park_with_documents(&mut world, &first, forge_top::CopyLanding::Failed);
-    let ended = record(&world, first.task).unwrap();
-    assert!(ended.ending.is_none());
-    assert_eq!(ended.saved.as_ref().unwrap().outcome, forge_top::CopyLanding::Failed);
-    assert_eq!(ended.unsaved_holding.as_ref().unwrap().holding.generation, 1);
     world.close();
 }

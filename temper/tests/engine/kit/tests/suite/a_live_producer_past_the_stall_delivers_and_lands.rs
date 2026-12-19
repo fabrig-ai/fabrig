@@ -15,7 +15,7 @@ fn a_live_producer_past_the_stall_delivers_and_lands() {
     let change = d.work(&CHANGE, Ask::words("Add a file").file("slow.md", "late"));
     d.next(Who::Task(change), Act::Wait);
     d.run_until_quiet();
-    let stall = d.world().env.limits.forge.change_policy.stall;
+    let stall = d.limits().forge.change_policy.stall;
     d.pass(stall.saturating_add(Duration::from_secs(60)));
     assert_eq!(d.task(change).hold, None, "a live producer does not stall its change");
     d.resume(change);

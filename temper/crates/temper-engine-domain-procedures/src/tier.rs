@@ -285,3 +285,67 @@ mod report_tests {
         words.finish()
     }
 }
+
+#[cfg(test)]
+mod job_words_tests {
+    #![expect(
+        clippy::disallowed_types,
+        clippy::disallowed_methods,
+        clippy::disallowed_macros,
+        reason = "ordinary expectations compose test lines and text"
+    )]
+    use super::*;
+
+    // The task's words bound less its parameters' bytes: nine of these lines fit, and so does the remainder.
+    const ROOM: usize = 4000;
+    const TIP: [u8; 32] = [0xcd; 32];
+
+    fn job_lines(count: u8) -> Box<[u8]> {
+        let mut lines = List::uncapped();
+        for job in 0..count {
+            let mut name = vec![b'x'; 256];
+            name[0] = b'a'.saturating_add(job);
+            append(&mut lines, b"Judged run job ");
+            append(&mut lines, &name);
+            append(&mut lines, b": attempt 1 failed; read_ci what=job commit=");
+            append(&mut lines, &forge::commit_text(&TIP));
+            append(&mut lines, b" run=9 job=");
+            append(&mut lines, skein_lib::Decimal::of(u64::from(job)).as_bytes());
+            append(&mut lines, b" attempt=1\n");
+        }
+        lines.into_boxed()
+    }
+
+    fn projection(jobs: Box<[u8]>) -> forge::TierProjection {
+        forge::TierProjection { parts: Box::new([]), jobs, landing_tip: Some(TIP) }
+    }
+
+    #[test]
+    fn job_lines_past_the_task_words_ceiling_are_counted_after_the_whole_lines_that_fit() {
+        let existing: &[u8] = b"Tier slow run 1\nRepository: org/repo\n";
+        let words = compose(existing, &projection(job_lines(16)), ROOM).expect("bounded words");
+        assert!(words.len() <= ROOM, "{} bytes", words.len());
+        assert!(words.starts_with(existing));
+        let lines: Vec<&[u8]> = words.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()).collect();
+        let shown = lines.iter().filter(|line| line.starts_with(b"Judged run job ")).count();
+        assert!(shown > 0 && shown < 16, "{shown} job lines shown");
+        let tip = String::from_utf8(forge::commit_text(&TIP).into_vec()).expect("hex tip");
+        let remainder =
+            format!("and {} more job attempts; read_ci what=checks commit={tip}", 16_usize.saturating_sub(shown));
+        assert_eq!(lines.last().copied(), Some(remainder.as_bytes()));
+        // The lines kept are the oldest, whole.
+        for (at, line) in lines.iter().skip(2).take(shown).enumerate() {
+            assert_eq!(line.get(15), Some(&b'a'.saturating_add(u8::try_from(at).expect("few jobs"))));
+            assert!(line.ends_with(b" attempt=1"));
+        }
+    }
+
+    #[test]
+    fn job_lines_that_all_fit_leave_no_remainder_and_a_second_projection_adds_nothing() {
+        let projection = projection(job_lines(3));
+        let words = compose(b"Tier slow run 1\n", &projection, ROOM).expect("bounded words");
+        assert!(skein_lib::bytes::find(&words, b" more job attempts").is_none());
+        assert_eq!(words.split(|byte| *byte == b'\n').filter(|line| line.starts_with(b"Judged run job ")).count(), 3);
+        assert_eq!(compose(&words, &projection, ROOM).expect("bounded words"), words);
+    }
+}

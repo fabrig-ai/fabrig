@@ -205,6 +205,46 @@ fn stock_roles_offers_are_exact_and_within_their_bounds() {
     }
 }
 
+fn has(offered: &[smith_domain_run::HostTool], name: &[u8]) -> bool {
+    let mut found = false;
+    for tool in offered {
+        found |= tool.name.as_ref() == name;
+    }
+    found
+}
+
+#[test]
+fn a_charter_is_offered_the_settings_tools_only_when_it_holds_the_settings_family() {
+    use jig_domain_core::ToolFamilies;
+    use jig_domain_tasks::Tools;
+    let families = ToolFamilies::JIG;
+    let stock = crate::tests::room::stock_defaults();
+    let authority = Tools(stock.policies.get(&1).unwrap().policy.ceiling.tools.0);
+    assert_ne!(authority.0 & families.settings, 0, "the stock's owners may change the settings");
+    let offered = |charter: Tools| {
+        super::tools_for(Duration::from_secs(1), charter, authority, crate::calls::WorkTools::None, false)
+    };
+    let settings = [b"settings".as_slice(), b"propose_settings"];
+    let asking = offered(Tools(families.ask.0 | families.settings));
+    for name in [b"see".as_slice(), b"document", b"remember", b"propose_settings"] {
+        assert!(has(&asking, name), "the asking charter is offered {name:?}");
+    }
+    for (name, charter) in [("chat", None), ("ask-temper", Some(Tools(families.ask.0)))] {
+        let tools = match charter {
+            Some(tools) => tools,
+            None => {
+                let chat = stock.charters.iter().find(|charter| charter.name.as_deref() == Some(name.as_bytes()));
+                chat.expect("the stock chat charter").policy.tools
+            }
+        };
+        let tools = offered(tools);
+        assert!(!tools.is_empty(), "{name} is offered its other tools");
+        for name in settings {
+            assert!(!has(&tools, name), "no charter without the family: {name:?}");
+        }
+    }
+}
+
 #[test]
 fn every_declared_form_projects_its_whole_form() {
     for spec in declarations() {

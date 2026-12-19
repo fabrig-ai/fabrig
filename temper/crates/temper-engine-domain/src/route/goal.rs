@@ -282,3 +282,120 @@ pub(crate) fn ready(domain: &mut Domain, env: &Env<Limits>, read: crate::boundar
         },
     )));
 }
+
+#[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::disallowed_macros,
+    reason = "tests build fixtures and compare texts with iterators, strings and vectors"
+)]
+mod tests {
+    use super::gathering_reason;
+    use crate::route::forge_route::ChangeRefused;
+    use jig_domain_core_vocabulary::{people, tasks};
+    use temper_engine_step_kit::goal_hold;
+
+    const OWN: &str = "org/repo at 0123456789ab";
+    const POOL: &str = ", funded as allowed from your pool";
+
+    fn gathering(source: &str, revision: u64, words: &[u8], budget: people::Budget, spend: u64) -> super::Delegate {
+        let held = goal_hold::holder(Box::new([]));
+        let mut recipes = *held.recipes.expect("the goal's recipes");
+        recipes.name = b"milestone".as_slice().into();
+        recipes.source = source.as_bytes().into();
+        recipes.revision = revision;
+        let mut authority = held.authority;
+        authority.budget.spend = spend;
+        super::Delegate {
+            charter: None,
+            recipe: Some(b"milestone".as_slice().into()),
+            recipes: Some(Box::new(recipes)),
+            executor: tasks::Executor::Procedure {
+                connector: jig_domain_core_vocabulary::RECURRING,
+                code: jig_domain_core_vocabulary::GATHERING,
+            },
+            charter_scope: tasks::CharterScope::Project,
+            spec: tasks::Spec {
+                job: None,
+                asks: false,
+                words: words.into(),
+                parameters: Box::new([]),
+                inputs: Box::new([]),
+            },
+            contract: tasks::Contract::Report { words: 64 },
+            authority,
+            deadline: tasks::Deadline::Named,
+            llm: None,
+            symbolic_grants: Box::new([]),
+            dependencies: Box::new([]),
+            wake: None,
+            wake_mark: false,
+            tracked: None,
+            label: 0,
+            flags: tasks::Flags::PLAIN,
+            budget,
+        }
+    }
+
+    fn reason(member: &super::Delegate, bound: usize) -> Result<String, ChangeRefused> {
+        gathering_reason(member, bound).map(|words| String::from_utf8(words.into_vec()).expect("a text reason"))
+    }
+
+    #[test]
+    fn a_gatherings_reason_names_its_way_and_funding_and_trims_only_the_title() {
+        let allowed = || people::Budget::AsAllowed { cap: None };
+        let own = |words: &[u8], budget| gathering(OWN, 3, words, budget, 5_000);
+        let prefix = format!("Start `milestone` ({OWN}, revision 3) for ");
+        let title = "é".repeat(20);
+        let long = own(format!("{title}échangelog\nOther details").as_bytes(), allowed());
+        // The bound leaves room for twenty whole letters and half of a twenty-first.
+        let room = prefix.len() + POOL.len() + 41;
+        for (what, member, bound, expected) in [
+            (
+                "the first line of the words, as allowed",
+                own(b"Ship v2\nDecide which goals to add.\n", allowed()),
+                1024,
+                Ok(format!("{prefix}Ship v2{POOL}")),
+            ),
+            (
+                "a given amount names itself",
+                own(b"Ship v2", people::Budget::Named),
+                1024,
+                Ok(format!("{prefix}Ship v2, funded from your pool at the way's amount of 5000 microdollars")),
+            ),
+            (
+                "a carriage return ends the title",
+                own(b"Ship v2\r\nMore", allowed()),
+                1024,
+                Ok(format!("{prefix}Ship v2{POOL}")),
+            ),
+            (
+                "a stock way names its source and revision",
+                gathering("stock at temper-engine 1.2.3", 0, b"Ship v2", allowed(), 5_000),
+                1024,
+                Ok(format!("Start `milestone` (stock at temper-engine 1.2.3, revision 0) for Ship v2{POOL}")),
+            ),
+            (
+                "the title fills the room at a character boundary, the rest kept whole",
+                long.clone(),
+                room,
+                Ok(format!("{prefix}{}{POOL}", "é".repeat(20))),
+            ),
+            ("a title that fits is kept whole", long, room + 1000, Ok(format!("{prefix}{title}échangelog{POOL}"))),
+            (
+                "no room for the way and funding words refuses the read",
+                own(b"Ship v2", allowed()),
+                prefix.len() + POOL.len() - 1,
+                Err(ChangeRefused::Refusal(tasks::Refusal::Read)),
+            ),
+        ] {
+            let got = reason(&member, bound);
+            match (got, expected) {
+                (Ok(got), Ok(expected)) => assert_eq!(got, expected, "{what}"),
+                (Err(got), Err(expected)) => assert_eq!(format!("{got:?}"), format!("{expected:?}"), "{what}"),
+                (got, expected) => panic!("{what}: {got:?}, not {expected:?}"),
+            }
+        }
+    }
+}

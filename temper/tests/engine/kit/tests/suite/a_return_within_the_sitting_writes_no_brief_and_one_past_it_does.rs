@@ -10,17 +10,18 @@ use temper_engine_kit::{Ask, CHANGE, Duration, deploy};
 #[test]
 fn a_return_within_the_sitting_writes_no_brief_and_one_past_it_does() {
     let mut d = deploy();
-    d.enable_status_agent();
+    let owner = d.owner();
+    d.enable_status_agent(owner).expect("the owner turns the agent on");
     d.look();
     d.work(&CHANGE, Ask::words("Small fix"));
     d.pass(Duration::from_secs(29 * 60));
     d.look();
-    let within = d.status();
+    let within = d.status(owner);
     assert_eq!((within.written, within.writing), (None, false), "29 minutes is the same sitting: no run");
     assert_eq!((within.landed, within.main), (1, 1), "the landing is counted all the same");
     d.pass(Duration::from_secs(31 * 60));
     d.look();
-    let past = d.status();
+    let past = d.status(owner);
     assert!(past.written.is_some(), "the look past the sitting writes the brief");
     assert_eq!(past.points.len(), 2);
     assert!(!past.writing, "the run ended");

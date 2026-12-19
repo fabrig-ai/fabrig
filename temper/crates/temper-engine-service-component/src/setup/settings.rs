@@ -311,3 +311,21 @@ fn github_member(place: github::given::Place) -> &'static [u8] {
         | Place::Code => b"setup",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An App connected read-only is the person's own, shared with others: its webhook is left as GitHub has it,
+    /// where an App connected as usual has its hook repaired.
+    #[test]
+    fn a_read_only_app_leaves_its_hook_as_github_has_it_and_a_usual_one_repairs_it() {
+        let own = temper_limits_fixtures::small();
+        for (read_only, repaired) in [(true, false), (false, true)] {
+            let url = Box::from(b"https://temper.test/".as_slice());
+            let given = github(1, read_only, None, url, &own).expect("a usable GitHub setup");
+            assert_eq!(given.repair_hook, repaired, "read_only {read_only}");
+            assert!(!given.uninstall_strays, "a person's installations are kept, read_only {read_only}");
+        }
+    }
+}

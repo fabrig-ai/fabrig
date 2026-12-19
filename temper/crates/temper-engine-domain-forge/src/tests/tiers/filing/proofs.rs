@@ -148,6 +148,24 @@ fn a_whole_pass_proves_the_claim_with_its_run_and_test() {
 }
 
 #[test]
+fn a_whole_pass_reads_the_report_once_and_a_verdict_no_claim_waits_on_reads_none() {
+    let mut d = judging(failures(&[]));
+    claimed(&mut d, NEXT_TIP, &[TIER]);
+    let mut reads = Vec::new();
+    verdict(&mut d, &mut |_, read| {
+        reads.push(read.clone());
+        Ok(read_pass(read))
+    });
+    let artifacts = reads.iter().filter(|read| matches!(read, api::Read::Artifact { .. })).count();
+    assert_eq!(artifacts, 1, "{reads:?}");
+    let mut idle = judging(failures(&[]));
+    verdict(&mut idle, &mut |_, read| panic!("a verdict with no claim waiting reads nothing: {read:?}"));
+    let mut elsewhere = judging(failures(&[]));
+    claimed(&mut elsewhere, NEXT_TIP, &[SECOND]);
+    verdict(&mut elsewhere, &mut |_, read| panic!("a claim waiting on another tier asks this one nothing: {read:?}"));
+}
+
+#[test]
 fn a_failed_test_returns_the_finding_naming_the_run() {
     let mut d = judging(failures(&[TEST]));
     let number = claimed(&mut d, NEXT_TIP, &[TIER]);

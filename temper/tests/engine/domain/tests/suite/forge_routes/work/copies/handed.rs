@@ -1,9 +1,8 @@
 //! A chat hands files through its worker link and reads them through the store.
 use super::*;
 use engine::HandedFileResult;
-use jig_domain_core::reads::{Answer as TaskAnswer, Read as TaskRead, Why};
+use jig_domain_core::reads::{Answer as TaskAnswer, Why};
 use sha2::{Digest, Sha256};
-use skein_lib::List;
 use temper_engine_domain_world::{forge_routes::box_limits, starting::stock_defaults};
 
 const PIECE: usize = 65_536;
@@ -172,144 +171,20 @@ fn handed_bytes_stay_whole_across_restart_and_read_from_the_requested_offset() {
     let file = File::new(NAME, SIZE, 0x5c);
     assert_eq!(piece(&mut world, &run, &file, 0), wire::Answer::Kept);
     assert_eq!(piece(&mut world, &run, &file, PIECE), wire::Answer::Kept);
-    assert_eq!(kept(&world, run.task), [] as [&forge_top::HandedFileRecord; 0]);
+    assert_eq!(read(&mut world, run.task, 1, 0), Ok(HandedFileResult::Unknown), "a file is kept only whole");
     assert_eq!(piece(&mut world, &run, &file, PIECE * 2), handed(1));
-    assert_eq!(kept(&world, run.task)[0].sha256, file.sha256);
-    assert_eq!(pieces(&world, run.task, 1), file.bytes.chunks(PIECE).collect::<Vec<_>>());
 
     let incoming = File::new(b"b.bin", SIZE, 0xf2);
     assert_eq!(piece(&mut world, &run, &incoming, 0), wire::Answer::Kept);
     world.crash_restart(1);
     world.sign_in();
     assert_eq!(piece(&mut world, &run, &incoming, PIECE), refuse(ORDER));
-    assert_eq!(pieces(&world, run.task, 2), [] as [&[u8]; 0]);
     for from in [0, 7, PIECE, PIECE * 2, SIZE] {
         assert_eq!(read(&mut world, run.task, 1, from), Ok(expected_piece(&file, from)));
     }
     assert_eq!(read(&mut world, run.task, 1, SIZE + 1), Ok(HandedFileResult::Unknown));
     assert_eq!(read(&mut world, run.task, 2, 0), Ok(HandedFileResult::Unknown));
     keep(&mut world, &run, &incoming, 2);
-    world.close();
-}
-
-#[test]
-fn a_hand_checks_its_attempt_name_length_order_and_digest_before_numbering() {
-    let (mut world, run) = chat();
-    let file = File::new(NAME, SIZE, 0x55);
-    assert_eq!(hand(&mut world, run.task, run.attempt + 1, file.piece(0)), refuse(ATTEMPT));
-    for name in [b"".as_slice(), b".hidden", b"p/a", b"bad\xff", "bad\u{85}".as_bytes()] {
-        let invalid = wire::HandPiece { name: name.into(), ..file.piece(0) };
-        assert_eq!(hand(&mut world, run.task, run.attempt, invalid), refuse(NAME_WORDS));
-    }
-    let too_large = wire::HandPiece { size: world.env.limits.forge.chat_file_bytes + 1, ..file.piece(0) };
-    assert_eq!(hand(&mut world, run.task, run.attempt, too_large), refuse(b"larger than 196608 bytes"));
-    assert_eq!(piece(&mut world, &run, &file, PIECE), refuse(ORDER));
-    assert_eq!(piece(&mut world, &run, &file, 0), wire::Answer::Kept);
-    let replacement = File::new(b"new.bin", SIZE, 0x99);
-    assert_eq!(piece(&mut world, &run, &replacement, 0), wire::Answer::Kept);
-    assert_eq!(piece(&mut world, &run, &file, PIECE), refuse(ORDER));
-    assert_eq!(piece(&mut world, &run, &replacement, PIECE), wire::Answer::Kept);
-    let mut wrong = replacement.piece(2 * PIECE);
-    wrong.bytes[0] = 0;
-    assert_eq!(hand(&mut world, run.task, run.attempt, wrong), refuse(b"its bytes don't match its SHA-256"));
-    assert_eq!(kept(&world, run.task), [] as [&forge_top::HandedFileRecord; 0]);
-    assert_eq!(pieces(&world, run.task, 1), [] as [&[u8]; 0]);
-    keep(&mut world, &run, &File::new(b"empty", 0, 0), 1);
-    world.close();
-}
-
-#[test]
-fn a_turn_counts_both_the_new_file_and_the_files_it_already_handed() {
-    let (mut world, run) = chat();
-    let file_bound = usize::try_from(world.env.limits.forge.chat_file_bytes).expect("small file bound fits");
-    keep(&mut world, &run, &File::new(NAME, file_bound, 7), 1);
-    let remaining =
-        usize::try_from(world.env.limits.forge.chat_hand_bytes).expect("small turn bound fits") - file_bound;
-    assert_eq!(piece(&mut world, &run, &File::new(b"over.bin", remaining + 1, 8), 0), refuse(TURN));
-    keep(&mut world, &run, &File::new(b"at.bin", remaining, 8), 2);
-    assert_eq!(piece(&mut world, &run, &File::new(b"third", 0, 0), 0), refuse(TURN));
-    reply(&mut world, &run, engine::Parts::none());
-    let next = say(&mut world, run.task, NEXT);
-    keep(&mut world, &next, &File::new(b"first", 1, 4), 3);
-    world.close();
-}
-
-#[test]
-fn the_copy_watch_lists_newest_first_and_eviction_erases_the_oldest_bytes() {
-    for by_bytes in [false, true] {
-        let (mut world, run) = chat();
-        let large = usize::try_from(world.env.limits.forge.chat_file_bytes).expect("small file bound fits");
-        let length = if by_bytes { large } else { 1 };
-        let before = if by_bytes { 2 } else { 3 };
-        watch_copy(&mut world, run.task);
-        assert!(watched_copy(&mut world).handed_files.is_empty());
-        keep(&mut world, &run, &File::new(NAME, length, 1), 1);
-        assert_eq!(watched_copy(&mut world).handed_files.as_slice()[0].run, run.attempt);
-        world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher: COPY_WATCH }));
-        for number in 2..=before + 1 {
-            let previous = run_for(&world, run.task);
-            reply(&mut world, &previous, engine::Parts::none());
-            let next = say(&mut world, run.task, NEXT + u8::try_from(number).expect("a few turns"));
-            if number > before {
-                watch_copy(&mut world, run.task);
-                assert_eq!(watched_numbers(&mut world), (1..=before).rev().collect::<Vec<_>>());
-            }
-            keep(&mut world, &next, &File::new(b"new.bin", length, 2), number);
-        }
-        assert_eq!(watched_numbers(&mut world), (2..=before + 1).rev().collect::<Vec<_>>());
-        assert_eq!(
-            kept(&world, run.task).iter().map(|file| file.number).collect::<Vec<_>>(),
-            (2..=before + 1).collect::<Vec<_>>()
-        );
-        assert_eq!(pieces(&world, run.task, 1), [] as [&[u8]; 0]);
-        assert_eq!(read(&mut world, run.task, 1, 0), Ok(HandedFileResult::Dropped));
-        world.close();
-    }
-}
-
-fn run_for(world: &World, task: u64) -> engine::Assignment {
-    world.assigned.iter().rev().find(|run| run.task == task).expect("the chat's latest assignment").clone()
-}
-
-fn watched_numbers(world: &mut World) -> Vec<u64> {
-    watched_copy(world).handed_files.as_slice().iter().map(|row| row.number).collect()
-}
-
-#[test]
-fn a_reader_needs_task_visibility_and_a_free_piece_load_slot() {
-    const WAITING: ReplyTo = ReplyTo::new(Token::new(0x4851));
-    const ANOTHER: ReplyTo = ReplyTo::new(Token::new(0x4852));
-    let (mut world, run) = chat();
-    let file = File::new(NAME, PIECE + 9, 0xc3);
-    keep(&mut world, &run, &file, 1);
-    let owner = world.signed_in;
-    attention::sign_in_other(&mut world);
-    let TaskAnswer::None(why) = world.party_read(TaskRead::Task { task: run.task }) else {
-        panic!("an outside reader")
-    };
-    assert_eq!(read(&mut world, run.task, 1, 0), Err(why));
-    world.signed_in = owner;
-
-    world.held_file_reads = Some(Vec::new());
-    let loads = usize::try_from(world.env.limits.loads.loads).expect("stock load slots");
-    assert_eq!(loads, 2);
-    request(&mut world, run.task, 1, 0, WAITING);
-    request(&mut world, run.task, 1, u32::try_from(PIECE).expect("piece offset"), ANOTHER);
-    for _ in 0..BOUND {
-        if world.held_file_reads.as_ref().is_some_and(|held| held.len() == loads) {
-            break;
-        }
-        world.tick();
-    }
-    assert_eq!(read(&mut world, run.task, 1, PIECE), Err(Why::Busy));
-    let held = world.held_file_reads.take().expect("piece loads held");
-    assert_eq!(held.len(), loads);
-    for loaded in held {
-        world.send(loaded);
-    }
-    assert_eq!(answer(&mut world, &WAITING), Ok(expected_piece(&file, 0)));
-    assert_eq!(answer(&mut world, &ANOTHER), Ok(expected_piece(&file, PIECE)));
-    assert_eq!(read(&mut world, run.task, 1, PIECE), Ok(expected_piece(&file, PIECE)));
     world.close();
 }
 
@@ -338,39 +213,6 @@ fn a_closing_chat_refuses_hands_and_its_release_erases_kept_files() {
     assert!(world.root.forge().copy(run.task).is_none());
     assert_eq!(kept(&world, run.task), [] as [&forge_top::HandedFileRecord; 0]);
     assert_eq!(pieces(&world, run.task, 1), [] as [&[u8]; 0]);
-    world.close();
-}
-
-#[test]
-fn the_next_turn_hears_each_unhanded_file_and_the_overflow() {
-    let (mut world, run) = chat();
-    let unhanded = List::from_boxed(Box::new([
-        wire::Unhanded { name: b"d".as_slice().into(), why: wire::Unhand::NotRegular },
-        wire::Unhanded { name: b"e.bin".as_slice().into(), why: wire::Unhand::PastTurn },
-        wire::Unhanded {
-            name: b"f.txt".as_slice().into(),
-            why: wire::Unhand::Refused(wire::Unadmitted { words: b"try again".as_slice().into() }),
-        },
-    ]));
-    let saved = wire::Saved { repositories: List::with_capacity(0), documents: None, unhanded, unhanded_more: 2 };
-    let parts = temper_engine_service_vocabulary::translate::parts(None, Some(saved), None);
-    reply(&mut world, &run, parts);
-    let next = say(&mut world, run.task, NEXT);
-    let news: Vec<_> = next
-        .messages
-        .iter()
-        .map(|message| message.words.as_ref())
-        .filter(|words| words.starts_with(b"Not handed:") || words.starts_with(b"And "))
-        .collect();
-    assert_eq!(
-        news,
-        [
-            b"Not handed: d: not a regular file.".as_slice(),
-            b"Not handed: e.bin: past this turn's 2 files and 327680 bytes.",
-            b"Not handed: f.txt: try again.",
-            b"And 2 more files weren't handed.",
-        ]
-    );
     world.close();
 }
 

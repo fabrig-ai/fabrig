@@ -15,7 +15,7 @@ fn a_chat_defers_a_goals_question_until_another_goal_lands() {
     d.run_until_quiet();
     let milestone = d.accept_offer(chat, 1);
     let [a, b] = d.children(milestone)[..] else { panic!("two goals") };
-    d.goals_make(a, &[("store.md", "the layout")]);
+    d.commit_files(a, &[("store.md", "the layout")]);
     d.next(Who::Task(b), Act::Ask("Can I read the new layout?"));
     d.next(Who::Charter("chat"), Act::Steer(vec![Steer::Defer { until: a, words: "Wait until the layout lands" }]));
     d.next(Who::Charter("chat"), Act::Rest);

@@ -7,7 +7,7 @@ fn a_restored_box_with_no_new_handover_connects_after_its_second_read() {
     let mut d = deploy();
     let root = d.forgejo_user("root", true);
     let token = d.forgejo_token(root, "handover");
-    let forge = d.owned_box_forge_with_sign_in(Some(&token));
+    let forge = d.owned_box_forge(Some(&token), true);
     let Connection::Connected { id, login } = d.forge(forge).connection else { panic!("connected before the restart") };
     let reads = d.handover_reads(forge);
     d.restart();

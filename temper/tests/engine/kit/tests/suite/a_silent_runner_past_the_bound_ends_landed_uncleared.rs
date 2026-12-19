@@ -5,11 +5,14 @@
 //! The port drops the change row's state, the panel and the live tier task's words. It keeps what a person sees:
 //! the change is not ended before the bound and ends after it with the words of the bound, and the forge's run
 //! never ended.
-use temper_engine_kit::{Ask, CHANGE, Duration, deploy_silent_tier};
+use temper_engine_domain_world::tier_runs::Tier;
+use temper_engine_kit::{Ask, CHANGE, Duration, deploy_with};
 
 #[test]
 fn a_silent_runner_past_the_bound_ends_landed_uncleared() {
-    let mut d = deploy_silent_tier(60_000);
+    let mut d = deploy_with(|limits| limits.tier = Some(Tier { silent: true, ..Tier::default() }));
+    // The kit's home has no landing file of its own: the bound is the project's to say.
+    d.add_way(&[(b".temper/landing.toml", b"[landing]\nverification_bound_ms = 60000\n")]);
     let change = d.work(&CHANGE, Ask::words("Small fix").file("file", "small fix"));
     d.run_until_quiet();
     d.pass(Duration::from_secs(30));

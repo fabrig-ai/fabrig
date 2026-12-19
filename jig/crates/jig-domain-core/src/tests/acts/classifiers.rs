@@ -169,3 +169,59 @@ fn every_act_keeps_its_decision_admission() {
         check(act, decision, task, party, escalation, settings);
     }
 }
+
+#[test]
+fn a_runs_settings_proposal_is_decided_by_the_deployments_owners_alone() {
+    for (held, decided) in [
+        (people::Role::Observer, Err(people::Refusal::NotWaiting)),
+        (people::Role::Member, Err(people::Refusal::NotWaiting)),
+        (people::Role::Maintainer, Err(people::Refusal::NotWaiting)),
+        (people::Role::Owner, Ok(())),
+    ] {
+        let (mut core, limits) = make_tree();
+        let mut out = Queue::uncapped();
+        people::step(
+            &mut core.people,
+            &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
+            people::Event::Roles {
+                project: people::DEPLOYMENT,
+                holdings: Box::new([people::Holding { person: 1, role: held }]),
+            },
+            &mut out,
+        );
+        send_task(
+            &mut core,
+            &limits,
+            tasks::Event::Propose {
+                reply_to: ReplyTo::new(Token::new(104)),
+                proposal: tasks::Proposal {
+                    number: SETTINGS,
+                    proposer: 2,
+                    project: people::DEPLOYMENT,
+                    action: tasks::ProposalAction::Settings {
+                        projects: Box::default(),
+                        against: 1,
+                        items: Box::new([]),
+                    },
+                    reason: Box::new([]),
+                    as_holder: false,
+                    state: tasks::ProposalState::Pending {
+                        holder: tasks::ProposalHolder::Policy {
+                            project: people::DEPLOYMENT,
+                            kind: tasks::ProposalKind::Settings,
+                        },
+                        since: Wall::EPOCH,
+                        holding: None,
+                    },
+                },
+            },
+        );
+        for act in [Act::Accept, Act::Reject] {
+            assert_eq!(
+                crate::acts::proposal(&core, &limits, 1, act, Proposer::Task(2), SETTINGS, Wall::EPOCH),
+                decided,
+                "{held:?} {act:?}"
+            );
+        }
+    }
+}

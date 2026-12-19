@@ -10,27 +10,43 @@ use jig_domain_core::engine::application;
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 
+mod amend_producer;
 mod ask_dropped;
+mod branch_reads;
 mod call_room;
 mod cancel_stale;
+mod catch_up_refusals;
+mod change_tool_choices;
+mod changed_charter;
 mod close_delegate;
+mod closer_landing;
+mod completed;
+mod copy_marks;
+mod delegate_commits;
+mod delegate_running;
 mod due_ready;
+mod failure_notice;
 mod flake;
 pub(in crate::route) mod follows_waits;
+mod handed_documents;
 mod landing_end;
 mod limit_holds;
 mod optional_push;
 mod owner_answer;
 mod owner_ask;
 mod prepared;
+mod prepared_conflict;
 mod raised;
 mod reds;
 mod refused;
 mod release;
+mod repair_refusals;
 mod room;
 mod round_ends;
+mod saved_branches;
 mod settling;
 mod settling_due;
+mod subscription_room;
 mod taking;
 mod watch_names;
 mod written;
@@ -156,6 +172,32 @@ fn forge_news_is_numbered_by_the_engine_and_kept_in_the_task_inbox() {
     assert_eq!(word.kind, tasks::MessageKind::News { subscription, class: tasks::NewsClass::Kept });
     assert_eq!(word.words.as_ref(), kept);
     assert_eq!(domain.deployment().messages, word.number, "dropped news uses no number");
+}
+
+#[test]
+fn a_collaborators_permission_seeds_the_role_the_policy_maps_it_to() {
+    use jig_domain_contract::ops::party::PermissionRole;
+    use jig_domain_people as people;
+    use skein_forge::api::Permission::{Admin, None as Nobody, Read, Write};
+    let policy = [
+        PermissionRole { connector: 0, permission: 3, role: 3 },
+        PermissionRole { connector: 0, permission: 2, role: 1 },
+    ];
+    for (name, mappings, permission, role) in [
+        ("admin maps to the role the policy gives it", policy.as_slice(), Admin, Some(people::Role::Observer)),
+        ("write maps to the role the policy gives it", policy.as_slice(), Write, Some(people::Role::Maintainer)),
+        ("an unmapped read seeds no one", policy.as_slice(), Read, None),
+        ("no permission seeds no one", policy.as_slice(), Nobody, None),
+        ("an empty policy seeds no one", &[], Write, None),
+        (
+            "the first mapping of a permission wins",
+            [policy[1], PermissionRole { connector: 0, permission: 2, role: 0 }].as_slice(),
+            Write,
+            Some(people::Role::Maintainer),
+        ),
+    ] {
+        assert_eq!(super::seeded_role(mappings, permission), role, "{name}");
+    }
 }
 
 #[test]
@@ -2245,6 +2287,35 @@ fn a_finding_blame_mark_reaches_the_core_as_a_milestone_parts_mark() {
 }
 
 #[test]
+fn a_saved_milestone_row_marks_its_task_parts_once() {
+    use super::{Decision, Work, forge};
+    let (mut domain, env) = two_forges();
+    let row = forge::MilestoneRow {
+        project: 1,
+        task: 812,
+        name: b"Store shape".as_slice().into(),
+        last_landing: None,
+        ended: None,
+    };
+    let mut out = skein_lib::Queue::uncapped();
+    out.push(forge::Request::Save { read_afresh: None, release: None, record: forge::Stored::Milestone(row) });
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::outputs(&mut domain, &env, &mut decision, &mut out);
+    let mut marked = 0_u32;
+    while let Some(work) = domain.work.pop() {
+        if let Work::Connector(Connector(connector), Up::Parts(jig_domain_contract::parts::Up::Marked { tasks })) = work
+        {
+            assert_eq!(connector, domain.config.forge_connector);
+            for task in tasks.as_slice() {
+                assert_eq!(*task, 812, "a saved row marks only its milestone's parts");
+                marked += 1;
+            }
+        }
+    }
+    assert_eq!(marked, 1, "the milestone is marked once");
+}
+
+#[test]
 fn a_closer_figure_change_marks_the_goal_and_only_its_direct_milestone() {
     use super::{Decision, forge, forge_change};
     use jig_domain_contract::ops::AncestorContext;
@@ -3291,26 +3362,6 @@ fn repairs_without_control_is_refused_as_a_plan_member() {
     assert_eq!(words.as_ref(), b"change's landing, branch, name, after, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
 }
 
-#[test]
-fn repairs_naming_no_live_landing_is_refused() {
-    let (domain, env) = two_forges();
-    let repository = adopted(1);
-    let change = crate::ChangeCall { repairs: Some(SHA1), ..crate::ChangeCall::words(b"Fix".as_slice().into(), None) };
-    let Err(super::ChangeRefused::Words(words)) = temper_engine_domain_procedures::change::change_repairs(
-        &domain.forge,
-        &env,
-        &change,
-        &repository,
-        &repository.landing,
-    ) else {
-        panic!("unknown landing refused")
-    };
-    assert_eq!(
-        words.as_ref(),
-        b"repairs: abcdef0123456789abcdef0123456789abcdef01 is no live landing of temper's in org/repo."
-    );
-}
-
 fn start_repairs(digits: Option<&[u8]>) -> (bool, skein_lib::Queue<super::Work>, Option<super::forge::ChangeRow>) {
     let (mut domain, mut env) = two_forges();
     // forge, host, owner, repository, branch marker, main.
@@ -3855,6 +3906,10 @@ fn change_choice_world_with_producer_speeds(
     let mut review = chat.clone();
     review.number = 4;
     review.policy.model.name = b"review".as_slice().into();
+    let (mut chat, mut producer) = (chat, producer);
+    chat.name = Some(b"chat".as_slice().into());
+    producer.name = Some(b"producer".as_slice().into());
+    review.name = Some(b"review".as_slice().into());
     config.core.settings.models =
         Box::new([chat.policy.model.clone(), producer.policy.model.clone(), review.policy.model.clone()]);
     config.core.defaults.charters = Box::new([chat, producer, review]);
@@ -5724,6 +5779,44 @@ fn a_documents_subscribers_news_does_not_require_a_procedure_or_hold() {
         panic!("the subscription is handed to jig to admit")
     };
     assert!(words.starts_with(b"The goal's documents moved"));
+}
+
+#[test]
+fn each_unhanded_file_is_its_own_kept_message_to_its_chat() {
+    use super::{Work, forge, topics};
+    const HOLDER: u64 = 27;
+    const SUBSCRIPTION: u64 = 12;
+    let (mut domain, env, _) = change_start_fixture();
+    let mut out = skein_lib::Queue::with_capacity(2);
+    let said: [&[u8]; 2] = [b"Not handed: d: not a regular file.", b"And 2 more files weren't handed."];
+    for words in said {
+        out.push(forge::Request::News {
+            task: HOLDER,
+            subscription: SUBSCRIPTION,
+            topic: forge::Topic::Copy { holder: HOLDER },
+            news: forge::News::UnhandedFile { words: words.into() },
+            class: forge::Class::Kept,
+        });
+    }
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::outputs(&mut domain, &env, &mut decision, &mut out);
+    for expected in said {
+        let Some(Work::Connector(
+            Connector(0),
+            Up::Topics(topics::Up::News {
+                task: HOLDER,
+                subscription: SUBSCRIPTION,
+                class: tasks::NewsClass::Kept,
+                each: true,
+                words,
+                ..
+            }),
+        )) = domain.work.pop()
+        else {
+            panic!("each unhanded file is handed to jig on its own")
+        };
+        assert_eq!(words.as_ref(), expected);
+    }
 }
 
 fn report_tests() -> super::forge::ReceiptReport {

@@ -2,7 +2,6 @@
 use super::*;
 use jig_client::contract as c;
 use jig_domain_core::reads;
-use jig_domain_notes as notes;
 use serde_json::json;
 use skein_lib::{List, Writer};
 use smith_transcript::Record;
@@ -35,41 +34,6 @@ fn preferences(run: &engine::Assignment) -> Box<[u8]> {
     section.text
 }
 
-fn kept(world: &World) -> notes::Entry {
-    let entries: Vec<_> = world
-        .driver
-        .store
-        .rows
-        .values()
-        .filter_map(|row| {
-            if let engine::Record::Core(core::Record::Notes(notes::Record::Entry(entry))) = row
-                && entry.scope == (notes::Scope::Party { party: OWNER_PERSON })
-            {
-                Some(entry.clone())
-            } else {
-                None
-            }
-        })
-        .collect();
-    let [entry] = entries.as_slice() else { panic!("one preference: {entries:?}") };
-    assert_eq!(entry.description.as_ref(), LINE);
-    assert!(entry.body.is_empty());
-    entry.clone()
-}
-
-fn delete(entry: &notes::Entry) -> jig_domain_people::PartyIntent {
-    jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(0),
-        jig_domain_contract::ops::Op::EditNote {
-            name: entry.name,
-            change: Box::new(people::NoteChange::Delete { recalled: entry.revision }),
-            place: Box::new(jig_domain_contract::ops::NotePlace::People(people::NoteScope::Party {
-                party: OWNER_PERSON,
-            })),
-        },
-    )
-}
-
 fn read(world: &mut World, session: u64, query: reads::Read) -> reads::Answer {
     let reply_to = ReplyTo::new(Token::new(100));
     let start = world.driver.delivered.len();
@@ -87,62 +51,6 @@ fn read(world: &mut World, session: u64, query: reads::Read) -> reads::Answer {
             }
         })
         .expect("person's read answered")
-}
-
-#[test]
-fn nobody_reads_another_persons_lines() {
-    let mut world = remembering_world();
-    let q = world.member();
-    let people::Reply::SignedIn { person: member, .. } = *world.reply(11) else { panic!("Q signed in") };
-    let first = world.chat(ASK_TEMPLATE, world.owner, 20);
-    remember(&mut world, &first, "add");
-    let entry = kept(&world);
-    assert_eq!(
-        read(
-            &mut world,
-            q,
-            reads::Read::ScopedNotes {
-                scope: notes::Scope::Party { party: OWNER_PERSON },
-                description: None,
-                from: None,
-            }
-        ),
-        reads::Answer::None(reads::Why::Unknown)
-    );
-    let correction = jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(0),
-        jig_domain_contract::ops::Op::EditNote {
-            name: entry.name,
-            change: Box::new(people::NoteChange::Correct {
-                description: b"Q's correction".as_slice().into(),
-                body: Box::new([]),
-                references: Box::new([first.task]),
-                recalled: entry.revision,
-            }),
-            place: Box::new(jig_domain_contract::ops::NotePlace::People(people::NoteScope::Party {
-                party: OWNER_PERSON,
-            })),
-        },
-    );
-    for (key, ask) in [(21, correction), (22, delete(&entry))] {
-        world.ask(q, key, ask);
-        assert_eq!(world.reply(key), &people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)));
-        assert_eq!(kept(&world), entry, "Q changes none of P's line");
-    }
-    let other = world.chat(ASK_TEMPLATE, q, 23);
-    assert_ne!(other.task, first.task);
-    assert_eq!(world.driver.task(other.task).unwrap().requester, tasks::Party::Person(member));
-    assert_eq!(preferences(&other).as_ref(), b"None kept.\n");
-    let (body, error) = host_tool(
-        &mut world.driver,
-        &other,
-        1,
-        b"remember",
-        br#"{"action":"change","line":1,"text":"Q wants long answers."}"#,
-    );
-    assert!(error);
-    assert_eq!(body.as_ref(), b"remember: no line 1; the list is empty. Nothing changed.");
-    assert_eq!(kept(&world), entry);
 }
 
 fn projected(answer: &reads::Answer, query: &reads::Read) -> c::ReadValue {

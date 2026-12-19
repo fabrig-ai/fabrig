@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::sync::OnceLock;
 use temper_engine_domain as engine;
-use temper_engine_domain::{Key, Record};
+use temper_engine_domain::{Key, Limits, Record};
 use temper_engine_domain_world::forge_routes::{Snapshot, StoryLimits, World, box_limits};
 use temper_engine_domain_world::{protocol, starting, stock};
 use temper_engine_service_vocabulary::limits::land_bound;
@@ -21,16 +21,18 @@ use temper_engine_service_vocabulary::limits::land_bound;
 mod accepts;
 mod accounts;
 mod activity;
-mod adoption_rows;
 mod agents;
 mod approval;
 mod ask_proposals;
 mod ask_reaches;
-mod asking;
+mod asking_chats_of;
 mod authority;
 mod calls;
 mod cancel;
 mod catch_up;
+mod change_attention;
+mod chat_files;
+mod chat_list;
 mod chat_pages;
 mod choices;
 mod ci;
@@ -43,16 +45,13 @@ mod directors;
 mod dismissals;
 mod documents;
 mod early;
-mod finding_people;
 mod findings;
 mod follows;
 mod forgejo;
 mod gallery;
 mod github;
-mod github_setup;
 mod goals;
 mod granted;
-mod host_reads;
 mod identity;
 mod kept_keys;
 mod limits;
@@ -61,18 +60,16 @@ mod local;
 mod making;
 mod milestones;
 mod models;
+mod need_cards;
 mod notes;
 mod offers;
 mod open_chats;
 mod owners;
 mod palette;
-mod parts;
-mod person_cards;
 mod persons;
 mod plans;
-mod policy;
+mod project_page;
 mod project_repositories;
-mod proofs;
 mod questions;
 mod remembering;
 mod roles;
@@ -81,9 +78,8 @@ mod script;
 mod settings;
 mod settings_acts;
 mod settings_kinds;
-mod setup_rows;
 mod silent_ci;
-mod sittings;
+mod standing_offers;
 mod starts;
 mod status;
 mod steering;
@@ -96,58 +92,61 @@ mod words;
 mod workers;
 mod written;
 
-pub use accounts::{Kept, KeptSource, Provider, SourceKind};
-pub use ask_proposals::{Decision, chat_instructions};
-pub use ask_reaches::project_areas_item;
-pub use asking::{Facts, Member, Repository};
+pub use accounts::{AccountsShown, Kept, KeptSource, Provider};
+pub use ask_proposals::{Decision, chat_instructions, project_areas};
+pub use asking_chats_of::remember_change;
 pub use authority::Allow;
-pub use calls::{Called, ChatDocument};
+pub use calls::Called;
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
+pub use change_attention::ChangeAttention;
+pub use chat_files::{ChatFile, FILE_PIECE, FileState, Receipt, Sending};
+pub use chat_list::{ChatLine, ChatsWatch};
 pub use chat_pages::Made;
 pub use choices::{Heard as ResultHeard, Wanted, Whom};
 pub use close::deploy_closing;
-pub use delegation::CHECKED;
-pub use directors::{Bound, DIRECTED, Heard};
-pub use dismissals::{DismissAnswer, DismissalWatch, Dismissed, PersonFact, legacy_fact};
+pub use delegation::RoleMember;
+pub use directors::{CHECKED, DIRECTED, Heard};
+pub use dismissals::{DismissAnswer, DismissalWatch, Dismissed, PersonFact};
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};
-pub use follows::{FOLLOWING, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following};
-pub use github::{App, Browser, ForgeView};
+pub use follows::{
+    FOLLOWING, FollowOwner, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following,
+};
+pub use gallery::{BuiltEntry, built_gallery};
+pub use github::{App, Browser, CreateStep, FirstRow, FirstState, ForgeView, InstallationChange};
 pub use granted::Granted;
-pub use host_reads::moved_spec;
 pub use identity::Awaiting;
 pub use jig_domain_contract::ops::{Cadence, Op};
 pub use jig_domain_contract::settings::Budgets;
-pub use jig_domain_people::{NoteScope, Role};
+pub use jig_domain_people::{AccountChange, Proposer, Role};
 pub use link::{LinkAccountAnswer, LinkRefusal, Person};
 pub use local::LOCAL;
 pub use making::{MakeAsk, Making};
-pub use notes::{Note, Told, recall_note, write_note};
-pub use offers::Offer;
+pub use need_cards::NeedCard;
+pub use notes::{Note, Told, Whose, recall_note, write_note};
+pub use offers::{ChatPage, Offer};
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
-pub use parts::{Attention, Named, NeedNames, Part};
 pub use persons::Decided;
-pub use project_repositories::{IntoAsk, MakingFor};
-pub use proofs::{FindingKind, FindingProof, file_call, finding_refusal, proof_call, show_call, shown_proof};
+pub use project_page::Listed;
 pub use raw::{Permission, Pull};
-pub use remembering::{KeptLine, remember};
+pub use remembering::remember;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
-pub use settings_kinds::{charter_item, landing_rule_item, raw_application_item};
-pub use setup_rows::{CreateStep, FirstRow, FirstState};
-pub use sittings::Sitting;
+pub use settings::SettingShown;
+pub use settings_kinds::{charter_item, landing_rule_item};
 pub use skein_forge::api::Error as ForgeError;
+pub use standing_offers::{OffersWatch, StandingLine};
 pub use starts::deploy_staged;
 pub use status::Status;
 pub use steering::{Started, Steer, Steered};
-pub use temper_engine_domain::{CallAnswer, DocumentAction, DocumentOutcome, DocumentRefusal, Tool};
+pub use temper_engine_domain::{CallAnswer, FindingCall, RedCall, Tool};
 pub use temper_engine_domain_forge::{
-    AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
-    MakingState, ReachableAnswer, SetUpAnswer,
+    AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeRefusal, MakingState,
+    SetUpAnswer,
 };
-pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
-pub use ways::{WayLine, Ways, WaysPreview, deploy_unread};
-pub use welcome::{welcome_item, welcome_proposal, welcome_reset};
-pub use workers::{HostLine, WorkerLine};
-pub use written::deploy_writing;
+pub use tiers::{FAILING, PASSING, TierRun, deploy_ending_at_landing, deploy_tiered};
+pub use ways::{Viewed, WayLine, Ways, WaysPreview, WaysWatch, Writing, deploy_unread};
+pub use welcome::welcome_item;
+pub use workers::{DeploymentShown, HostLine, WorkerLine};
+pub use written::{deploy_writing, deploy_writing_with};
 
 /// The home repository of the seed project.
 const HOME_REPOSITORY: &str = "org/repo";
@@ -195,8 +194,6 @@ pub struct D {
     refusals: Vec<(u64, Vec<String>)>,
     /// The goals whose next close command settles nothing: it pushes no commit.
     quiet_closes: Vec<u64>,
-    /// The reports goals write as their notes before they start their changes.
-    reports: BTreeMap<u64, String>,
     /// The file a goal's repair commits when a held task escalates to it.
     repairs: BTreeMap<u64, (String, String, bool)>,
     /// What the triager's tries at a repair were answered, in order: the goal made, or the refusal's words.
@@ -205,24 +202,28 @@ pub struct D {
     escalated: Vec<u64>,
     /// The plan documents goals save before they start their changes, as (name, text).
     plans: BTreeMap<u64, (String, String)>,
+    /// The plan each goal last saved: the fake forge's commit of it and its text.
+    saved_plans: BTreeMap<u64, (u64, String)>,
     /// The calls the chats' runs made as they steered.
     steered: Vec<Steered>,
     /// What the standing roles' tool calls were answered.
     granted: Vec<Granted>,
     /// The host calls the runs made by `Act::Call`.
     called: Vec<Called>,
-    /// The facts the runs' reads were told, by `Act::Call` of a `See`.
-    reads: Vec<Facts>,
-    /// The way the next follow offered starts its changes in.
-    follow_way: Option<Box<[u8]>>,
+    /// What each chat's runs found of the files they received, as (chat, receipt).
+    received: Vec<(u64, chat_files::Receipt)>,
 }
 
 /// A task as its page shows it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TaskView {
     pub phase: PhaseLine,
+    /// The words the task was given, as the page shows them.
+    pub words: Box<[u8]>,
     /// The words of its result, once it has one.
     pub result: Option<Box<[u8]>>,
+    /// Whether the page cut the words of its result.
+    pub result_cut: bool,
     /// Whether it ended done, as against failed or cancelled.
     pub done: bool,
     pub spent: u64,
@@ -354,9 +355,10 @@ fn hello(world: &mut World, spend: u64, closing: bool) {
 }
 
 impl D {
-    /// The world itself, until the kit has a word for what a test needs.
-    pub fn world(&mut self) -> &mut World {
-        &mut self.world
+    /// The deployment's limits, as its engine runs them.
+    #[must_use]
+    pub fn limits(&self) -> &Limits {
+        &self.world.env.limits
     }
 
     fn over(world: World) -> D {
@@ -379,16 +381,15 @@ impl D {
             closing: false,
             refusals: Vec::new(),
             quiet_closes: Vec::new(),
-            reports: BTreeMap::new(),
             repairs: BTreeMap::new(),
             named: Vec::new(),
             escalated: Vec::new(),
             plans: BTreeMap::new(),
+            saved_plans: BTreeMap::new(),
             steered: Vec::new(),
             granted: Vec::new(),
             called: Vec::new(),
-            reads: Vec::new(),
-            follow_way: None,
+            received: Vec::new(),
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
         d
@@ -653,7 +654,9 @@ impl D {
         };
         TaskView {
             phase: page.chip.phase.clone(),
+            words: page.words.bytes.clone(),
             result: page.result.as_ref().map(ending_words),
+            result_cut: page.result.as_ref().is_some_and(ending_cut),
             done: matches!(page.result, Some(Ending::Done(_))),
             spent: page.budget.numbers.spent,
             budget: page.budget.numbers.budget,
@@ -726,6 +729,19 @@ impl D {
 }
 
 /// The words an ending carries: its report, its explanation or why it failed or was cancelled.
+fn ending_cut(ending: &Ending) -> bool {
+    match ending {
+        Ending::Done(value) => match value {
+            ResultValue::Approved { words, .. } => words.as_ref().is_some_and(|words| words.cut),
+            ResultValue::Report(words)
+            | ResultValue::Verdict { words, .. }
+            | ResultValue::Change { words, .. }
+            | ResultValue::Failure(words) => words.cut,
+        },
+        Ending::Failed(text) | Ending::Cancelled { reason: text, .. } => text.cut,
+    }
+}
+
 fn ending_words(ending: &Ending) -> Box<[u8]> {
     let words = |value: &ResultValue| match value {
         ResultValue::Approved { state, words } => {

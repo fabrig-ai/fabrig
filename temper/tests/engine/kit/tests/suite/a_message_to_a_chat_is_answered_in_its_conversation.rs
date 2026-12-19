@@ -5,7 +5,7 @@
 //! `chat::prepared_chat_answer_reaches_the_pages_task_watch` and the engine's half of
 //! `open_chat::an_open_chat_stays_live_takes_a_second_message_and_is_closed`.
 use jig_domain_core::documents::PhaseLine;
-use temper_engine_kit::{Act, Ask, CHAT, Who, deploy};
+use temper_engine_kit::{Act, Ask, CHAT, Duration, Who, deploy};
 
 #[test]
 fn a_message_to_a_chat_is_answered_in_its_conversation() {
@@ -27,7 +27,7 @@ fn a_message_to_a_chat_is_answered_in_its_conversation() {
     assert!(d.told(Who::Task(chat)).iter().any(|words| words.as_ref() == b"And then?"), "the run read the message");
     d.report_run(chat);
     assert!(idle(&d.task(chat).phase), "the chat waits for its person again");
-    d.close_chat(chat);
+    d.close_chat(chat, Duration::ZERO);
     d.run_until_quiet();
     assert!(matches!(d.task(chat).phase, PhaseLine::Ended), "closing the parked chat ended it");
     assert_eq!(d.runs(chat), 2, "closing a parked chat starts no turn");

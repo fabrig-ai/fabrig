@@ -192,6 +192,77 @@ fn copy_idle_time_and_landing_follow_the_home_file() {
     assert_eq!(d.after_landing(project).unwrap().wait, Wait::Landed);
 }
 
+/// Whether a home-file change tells jig exactly these idle bounds: (task, branch, span in seconds).
+fn told_idle_bounds(requests: &[Request], expected: &[(u64, &[u8], u64)]) -> bool {
+    use contract::resources::Up;
+    let mut count = 0_usize;
+    let mut found = 0_usize;
+    for request in requests {
+        if let Request::Up(contract::Up::Resources(Up::IdleBound { task, resource, bound: Some(bound) })) = request {
+            count = count.checked_add(1).expect("few requests");
+            let leaf = resource.path.last().expect("a branch leaf");
+            let seconds = bound.span.as_nanos() / 1_000_000_000;
+            if expected.contains(&(*task, leaf.as_ref(), seconds)) {
+                found = found.checked_add(1).expect("few requests");
+            }
+        }
+    }
+    count == expected.len() && found == expected.len()
+}
+
+/// A case: what it shows, the landing file taken, and the idle bounds jig is told.
+type Step<'a> = (&'a str, &'a [u8], &'a [(u64, &'a [u8], u64)]);
+
+#[test]
+fn a_shorter_home_file_idle_span_reaches_both_refs_of_each_copy_of_its_project_alone() {
+    const COPY: u64 = 8;
+    const OTHER_COPY: u64 = 9;
+    const GOAL: u64 = 10;
+    const SPAN: &[u8] = b"[landing]\ncopy_idle_ask_seconds = 3600\nwait = 'landed'\n";
+    const LATER: &[u8] = b"[landing]\ncopy_idle_ask_seconds = 3600\nwait = 'cleared'\n";
+    const DEFAULT: &[u8] = b"[landing]\nwait = 'landed'\n";
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    outputs(&mut d, Event::CatchUp);
+    fixtures::connect(&mut d);
+    let resource = |leaf: &[u8]| contract::resources::Name {
+        connector: 1,
+        path: Box::new([REPO.forge.to_be_bytes().into(), REPO.repository.to_be_bytes().into(), leaf.into()]),
+    };
+    for (task, leaf) in [
+        (COPY, &b"temper/7/p8"[..]),
+        (COPY, b"temper/7/o8"),
+        (OTHER_COPY, b"temper/9/p9"),
+        (OTHER_COPY, b"temper/9/o9"),
+        (GOAL, b"temper/10/g10"),
+    ] {
+        d.resource_taken(resource(leaf), fixtures::holder_context(task));
+    }
+    // Each ref of each copy is told the span; the goal's branch never is.
+    let both = |span: u64| {
+        [
+            (COPY, b"temper/7/p8".as_slice(), span),
+            (COPY, b"temper/7/o8".as_slice(), span),
+            (OTHER_COPY, b"temper/9/p9".as_slice(), span),
+            (OTHER_COPY, b"temper/9/o9".as_slice(), span),
+        ]
+    };
+    let shortened = both(3_600);
+    let default = both(259_200);
+    // (what the case shows, the landing file taken, the bounds jig is told).
+    let steps: [Step<'_>; 3] = [
+        ("a shorter span reaches both refs of every copy and no goal branch", SPAN, &shortened),
+        ("a file that leaves the span as it is tells jig nothing", LATER, &[]),
+        ("dropping the span returns the three days", DEFAULT, &default),
+    ];
+    for (round, (case, file, expected)) in steps.into_iter().enumerate() {
+        let commit = [20 + u8::try_from(round).expect("three rounds"); 32];
+        let requests = check_temper_dir::take_landing_file(&mut d, commit, file);
+        assert!(told_idle_bounds(&requests, expected), "{case}");
+    }
+}
+
 #[test]
 fn a_change_of_rules_is_judged_kept_and_held() {
     let mut d = stocked();
@@ -1231,4 +1302,100 @@ fn limits_are_judged_kept_restarted_and_reset_to_empty() {
     );
     restarted.keep_settings(&env(), 3, None, from_ref(&reset), &mut out);
     assert_eq!(restarted.setting(22, 0, 1), Some(&default));
+}
+
+#[test]
+fn a_revision_read_takes_the_value_before_its_next_overwrite() {
+    let project_triager = |owner| {
+        let value = Value::ProjectTriager(crate::settings::ProjectTriager { owner });
+        SizedValue { value, size: 1 }
+    };
+    let earlier = project_triager(crate::settings::AreaOwner::Role(0));
+    let later = project_triager(crate::settings::AreaOwner::Charter(2));
+    let mut d = stocked();
+    for (revision, value) in [(2, &earlier), (3, &later)] {
+        let asked = item(15, 1, 1, Edit::Set(value.clone()));
+        d.keep_settings(&env(), revision, None, from_ref(&asked), &mut Queue::uncapped());
+    }
+    for (revision, expected) in [(2, &earlier), (3, &later), (4, &later)] {
+        assert_eq!(d.revision_setting(15, 1, 1, revision), Some(expected), "revision {revision}");
+    }
+    // A reset leaves no current value, yet the revision that set one still reads it.
+    d.keep_settings(&env(), 4, None, &[item(15, 1, 1, Edit::Reset)], &mut Queue::uncapped());
+    assert_eq!(d.revision_setting(15, 1, 1, 3), Some(&later));
+    assert_eq!(d.revision_setting(15, 1, 1, 4), None);
+}
+
+#[test]
+fn a_run_confinement_list_is_kept_sorted_and_an_equal_list_in_another_order_is_the_same() {
+    let list = |projects: &[u32]| SizedValue {
+        value: Value::RunConfinement(projects.into()),
+        size: 4 + 4 * u32::try_from(projects.len()).unwrap(),
+    };
+    let at = |edit| item(24, 0, 1, edit);
+    let mut d = stocked();
+    d.give_settings_defaults(Box::new([Stock { kind: 24, scope: 0, number: 1, value: list(&[]) }]));
+    assert_eq!(d.run_confinement(), &[0_u32; 0]);
+    let set = at(Edit::Set(list(&[2, 1])));
+    assert_eq!(d.judge_settings(&BOUNDS, from_ref(&set)).as_ref(), &[Judged::Accept { size: 12, charter: None }]);
+    d.keep_settings(&env(), 2, None, from_ref(&set), &mut Queue::uncapped());
+    assert_eq!(d.run_confinement(), &[1, 2], "the kept list is in project order");
+    for (projects, expected) in [
+        (&[2, 1][..], Judged::Same),
+        (&[1, 2][..], Judged::Same),
+        (&[1][..], Judged::Accept { size: 8, charter: None }),
+    ] {
+        let again = at(Edit::Set(list(projects)));
+        assert_eq!(d.judge_settings(&BOUNDS, from_ref(&again)).as_ref(), &[expected], "{projects:?}");
+    }
+    // A reset returns the default list, while the revision that set the list still reads it.
+    d.keep_settings(&env(), 3, None, &[at(Edit::Reset)], &mut Queue::uncapped());
+    assert_eq!(d.run_confinement(), &[0_u32; 0]);
+    let Some(SizedValue { value: old, .. }) = d.revision_setting(24, 0, 1, 2) else {
+        panic!("the revision that set the list")
+    };
+    assert_eq!(old, &Value::RunConfinement([1, 2].into()));
+}
+
+#[test]
+fn erasing_a_project_erases_each_of_its_kinds_and_leaves_the_deployments_and_others() {
+    use crate::settings::{AreaOwner, ProjectTriager, StatusAgent};
+    const OTHER: u32 = 2;
+    // Each kind a project holds, with a value of its shape; the retired ones are kept as restored rows.
+    let triager = Value::ProjectTriager(ProjectTriager { owner: AreaOwner::Role(0) });
+    let status = Value::StatusAgent(StatusAgent { on: true });
+    let rows = [
+        (2, rule(false).value),
+        (4, Value::Landing),
+        (5, Value::Gates),
+        (6, Value::Questions),
+        (7, Value::Ways),
+        (15, triager),
+        (23, status),
+    ];
+    let mut d = stocked();
+    for (kind, value) in &rows {
+        for scope in [1, OTHER] {
+            let kept = item(*kind, scope, 1, Edit::Set(SizedValue { value: value.clone(), size: 1 }));
+            restore(&mut d, &kept, SettingSlot::Change);
+            restore(&mut d, &kept, SettingSlot::Replaced(2));
+        }
+    }
+    let deployment = item(1, 0, 2, Edit::Set(rule(true)));
+    restore(&mut d, &deployment, SettingSlot::Change);
+    let mut out = Queue::uncapped();
+    d.erase_project_settings(1, &mut out);
+    for (key, _) in &d.setting_rows {
+        assert_ne!(key.scope, 1, "{key:?} of the erased project remains");
+    }
+    for (kind, _) in &rows {
+        for slot in [SettingSlot::Change, SettingSlot::Replaced(2)] {
+            assert!(
+                d.setting_rows.contains_key(&SettingKey { kind: *kind, scope: OTHER, number: 1, slot }),
+                "kind {kind} of another project stays"
+            );
+        }
+    }
+    assert_eq!(d.setting_rows.get(&key(&deployment, SettingSlot::Change)), Some(&deployment.edit));
+    assert_eq!(out.len(), u32::try_from(rows.len() * 2).unwrap(), "one erase for each row of the project");
 }

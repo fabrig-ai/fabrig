@@ -155,6 +155,24 @@ fn the_first_unauthorized_of_a_generation_renews_and_the_second_needs_sign_in() 
     assert_eq!(world.domain.next_deadline(), None);
 }
 #[test]
+fn an_unauthorized_key_is_refused_at_once_and_a_program_logins_notice_is_ignored() {
+    use jig_accounts_world::{ALICE, LIMITS, PROVIDER, account, program, provider, providers, source};
+    for (row, kind, held) in
+        [(source(5, 7, 0, Kind::Key), Kind::Key, Some(Held::Refused)), (program(5, 7, 0, b"prog"), Kind::Program, None)]
+    {
+        let mut world = World::with_start(
+            LIMITS,
+            providers(vec![provider(PROVIDER, true, true)]),
+            &[account(5, PROVIDER, ALICE, b"alice"), row],
+        );
+        world.step(Event::Want);
+        let out = world.step(Event::Unauthorized { account: 7, generation: 3 });
+        let name: Box<[u8]> = if kind == Kind::Program { b"prog".as_slice().into() } else { Box::new([]) };
+        let record = Stored::Source { account: 5, number: 7, place: 0, kind, name, held };
+        assert_eq!(out.contains(&Request::Save { record }), held.is_some(), "{kind:?}: {out:?}");
+    }
+}
+#[test]
 fn an_unauthorized_generation_already_renewed_asks_nothing() {
     let mut world = granted();
     world.step(Event::Unauthorized { account: ANALYST, generation: 4 });

@@ -129,3 +129,6 @@ pub fn directory_index(repositories: &[ForgeRepository]) -> u64 {
     let names = super::repository_names(repositories);
     forge::routing::directory_index(b"documents", names.as_slice())
 }
+
+#[cfg(test)]
+mod tests;

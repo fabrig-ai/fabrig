@@ -1,10 +1,7 @@
-//! A head already behind takes its base before CI.
-use super::early_start::{make, observe_push, push, stop};
+//! The goal fixture and helpers for a head behind its base. Its rules are the forge's unit tests: a green head waits
+//! for its turn and a rule not asking an update sends none (`update_turn`, `update_facts`).
 use super::goal_branch::branch_tip;
-use super::light_rules::change_row;
-use super::reviews::next_assignment;
 use super::*;
-use temper_engine_domain_forge_change as change;
 
 const STEPS: u32 = 1000; // A full landing with fresh reads and hold release.
 
@@ -91,76 +88,4 @@ pub(super) fn status(world: &mut World, head: u64, state: raw::Check) {
 pub(super) fn move_base(world: &mut World, branch: &[u8]) -> u64 {
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", branch, b"other", b"base moved", 1)
         .expect("base moved after the producer pushed")
-}
-
-pub(super) fn assert_landed(world: &mut World, task: u64, head: u64, updates: u32) {
-    for _ in 0..STEPS {
-        world.tick();
-        if matches!(change_row(world, task).change.state, change::State::Landed { .. }) {
-            break;
-        }
-    }
-    let row = change_row(world, task);
-    assert!(matches!(row.change.state, change::State::Landed { .. }), "{row:?}");
-    assert_eq!(row.change.updates, updates);
-    assert!(world.writes.iter().any(|write| matches!(write,
-        skein_forge::api::Write::Merge { head: merged, .. } if *merged == translate::commit(head))));
-}
-
-#[test]
-fn a_green_head_behind_its_base_keeps_its_result_until_its_turn() {
-    let (mut world, goal, branch, main) = goal_world(true);
-    let task = make(&mut world, &goal, b"Add green change", &[]);
-    let producer = next_assignment(&mut world, 1);
-    let head = push(&mut world, &producer, main, b"change");
-    observe_push(&mut world, &producer);
-    finish(&mut world, &producer);
-    for _ in 0..STEPS {
-        world.tick();
-        if change_row(&world, task).pull.is_some()
-            && matches!(change_row(&world, task).change.state, change::State::Checking { .. })
-        {
-            break;
-        }
-    }
-    assert!(matches!(change_row(&world, task).change.state, change::State::Checking { .. }));
-    status(&mut world, head, raw::Check::Passed);
-    for _ in 0..STEPS {
-        world.tick();
-        assert_eq!(change_row(&world, task).change.updates, 0);
-        if matches!(change_row(&world, task).change.state, change::State::Queued { .. }) {
-            break;
-        }
-    }
-    assert!(
-        matches!(change_row(&world, task).change.state, change::State::Queued { .. }),
-        "{:?}",
-        change_row(&world, task)
-    );
-    move_base(&mut world, &branch);
-    for _ in 0..STEPS {
-        world.tick();
-        if change_row(&world, task).change.updates != 0 {
-            break;
-        }
-    }
-    assert_eq!(change_row(&world, task).change.updates, 1);
-    assert!(matches!(change_row(&world, task).change.state, change::State::Updating { .. }));
-    assert!(change_row(&world, task).change.owns_turn);
-    stop(&mut world, &goal);
-}
-
-#[test]
-fn a_head_behind_under_rules_asking_no_update_is_not_updated() {
-    let (mut world, goal, branch, main) = goal_world(false);
-    let task = make(&mut world, &goal, b"Add unchecked change", &[]);
-    let producer = next_assignment(&mut world, 1);
-    let head = push(&mut world, &producer, main, b"change");
-    status(&mut world, head, raw::Check::Pending);
-    move_base(&mut world, &branch);
-    observe_push(&mut world, &producer);
-    finish(&mut world, &producer);
-    assert_landed(&mut world, task, head, 0);
-    assert!(!world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Update { .. })));
-    stop(&mut world, &goal);
 }

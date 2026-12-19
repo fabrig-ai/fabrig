@@ -5,7 +5,7 @@
 //! A port of `work/copies/delegate/judgement.rs`'s `closing_a_copy_cancels_the_card_and_passes_the_original_question_to_its_person`.
 //! The port drops the card's record, the commit that erased it and the copy's closed state: it reads Needs you
 //! before and after the close, the question as its page shows it, and the file in main once the change lands.
-use temper_engine_kit::{Act, Ask, CHAT, NeedKind, Who, deploy};
+use temper_engine_kit::{Act, Ask, CHAT, Duration, NeedKind, Who, deploy};
 
 #[test]
 fn closing_a_copy_passes_its_open_question_to_its_person() {
@@ -21,7 +21,7 @@ fn closing_a_copy_passes_its_open_question_to_its_person() {
     let needs = d.needs();
     let [card] = needs.as_slice() else { panic!("one need: {needs:?}") };
     assert_eq!(card.kind, NeedKind::Card, "the chat asks its person by a card");
-    d.close_chat(chat);
+    d.close_chat(chat, Duration::ZERO);
     d.run_until_quiet();
     let needs = d.needs();
     let [need] = needs.as_slice() else { panic!("one need: {needs:?}") };

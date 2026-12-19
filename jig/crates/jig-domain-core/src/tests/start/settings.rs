@@ -87,7 +87,9 @@ fn stored_policy_names_and_project_counters_are_writers_rules() {
 
 #[test]
 fn stored_policy_byte_and_template_bounds_refuse_without_failing_the_restart_script() {
-    for templates in [false, true] {
+    // A project's stored policy past the byte bound or the template bound refuses its project; at the byte
+    // bound it is admitted.
+    for (templates, over) in [(false, true), (true, true), (false, false)] {
         let (mut core, mut env) = loaded();
         let mut value = policy();
         if templates {
@@ -100,9 +102,14 @@ fn stored_policy_byte_and_template_bounds_refuse_without_failing_the_restart_scr
                 deadline: None,
             }]);
         } else {
-            env.limits.policy_bytes = people::policy_bytes(&value).expect("policy bytes") - 1;
+            let bytes = people::policy_bytes(&value).expect("policy bytes");
+            env.limits.policy_bytes = if over { bytes - 1 } else { bytes };
         }
-        assert!(!core.restore_policy(&env.limits, 1, "Project".into(), value));
+        assert_eq!(core.restore_policy(&env.limits, 1, "Project".into(), value), !over);
+        if !over {
+            assert_eq!(core.start_failure(), None);
+            continue;
+        }
         assert_eq!(core.start_failure(), Some(Failure::ProjectPolicy { project: 1 }));
         assert_eq!(core.start_failure(), Some(Failure::ProjectPolicy { project: 1 }));
         let Action::Refused(failure) = core.start_done(&env, Phase::LoadCore, &mut Queue::uncapped()) else {
@@ -404,29 +411,54 @@ fn default_numbers_are_collected_at_first_and_restored_starts() {
 
 #[test]
 fn whole_settings_fit_is_checked_by_load_core() {
-    let (mut core, env) = loaded();
-    let mut rows = settings_rows(&core);
-    let mut charter = core.charter(1).expect("charter").clone();
-    charter.policy.model.name = Box::from(b"unconfigured".as_slice());
-    rows.push(Record::Changed {
-        setting: Setting::Charter(1),
-        changed: Changed { revision: 1, value: Some(Value::Charter(Box::new(charter))) },
-    })
-    .expect("one stored change");
-    for row in rows.into_boxed() {
-        assert_eq!(restore(&mut core, &env, row), Restored::Live);
+    // A stored change that no longer fits the configuration refuses the start at `LoadCore`, naming its
+    // setting and fault, and saying it was a change.
+    for grace in [false, true] {
+        let fault = if grace { Fault::Grace } else { Fault::Reference };
+        let (mut core, mut env) = loaded();
+        let mut rows = settings_rows(&core);
+        let changed = if grace {
+            // The release lowers the grace a template may hold below the stored template's.
+            let template = crate::Template {
+                cadence: None,
+                name: None,
+                resources: Box::new([]),
+                number: 1,
+                shown: Box::from(b"chat".as_slice()),
+                executor: people::TemplateExecutor::Charter(1),
+                contract: jig_domain_tasks::Contract::Report { words: 1 },
+                shallower: 0,
+                budget: people::TemplateBudget::Given,
+                deadline: people::TemplateDeadline::None,
+                tracked: None,
+                flags: jig_domain_tasks::Flags::PLAIN,
+                label: 0,
+                grace: Some(skein_lib::Duration::from_secs(4)),
+                llm: None,
+            };
+            env.limits.tasks.grace = skein_lib::Duration::from_secs(3);
+            (Setting::Template(template.number), Value::Template(Box::new(template)))
+        } else {
+            let mut charter = core.charter(1).expect("charter").clone();
+            charter.policy.model.name = Box::from(b"unconfigured".as_slice());
+            (Setting::Charter(1), Value::Charter(Box::new(charter)))
+        };
+        let (setting, value) = changed;
+        rows.push(Record::Changed { setting, changed: Changed { revision: 1, value: Some(value) } })
+            .expect("one stored change");
+        for row in rows.into_boxed() {
+            assert_eq!(restore(&mut core, &env, row), Restored::Live, "{fault:?}");
+        }
+        let expected =
+            Failure::Settings { failure: crate::settings::Failure { setting, fault, detail: None }, changed: true };
+        let mut out = Queue::uncapped();
+        let Action::Refused(found) = core.start_done(&env, Phase::LoadCore, &mut out) else {
+            panic!("settings fit refused: {fault:?}")
+        };
+        assert_eq!(found, expected);
+        assert_eq!(core.start_phase(), Some(Phase::LoadCore));
+        assert!(out.is_empty());
     }
-    let expected = Failure::Settings {
-        failure: crate::settings::Failure { setting: Setting::Charter(1), fault: Fault::Reference, detail: None },
-        changed: true,
-    };
-    let mut out = Queue::uncapped();
-    let Action::Refused(found) = core.start_done(&env, Phase::LoadCore, &mut out) else {
-        panic!("settings fit refused")
-    };
-    assert_eq!(found, expected);
-    assert_eq!(core.start_phase(), Some(Phase::LoadCore));
-    assert!(out.is_empty());
 }
 
 #[test]

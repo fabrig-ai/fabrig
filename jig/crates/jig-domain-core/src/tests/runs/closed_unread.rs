@@ -52,6 +52,8 @@ fn an_unread_closed_tail_continues_the_brief_without_counting() {
     let _requests = answer_unread(&mut core, &limits, &mut work);
     assert_fresh(&core, &mut work);
     assert!(core.runs.transcript(1).unwrap().closed);
+    assert_eq!(core.tasks.task(1).unwrap().tries(), tasks::Tries::NONE);
+    assert_eq!(core.tasks.task(1).unwrap().run().unwrap().refusals, 0);
 }
 
 #[test]
@@ -116,6 +118,48 @@ fn assert_open_unread_counts(before: u32) {
     assert!(core.runs.transcript(1).is_none());
     send_task(&mut core, &limits, event);
     assert_eq!(core.tasks.task(1).unwrap().tries().transient, before.checked_add(1).expect("one counted failure"));
+    assert_eq!(core.tasks.task(1).unwrap().run().unwrap().refusals, 0, "a failure, not an admission refusal");
+    if before == 0 {
+        let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = core.tasks.task(1).unwrap().phase else {
+            panic!("the first counted failure backs off")
+        };
+    }
+}
+
+fn turn_record(task: u64, turn: u32) -> TurnRecord {
+    TurnRecord {
+        task,
+        attempt: 1,
+        turn,
+        spent: 0,
+        read: None,
+        opens_window: true,
+        at: Wall::EPOCH,
+        transcript: b"first turn".as_slice().into(),
+    }
+}
+
+#[test]
+fn a_stale_unread_terminal_cannot_fail_a_later_preparation() {
+    use engine_store::{Answer, Failure};
+    let (mut core, limits) = unread_window(0, false);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let stale = fixture_window(&mut core, 1, (1, 1));
+    let mut work = Queue::with_capacity(2);
+    drop(loads::loaded(&mut core, &env, &mut work, stale, Answer::Failed(Failure::Unread)));
+    let Some(Work::Tasks(tasks::Event::PreparationCounted { .. })) = work.pop() else {
+        panic!("the load's own terminal counts the preparation")
+    };
+    assert!(work.is_empty());
+    core.begin_transcript(1, 1, Some((1, 1)));
+    let current = fixture_window(&mut core, 1, (1, 1));
+    assert_ne!(stale, current, "a later load has its own generation");
+    let tries = core.tasks.task(1).unwrap().tries();
+    assert!(loads::loaded(&mut core, &env, &mut work, stale, Answer::Failed(Failure::Unread)).is_empty());
+    assert!(work.is_empty(), "the stale terminal reaches no preparation");
+    assert!(core.runs.transcript(1).is_some(), "the later preparation keeps its transcript");
+    assert!(loads::awaited(&core, current), "the later load still waits for its own page");
+    assert_eq!(core.tasks.task(1).unwrap().tries(), tries);
 }
 
 #[test]
@@ -124,6 +168,9 @@ fn incompatible_window_answers_fail_and_never_close_the_window() {
     for answer in [
         Answer::Rows(Rows::Records { records: Box::new([]), more: true }),
         Answer::Rows(Rows::Read { rows: Box::new([]), next: None }),
+        Answer::Rows(Rows::Turns { turns: Box::new([(turn_record(2, 1), None)]), more: false }),
+        Answer::Rows(Rows::Turns { turns: Box::new([(turn_record(1, 2), None)]), more: false }),
+        Answer::Cut { turn: turn_record(1, 1), bytes: 1, more: false },
         Answer::Failed(Failure::Busy),
         Answer::Failed(Failure::Gone),
         Answer::Failed(Failure::TooLinked { joins: 1 }),

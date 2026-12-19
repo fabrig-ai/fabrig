@@ -5,7 +5,7 @@ use temper_engine_kit::{AdoptionRefusal, ApplicationOutcome, Connection, SetUpAn
 #[test]
 fn a_first_repository_made_at_set_up_is_adopted_only_by_the_first_home_request_that_names_it() {
     let mut d = deploy();
-    let forge = d.owned_box_forge(None);
+    let forge = d.owned_box_forge(None, false);
     assert_eq!(d.set_up_first(forge, "work", "hello", false, false), SetUpAnswer::SettingUp);
     assert!(matches!(d.forge(forge).connection, Connection::Connected { .. }));
     assert!(d.forgejo_has("work/hello"));

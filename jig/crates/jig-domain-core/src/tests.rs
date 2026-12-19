@@ -2215,6 +2215,18 @@ fn a_person_task_read_supplies_need_facts_only_to_its_addressed_reader() {
 }
 
 #[test]
+fn a_cancelled_ending_notifies_the_requester_with_the_reason_it_was_given() {
+    const REASON: &[u8] = b"the check found the benchmark stalled";
+    let ending = tasks::Ending::Cancelled {
+        by: tasks::Party::Task(1),
+        reason: REASON.into(),
+        at: Wall::from_nanos(19),
+        result: None,
+    };
+    assert_eq!(crate::routing::task::result_notice(ending), (tasks::ResultKind::Cancelled, REASON.into()));
+}
+
+#[test]
 fn a_done_verdict_notifies_the_requester_with_its_code_and_fields() {
     let result = tasks::TaskResult::Verdict {
         raised: Box::new([]),
@@ -4175,6 +4187,40 @@ fn retained_task_read_keeps_cancellation_actor_time_and_full_spec() {
     let Ending::Cancelled { by, at, .. } = result.ending else { panic!() };
     assert_eq!(by, tasks::Party::Person(1));
     assert_eq!(at, Wall::from_nanos(12));
+}
+
+#[test]
+fn a_retained_finished_task_reads_with_its_requester_and_its_report() {
+    for requester in [tasks::Party::Person(1), tasks::Party::Task(1)] {
+        let (mut core, limits) = watch_core();
+        let mut finished = fixtures::ended_report(99, requester);
+        finished.delegates = Box::new([]);
+        let Peer::Store(engine_store::Out::Load { load, .. }) =
+            read_start(&mut core, &limits, 10, crate::reads::Read::Task { task: 99 })
+        else {
+            panic!()
+        };
+        let crate::reads::Answer::Ended(value) = loaded_answer(
+            &mut core,
+            &limits,
+            load,
+            engine_store::Answer::Rows(engine_store::Rows::Read {
+                rows: Box::new([stored_row(Record::Tasks(tasks::Stored::Ended(Box::new(finished))), None)]),
+                next: None,
+            }),
+        )
+        .unwrap() else {
+            panic!()
+        };
+        let crate::reads::EndedValue::Task { document, result } = value.value else { panic!() };
+        assert_eq!(document.chip.number, 99);
+        assert_eq!(document.chip.phase, PhaseLine::Ended);
+        assert_eq!(document.requester, requester);
+        assert!(document.delegates.is_empty());
+        assert!(document.result.is_some());
+        assert!(!document.cut);
+        let Ending::Done(_) = result.ending else { panic!("the task ended done: {:?}", result.ending) };
+    }
 }
 
 #[test]

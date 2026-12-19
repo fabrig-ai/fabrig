@@ -876,3 +876,36 @@ fn repair_way_is_optional_and_bounded_in_bytes() {
         }
     }
 }
+
+#[test]
+fn show_names_the_run_and_test_that_proved_a_claim() {
+    let shown = |proved: Option<f::FindingProved>| {
+        let row = f::FindingRow { state: f::FindingState::Claimed, proved, ..row(12) };
+        let finding = f::FindingAnswer {
+            row,
+            body: "reproduce".as_bytes().into(),
+            filer: f::Filer::Task(2),
+            blame: None,
+            outlook: Box::new([]),
+            rate: None,
+            trials: None,
+        };
+        let rendered = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
+            project: 3,
+            number: 12,
+            finding: Some(Box::new(finding)),
+        })));
+        assert!(!rendered.error());
+        rendered
+    };
+    let run = f::ProofEvidence::Run(f::ProvedRun {
+        source: b"slow".as_slice().into(),
+        run: 2,
+        test: b"suite.findings::claimed".as_slice().into(),
+    });
+    let at = Wall::from_nanos(60_000_000_000);
+    let proved = shown(Some(f::FindingProved { claim: 1, at, evidence: run }));
+    let line: &[u8] = b"\nproved: by slow run 2, test suite.findings::claimed, at 1970-01-01 00:01\n";
+    assert!(skein_lib::bytes::find(proved.text(), line).is_some(), "{:?}", proved.text());
+    assert!(skein_lib::bytes::find(shown(None).text(), b"proved:").is_none());
+}

@@ -452,50 +452,6 @@ impl World {
         driver.settle();
         Self { driver, owner, templates }
     }
-    /// Restore a roster already holding the retained forge writer.
-    pub(super) fn restore_writer_holding(&mut self, config: engine::Config, writer: u64, login: &[u8]) {
-        let mut holdings = self
-            .driver
-            .store
-            .rows
-            .values()
-            .find_map(|row| match row {
-                engine::Record::Core(core::Record::People(people::Stored::Roles { project: PROJECT, holdings })) => {
-                    Some(holdings.to_vec())
-                }
-                _ => None,
-            })
-            .expect("project roster");
-        holdings.push(people::Holding { person: writer, role: people::Role::Member });
-        holdings.sort_by_key(|holding| holding.person);
-        self.driver.store.seed(
-            Box::new([engine::Record::Core(core::Record::People(people::Stored::Roles {
-                project: PROJECT,
-                holdings: holdings.into_boxed_slice(),
-            }))]),
-            Box::new([]),
-        );
-        let identity = config.core.owners[0].identity.clone();
-        self.driver.reopen(config);
-        self.driver.settle();
-        self.driver.send(Event::Forge(Box::new(temper_engine_domain_forge::Event::SetupPerson {
-            forge: 1,
-            login: login.into(),
-        })));
-        self.driver.send(worker_hello());
-        self.driver.send(Event::Party(PartyInput::SignedIn {
-            until: None,
-            held: Some(self.owner),
-            reply_to: ReplyTo::new(Token::new(101)),
-            identity: people::Identity {
-                key: identity,
-                login: b"person".as_slice().into(),
-                name: b"Person".as_slice().into(),
-            },
-        }));
-        self.driver.settle();
-        self.owner = self.driver.session();
-    }
     pub fn ask(&mut self, session: u64, key: u8, ask: jig_domain_people::PartyIntent) {
         self.send_ask(session, key, ask);
         self.driver.settle();
@@ -956,10 +912,6 @@ pub(super) fn parts_call(
     let (body, error) =
         host_tool(&mut world.driver, run, completion, b"propose_settings", input.to_string().as_bytes());
     (String::from_utf8(body.into()).expect("settings call answer is UTF-8"), error)
-}
-/// Restart the root and reconnect the same person and worker, keeping the store.
-pub(super) fn restart_settings_world(world: &mut World, run: &engine::Assignment) {
-    restart_configured_world(world, run, settings_config());
 }
 
 pub(super) fn restart_stock_world(world: &mut World, run: &engine::Assignment) {

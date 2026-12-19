@@ -99,6 +99,30 @@ fn a_failure_within_its_tries_updates_the_hosted_run() {
 }
 
 #[test]
+fn a_run_that_meets_a_bound_holds_its_task_open_with_no_try_and_no_second_activation() {
+    use crate::{Bound, EndedBy, Exceeded, Flags, Hold, Retention, Tries, Was};
+    let bound = Exceeded { bound: Bound::Reasoning, value: 2048 };
+    let chat = Flags { conversation: true, listed: true, retention: Retention::Kept, ended_by: EndedBy::Requester };
+    for flags in [Flags::PLAIN, chat] {
+        let mut h = Harness::new();
+        let mut new = task(1, &[]);
+        new.flags = flags;
+        h.make([new].into());
+        claim(&mut h, 1, 10);
+        start(&mut h, 1, 11);
+        end(&mut h, 1, 12, End::Exceeded(bound));
+        let row = h.domain.task(1).expect("held task");
+        assert_eq!(row.phase, Phase::Held { was: Was::Active(Active::Due), why: Hold::Exceeded(bound), source: None });
+        assert_eq!(row.tries(), Tries::NONE);
+        let run = row.run().expect("hosted run");
+        assert_eq!((run.refusals, &run.retry_notice), (0, &None));
+        assert_eq!(row.attempt, 1);
+        assert_eq!(h.domain.next_deadline(), None, "nothing is due to run it again");
+        assert!(!h.stored.contains_key(&Key::Ended(1)), "the hold ends nothing");
+    }
+}
+
+#[test]
 fn a_failed_run_keeps_cut_commands_in_start_order() {
     use crate::{Class, Line, RunStop};
     const TASK: u64 = 1;
@@ -655,4 +679,95 @@ fn a_cancel_keeps_raised_lines_in_its_partial_report() {
         panic!("cancellation with a partial report: {:?}", row.phase);
     };
     assert_eq!(partial.raised(), RAISED);
+}
+
+/// What each attempt of a task wrote as its end, from the activity lines saved so far, in order.
+fn ends(h: &Harness) -> Vec<(u64, EndKind, u64)> {
+    let mut lines = alloc::collections::BTreeMap::new();
+    for record in h.stored.values() {
+        if let Stored::Activity(row) = record
+            && row.task == 1
+            && let crate::Line::RunEnded { attempt, end, spent, .. } = &row.line
+        {
+            lines.insert(*attempt, (end.clone(), *spent));
+        }
+    }
+    let mut ordered = Vec::new();
+    for (attempt, (end, spent)) in lines {
+        ordered.push((attempt, end, spent));
+    }
+    ordered
+}
+
+#[test]
+fn rechecks_at_no_spend_end_their_attempts_refused_and_the_work_still_ends_done() {
+    for rechecks in [0_u64, 1, 3] {
+        let mut h = Harness::new();
+        h.make([task(1, &[])].into());
+        for attempt in 1..=rechecks {
+            claim(&mut h, attempt, attempt * 100);
+            start(&mut h, attempt, attempt * 100 + 1);
+            end(&mut h, attempt, attempt * 100 + 2, End::Recheck);
+            let row = h.domain.task(1).unwrap();
+            assert_eq!(row.phase, Phase::Active(Active::Due), "a recheck retries at once");
+            assert_eq!(row.tries(), crate::Tries::NONE, "a recheck spends no try");
+        }
+        let last = rechecks + 1;
+        claim(&mut h, last, last * 100);
+        start(&mut h, last, last * 100 + 1);
+        let result = crate::TaskResult::Report { raised: Box::new([]), words: b"finished".as_slice().into() };
+        end(&mut h, last, last * 100 + 2, End::Finished { result, cancel_delegates: false });
+        let ends = ends(&h);
+        assert_eq!(ends.len(), usize::try_from(last).unwrap(), "every attempt has its one terminal");
+        for (attempt, end, spent) in &ends {
+            if *attempt == last {
+                assert_eq!(*end, EndKind::Finished);
+            } else {
+                assert_eq!((end, spent), (&EndKind::Refused, &0), "no failure and no spent refusal");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_refused_attempt_backs_off_without_a_try_or_a_charge() {
+    let mut h = Harness::new();
+    h.make([task(1, &[])].into());
+    claim(&mut h, 1, 10);
+    start(&mut h, 1, 11);
+    end(&mut h, 1, 12, End::Refused);
+    let row = h.domain.task(1).unwrap();
+    let Phase::Active(Active::BackingOff { .. }) = row.phase else { panic!("a refusal backs off: {:?}", row.phase) };
+    assert_eq!(row.tries(), crate::Tries::NONE);
+    assert_eq!((row.run_spent(), row.numbers.spent), (0, 0));
+    assert_eq!(ends(&h), [(1, EndKind::Refused, 0)]);
+}
+
+#[test]
+fn a_report_past_its_word_bound_is_invalid_and_charges_nothing() {
+    // `task` asks a report of at most 32 words.
+    let (within, past) = ([b'x'; 32], [b'x'; 33]);
+    for (words, invalid) in [(within.as_slice(), None), (past.as_slice(), Some(crate::InvalidResult::Words))] {
+        let mut h = Harness::new();
+        h.make([task(1, &[])].into());
+        claim(&mut h, 1, 10);
+        start(&mut h, 1, 11);
+        let result = crate::TaskResult::Report { raised: Box::new([]), words: words.into() };
+        end(&mut h, 1, 12, End::Finished { result, cancel_delegates: false });
+        let row = h.domain.task(1).unwrap();
+        assert_eq!((row.run_spent(), row.numbers.spent), (0, 0));
+        match invalid {
+            None => assert_eq!(ends(&h), [(1, EndKind::Finished, 0)]),
+            Some(invalid_result) => {
+                assert_eq!(row.tries(), crate::Tries { invalid: 1, ..crate::Tries::NONE });
+                let Phase::Active(Active::BackingOff { .. }) = row.phase else { panic!("an invalid result retries") };
+                let failed = EndKind::Failed {
+                    class: crate::Class::Invalid,
+                    invalid_result: Some(invalid_result),
+                    unreadable: None,
+                };
+                assert_eq!(ends(&h), [(1, failed, 0)]);
+            }
+        }
+    }
 }

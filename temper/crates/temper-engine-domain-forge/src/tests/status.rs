@@ -373,6 +373,27 @@ fn a_look_at_thirty_minutes_starts_a_sitting() {
 }
 
 #[test]
+fn a_look_writes_only_the_looking_partys_sitting() {
+    fn kept(d: &Domain, party: u64) -> Looked {
+        d.looked.get(&(party, PROJECT)).expect("a kept look").clone()
+    }
+    let mut d = restored();
+    restore(&mut d, &env(), Stored::Looked(look_row(OTHER_PARTY, PROJECT)));
+    let (own_row, other_row) = (kept(&d, PARTY), kept(&d, OTHER_PARTY));
+    let other_view = view(&d, OTHER_PARTY);
+    look(&mut d, PARTY, after(1800));
+    assert_ne!(kept(&d, PARTY), own_row, "their look began a sitting");
+    assert_eq!(kept(&d, OTHER_PARTY), other_row, "their look left the other party's row");
+    assert_eq!(view(&d, OTHER_PARTY), other_view, "and the other party's document");
+    let own_row = kept(&d, PARTY);
+    let own_view = view(&d, PARTY);
+    look(&mut d, OTHER_PARTY, after(1900));
+    assert_ne!(kept(&d, OTHER_PARTY), other_row, "the other party's look moved their row");
+    assert_eq!(kept(&d, PARTY), own_row, "their look left the first party's row");
+    assert_eq!(view(&d, PARTY), own_view, "and the first party's document");
+}
+
+#[test]
 fn a_read_marks_the_counts_after_recording_the_look() {
     for (seconds, previous, seen, seen_main) in [(1799, Wall::EPOCH, 1, 0), (1800, BEFORE, 2, 1)] {
         let mut d = restored();

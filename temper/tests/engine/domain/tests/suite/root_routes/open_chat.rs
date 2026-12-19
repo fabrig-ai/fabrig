@@ -21,19 +21,6 @@ fn open_config(seed: u64) -> engine::Config {
     open_configuration(walking::config(seed))
 }
 
-fn open_chat() -> (Driver, engine::Assignment) {
-    let mut driver = Driver::configured(Store::new(), [open_config(91), open_config(91)], &limits());
-    driver.hello(CHANNEL);
-    driver.settle();
-    driver.sign_in();
-    driver.settle();
-    let chat = open_ask(&mut driver, QUESTION);
-    ask(&mut driver, 60, chat);
-    let run = driver.last_assignment();
-    assert_eq!(live(&driver, run.task).flags.ended_by, tasks::EndedBy::Requester);
-    (driver, run)
-}
-
 fn finish(driver: &mut Driver, run: &engine::Assignment, cumulative: u64, words: &[u8]) {
     driver.answer(
         CHANNEL,
@@ -53,12 +40,6 @@ fn reply_and_finish(driver: &mut Driver, run: &engine::Assignment, read: Option<
     driver.send(protocol::turn(CHANNEL, run.task, run.attempt, 1, 1, read, words));
     driver.pump();
     finish(driver, run, 1, DISCARDED_REPORT);
-}
-
-fn parked_chat() -> (Driver, engine::Assignment) {
-    let (mut driver, run) = open_chat();
-    reply_and_finish(&mut driver, &run, None, REPLY);
-    (driver, run)
 }
 
 fn assignments(driver: &Driver) -> usize {
@@ -86,38 +67,6 @@ fn committed_replies(driver: &Driver, task: u64, words: &[u8]) -> usize {
             )
         })
         .count()
-}
-
-fn assert_parked(driver: &Driver, task: u64, expected_assignments: usize) {
-    let row = live(driver, task);
-    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(row.tries(), tasks::Tries::NONE);
-    assert!(ended(driver, task).is_none());
-    assert!(!driver.store.rows.values().any(|row| matches!(row,
-        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Result(result))) if result.task == task
-    )));
-    assert_eq!(assignments(driver), expected_assignments);
-}
-
-fn past_idle_and_backoff(driver: &mut Driver) {
-    let idle_interval = charter().policy.waiting;
-    let retries = driver.env.limits.tasks.retries;
-    let retry_backoff = [
-        retries.transient,
-        retries.permanent,
-        retries.run,
-        retries.agent,
-        retries.lost,
-        retries.invalid,
-        retries.infrastructure,
-    ]
-    .into_iter()
-    .map(|retry| retry.max)
-    .max()
-    .expect("retry classes");
-    let past_both = idle_interval.saturating_add(retry_backoff).saturating_add(Duration::from_nanos(1));
-    driver.fire_at(Duration::from_nanos(driver.env.now.as_nanos()).saturating_add(past_both));
-    driver.settle();
 }
 
 fn ask(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
@@ -301,53 +250,6 @@ fn client_limits() -> jig_client::DomainLimits {
     bounds.projects = bounds.rows;
     bounds.segments = limits().documents.segments;
     bounds
-}
-
-#[test]
-fn an_open_chats_first_run_opens_with_the_question_and_no_message() {
-    let (_driver, run) = open_chat();
-    assert!(run.transcript.is_empty(), "nothing was said before the question");
-    assert!(run.messages.is_empty(), "the question is the task's opening, not an inbox message");
-}
-
-#[test]
-fn an_open_chats_finish_parks_with_its_reply_and_spends_no_try() {
-    let (mut driver, run) = parked_chat();
-    assert_eq!(committed_replies(&driver, run.task, REPLY), 1);
-    assert_eq!(kept_turns(&driver), 1);
-    assert_parked(&driver, run.task, 1);
-    past_idle_and_backoff(&mut driver);
-    assert_parked(&driver, run.task, 1);
-    assert_eq!(committed_replies(&driver, run.task, REPLY), 1);
-}
-
-#[test]
-fn a_persons_words_wake_a_parked_open_chat_once() {
-    const WORD: u8 = 61;
-    const NEXT_REPLY: &[u8] = b"And here is my next reply";
-    let (mut driver, first) = parked_chat();
-    let message = driver.say(first.task, WORD);
-    let next = driver.last_assignment();
-    assert_eq!(assignments(&driver), 2);
-    assert_eq!(next.task, first.task);
-    assert!(next.attempt > first.attempt);
-    assert_eq!(next.messages.len(), 1);
-    assert_eq!((next.messages[0].number, next.messages[0].words.as_ref()), (message, [WORD].as_slice()));
-    reply_and_finish(&mut driver, &next, Some(message), NEXT_REPLY);
-    let row = live(&driver, first.task);
-    assert!(row.inbox.is_empty());
-    assert_eq!(row.last_message, message);
-    assert_eq!(row.last_reply(), 2);
-    assert!(driver.store.rows.values().any(|row| matches!(row,
-        Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(turn)))
-            if turn.task == first.task && turn.attempt == next.attempt && turn.read == Some(message)
-    )));
-    assert_eq!(committed_replies(&driver, first.task, REPLY), 1);
-    assert_eq!(committed_replies(&driver, first.task, NEXT_REPLY), 1);
-    assert_eq!(kept_turns(&driver), 2);
-    assert_parked(&driver, first.task, 2);
-    past_idle_and_backoff(&mut driver);
-    assert_parked(&driver, first.task, 2);
 }
 
 /// The existing batch fixture supplies room for two live delegates and a compound Close.
@@ -571,15 +473,4 @@ fn an_open_chat_on_a_program_endpoint_starts() {
     let reads::Answer::Document(document) = read(&mut driver, reads::Read::Task { task }) else { panic!("task read") };
     let d::Document::Task(document) = *document else { panic!("task document") };
     assert_eq!(document.run_wait, None);
-}
-
-#[test]
-fn an_open_chat_that_meets_a_bound_is_held_and_stays_open() {
-    let (mut driver, run) = open_chat();
-    super::exceeded::meets_bound(&mut driver, &run, host::Bound::Reasoning);
-    super::exceeded::assert_held(&driver, &run, tasks::Bound::Reasoning);
-    past_idle_and_backoff(&mut driver);
-    super::exceeded::assert_held(&driver, &run, tasks::Bound::Reasoning);
-    assert_eq!(live(&driver, run.task).flags.ended_by, tasks::EndedBy::Requester);
-    assert!(ended(&driver, run.task).is_none());
 }

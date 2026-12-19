@@ -335,4 +335,37 @@ mod tests {
         trials::step(&mut domain.trials, &env.with(limits), trials::Event::Turn { task: 32 }, &mut out);
         assert_eq!(waits(&domain).as_slice(), [None, Some(TaskRunWait::Host)], "an ended row carries no wait");
     }
+    #[test]
+    fn the_bases_subject_serves_each_workers_bases_by_worker_and_drops_a_withdrawn_worker() {
+        use crate::tests::{owned_repository, resume_fixture};
+        const HEAD: [u8; 32] = [0xab; 32];
+        let repository = owned_repository(1);
+        let provider = repository.provider;
+        let records = [crate::Record::Forge { row: Box::new(forge::Stored::Repository(repository)) }];
+        let (mut domain, env) =
+            resume_fixture::root_with_records(resume_fixture::config(7), &resume_fixture::limits(), &records);
+        let row =
+            |worker, head, failure| crate::BaseRow { worker, repository: b"org/repo".as_slice().into(), head, failure };
+        let mut out = Queue::uncapped();
+        domain.forge.warm_worker_admitted(2, true, &[], &mut out);
+        domain.forge.warm_worker_admitted(1, true, &[(provider, HEAD)], &mut out);
+        assert_eq!(
+            base_rows(&domain).as_ref(),
+            [row(1, Some(HEAD), None)],
+            "an entry with no base and no failure is none"
+        );
+        // A worker's failed try is its row, beside no base.
+        assert!(domain.forge.warm_restored(2, provider, HEAD));
+        let words: Box<[u8]> = b"hook `.temper/hooks/warm`: exited 3".as_slice().into();
+        domain.forge.warm_report(2, provider, HEAD, env.now, forge::WarmReport::Retry(words.clone()), &mut out);
+        let failed = forge::WarmFailure { head: HEAD, at: env.now, words };
+        assert_eq!(base_rows(&domain).as_ref(), [row(1, Some(HEAD), None), row(2, None, Some(failed))]);
+        // A lost link keeps its rows; a withdrawn worker's leave the next delivery.
+        domain.forge.warm_worker_lost(1);
+        assert_eq!(base_rows(&domain).len(), 2);
+        domain.forge.warm_worker_withdrawn(1, &mut out);
+        let left = base_rows(&domain);
+        let [only] = left.as_ref() else { panic!("one worker's rows are left: {left:?}") };
+        assert_eq!(only.worker, 2);
+    }
 }

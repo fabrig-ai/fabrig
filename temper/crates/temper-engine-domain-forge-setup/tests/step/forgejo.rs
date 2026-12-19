@@ -317,3 +317,23 @@ fn pasted_tokens_refuses_what_is_no_forgejos_tokens() {
         b"pasted with another version of temper: paste it again"
     );
 }
+
+#[test]
+fn a_replacement_answering_as_another_user_keeps_nothing_and_ends_with_the_forges_words() {
+    let (mut setup, facts) = (setup(), facts(forge(BOT)));
+    let run = started(&tokens(&mut setup, &facts, 91, &[Item::ApiToken, Item::GitToken]));
+    let failure = Failure { forge: FORGE, step: Stage::Bot, subject: bytes("api"), why: Why::OtherUser };
+    let out = step(&mut setup, &facts, Event::Stop { run, failure });
+    // Neither token is kept and the forge is not connected afresh: its connection stays as it was.
+    assert_eq!(names(&out).as_ref(), ["note", "connect ended"]);
+    let (connected, words) = connect_ended(&out);
+    assert!(!connected);
+    assert_eq!(
+        words.as_deref(),
+        Some(
+            b"the tokens answer as another user than temper-bot, this forge's: connect that user as a new forge"
+                .as_slice()
+        )
+    );
+    assert!(setup.runs().is_empty());
+}

@@ -1,14 +1,6 @@
 //! Owner plans and sub-owners.
 use super::*;
 
-fn owner(words: &[u8], depth: u32, spend: u64) -> engine::Delegate {
-    let mut member = report_delegate(words, Box::new([]));
-    member.authority.budget.spend = spend;
-    member.authority.delegation =
-        tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 1, depth };
-    member
-}
-
 fn finish(driver: &mut Driver, run: &engine::Assignment, words: &[u8]) {
     driver.answer(
         Token::new(7),
@@ -22,124 +14,6 @@ fn finish(driver: &mut Driver, run: &engine::Assignment, words: &[u8]) {
         engine::Parts::none(),
     );
     driver.settle();
-}
-
-#[test]
-fn three_owners_end_with_their_own_reports() {
-    let (mut driver, director) = work_batch_fixture(3, 2);
-    let a = driver.recipe_member(director.task, b"subowner", owner(b"A", 1, 30));
-    let a = call_batch(&mut driver, &director, 950, Box::new([a]))[0];
-    let a = assigned_task(&driver, a);
-    let a1 = driver.recipe_member(a.task, b"report", report_delegate(b"A1", Box::new([])));
-    let a1 = call_batch(&mut driver, &a, 951, Box::new([a1]))[0];
-    let a1 = assigned_task(&driver, a1);
-    for (run, parent, words) in [
-        (&a1, Some(a.task), b"M1 reported".as_slice()),
-        (&a, Some(director.task), b"mission reported".as_slice()),
-        (&director, None, b"direction reported".as_slice()),
-    ] {
-        finish(&mut driver, run, words);
-        let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) =
-            driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(run.task))))
-        else {
-            panic!("owner {} ended", run.task)
-        };
-        assert_eq!(
-            row.phase,
-            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
-                raised: Box::new([]),
-                words: words.into()
-            }))
-        );
-        assert_eq!(row.project, 1);
-        if let Some(parent) = parent {
-            assert_eq!(row.requester, tasks::Party::Task(parent));
-        }
-    }
-}
-
-#[test]
-fn a_tracked_sub_owner_carries_an_earlier_deadline_than_its_owner() {
-    let (mut driver, director) = work_batch_fixture(3, 2);
-    let later = Wall::from_nanos(Duration::from_secs(60).as_nanos());
-    let earlier = Wall::from_nanos(Duration::from_secs(30).as_nanos());
-    let mut a = owner(b"A", 1, 30);
-    a.tracked = Some(1);
-    a.authority.budget.deadline = Some(later);
-    let a = driver.recipe_member(director.task, b"owner", a);
-    let a = call_batch(&mut driver, &director, 950, Box::new([a]))[0];
-    let a_run = assigned_task(&driver, a);
-    let mut a1 = report_delegate(b"A1", Box::new([]));
-    a1.tracked = Some(1);
-    a1.authority.budget.deadline = Some(earlier);
-    let a1 = driver.recipe_member(a_run.task, b"helper", a1);
-    let a1 = call_batch(&mut driver, &a_run, 951, Box::new([a1]))[0];
-    for (task, deadline) in [(a, later), (a1, earlier)] {
-        let row = live(&driver, task);
-        assert_eq!(row.authority.budget.deadline, Some(deadline));
-        assert_eq!(row.tracked, Some(1));
-    }
-    assert!(earlier < later);
-    assert!(driver.env.wall < earlier, "neither deadline is fired");
-}
-
-#[test]
-fn a_zero_depth_delegate_is_refused_for_depth_alone_without_a_child() {
-    // Both sides of the boundary keep task capacity, executor, and funding unchanged.
-    for depth in [0, 1] {
-        let (mut driver, director) = work_batch_fixture(3, 2);
-        let a1 = driver.recipe_member(director.task, b"subowner", owner(b"A1", depth, 30));
-        let a1 = call_batch(&mut driver, &director, 950, Box::new([a1]))[0];
-        let a1_run = assigned_task(&driver, a1);
-        assert_eq!(live(&driver, a1).authority.delegation.depth, depth);
-        let before = driver
-            .store
-            .rows
-            .values()
-            .filter(|row| matches!(row, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(_)))))
-            .count();
-        let helper = driver.recipe_member(a1, b"report", report_delegate(b"helper", Box::new([])));
-        tool_call(&mut driver, &a1_run, 951, engine::Tool::Delegate { batch: Box::new([helper]) });
-        if depth == 0 {
-            let lacks = authority::Lacks {
-                tools: false,
-                grants: false,
-                executors: false,
-                tasks: false,
-                depth: true,
-                spend: false,
-                deadline: false,
-                notes: false,
-                models: false,
-            };
-            assert_eq!(
-                driver.answered(951),
-                Some(&engine::CallAnswer::DelegationDenied {
-                    answer: authority::Answer::Propose,
-                    findings: Box::new([authority::Finding::Authority {
-                        source: authority::Source::Task,
-                        lacks,
-                        executor: None
-                    }]),
-                })
-            );
-            assert_eq!(
-                driver
-                    .store
-                    .rows
-                    .values()
-                    .filter(|row| matches!(row, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(_)))))
-                    .count(),
-                before
-            );
-            assert!(!driver.store.rows.values().any(|row| matches!(row,
-                Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
-                    if row.requester == tasks::Party::Task(a1)
-            )));
-        } else {
-            assert!(matches!(driver.answered(951), Some(engine::CallAnswer::Delegated(made)) if made.len() == 1));
-        }
-    }
 }
 
 #[test]

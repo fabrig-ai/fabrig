@@ -219,6 +219,77 @@ fn a_compound_naming_another_projects_task_is_refused_at_its_place() {
     assert_eq!(live_row(&world, first).revisions.hold, 0);
 }
 
+/// A task's owner cannot make it wait for a task of another project: the amendment is refused as unknown and no
+/// dependency is added.
+#[test]
+fn a_dependency_in_another_project_is_out_of_reach_of_the_owner() {
+    let (config, limits) = jig_core_world::fixtures::two_projects(1125);
+    let mut world = jig_core_world::world::World::new(Setup {
+        seed: 1125,
+        configuration: Some(config),
+        limits,
+        ..Setup::default()
+    });
+    let inside = world.assigned.as_ref().expect("first chat").task;
+    let other_projects_chat = jig_core_world::fixtures::chat(&world, 2, b"other".as_slice().into());
+    request(&mut world, 18, other_projects_chat);
+    let people::Reply::Outcome(people::Outcome::Created { first: outside, .. }) =
+        *world.people_answers.last().expect("second chat")
+    else {
+        panic!("second project chat")
+    };
+    assert_eq!(live_row(&world, outside).project, 2);
+    let revision = live_row(&world, inside).revisions.spec;
+    request(
+        &mut world,
+        19,
+        task_op(jig_domain_contract::ops::Op::Amend {
+            task: inside,
+            revision,
+            change: jig_domain_contract::ops::Amending::People {
+                amendment: Box::new(people::Amendment {
+                    dependencies: Some(Box::new([outside])),
+                    ..person_unchanged(b"Wait for the other project")
+                }),
+                release: None,
+            },
+        }),
+    );
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)))
+    );
+    assert!(live_row(&world, inside).dependencies.is_empty(), "no dependency was added");
+}
+
+fn ended(world: &jig_core_world::world::World, task: u64) -> tasks::Phase {
+    let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(row))) =
+        &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))]
+    else {
+        panic!("ended chat")
+    };
+    row.phase.clone()
+}
+
+/// A cancel of a chat that ended meanwhile is refused as an unknown object, and the chat stays as it ended.
+#[test]
+fn a_cancel_of_a_chat_already_ended_is_refused_and_the_chat_stays_ended() {
+    let mut world = world(1126);
+    let task = world.assigned.as_ref().expect("chat").task;
+    crate::parking::finish_and_close(&mut world, 0, b"done", 59);
+    let before = ended(&world, task);
+    request(
+        &mut world,
+        20,
+        task_op(jig_domain_contract::ops::Op::Cancel { task, reason: b"Chat closed".as_slice().into(), grace: None }),
+    );
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)))
+    );
+    assert_eq!(ended(&world, task), before);
+}
+
 #[test]
 fn a_compound_reorders_two_goals_at_once() {
     let mut world = compound_world(1110);

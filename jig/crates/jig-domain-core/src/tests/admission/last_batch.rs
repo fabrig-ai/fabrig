@@ -65,3 +65,52 @@ fn project_reads_the_whole_last_created_batch_after_ending_and_refuses_a_partial
         Err(Missing::TooLarge)
     );
 }
+
+#[test]
+fn each_period_of_a_recurring_procedure_makes_its_members_funded_by_that_period() {
+    let (mut core, limits) = tree_core();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let mut member = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 0 }, None);
+    member.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    member.numbers.budget = 10;
+    member.authority.budget.spend = 10;
+    let mut authority = member.authority.clone();
+    authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(1)]);
+    authority.delegation.tasks = 2;
+    authority.delegation.depth = 1;
+    authority.budget.spend = 30;
+    let template =
+        tasks::RecurringTemplate { key: 1, batch: Box::new([member]), overlap: tasks::RecurringOverlap::Skip };
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::Application(application::In::StartRecurring { project: 1, authority, template }),
+    ));
+    let [master] = core.tasks.recurring_tasks(1)[..] else { panic!("one recurring procedure") };
+    let [first] = core.tasks.task(master).expect("master live").delegates[..] else { panic!("one period batch") };
+    let funded_by = |core: &Core, task: u64, period: u64| {
+        let Some(row) = core.tasks.task(task) else { panic!("task {task} live") };
+        row.funder == tasks::Funder::Recurring { project: 1, task: master, period }
+    };
+    assert!(funded_by(&core, first, 1), "the first period's member");
+    assert_eq!(core.tasks.task(first).expect("member").requester, tasks::Party::Task(master));
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(1)),
+            by: tasks::Party::Task(master),
+            operation: tasks::Cancel { task: first, reason: Box::new([]), grace: None, message: None },
+        },
+    );
+    send_task(&mut core, &limits, tasks::Event::EffectsSettled { task: first });
+    send_task(&mut core, &limits, tasks::Event::Settled { task: first });
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::Application(application::In::Period { project: 1, period: 2, budget: 1_000, next: None }),
+    ));
+    let [next] = core.tasks.task(master).expect("master live").delegates[..] else { panic!("one period batch") };
+    assert_ne!(next, first);
+    assert!(funded_by(&core, next, 2), "the next period's member");
+}

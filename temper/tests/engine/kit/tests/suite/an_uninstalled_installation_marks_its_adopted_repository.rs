@@ -1,5 +1,5 @@
 //! Uninstalling the App from an account marks the repositories adopted on it.
-use temper_engine_kit::{ApplicationOutcome, ForgeError, deploy};
+use temper_engine_kit::{ApplicationOutcome, ForgeError, InstallationChange, deploy};
 
 #[test]
 fn an_uninstalled_installation_marks_its_adopted_repository() {
@@ -12,7 +12,7 @@ fn an_uninstalled_installation_marks_its_adopted_repository() {
     d.accept(forge, installation);
     assert!(matches!(d.adopt(forge, "acme/kit"), ApplicationOutcome::Adopted(_)));
     assert_eq!(d.adoption_mark(forge, "acme/kit"), None);
-    d.uninstall(installation);
+    d.installation_changed(installation, InstallationChange::Uninstalled);
     assert!(d.is_adopted(forge, "acme/kit"), "the adoption stays");
     assert_eq!(d.adoption_mark(forge, "acme/kit"), Some(ForgeError::NotInstalled));
 }

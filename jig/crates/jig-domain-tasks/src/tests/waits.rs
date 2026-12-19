@@ -82,3 +82,66 @@ fn a_pool_only_propagates_stuckness_at_its_slot_threshold() {
             .expect_err("both slots stuck");
     assert_eq!(problem.blocked_by.as_deref(), Some([HOLDER, REQUESTER, WAITER, OTHER].as_slice()));
 }
+
+#[test]
+fn an_ending_dependency_starts_its_dependent_unless_it_failed_or_was_cancelled() {
+    use super::closer_funds::start;
+    use crate::{Cancel, Contract, End, Hold, Phase, TaskResult, Verdict};
+    let finished = |result| End::Finished { result, cancel_delegates: false };
+    for (label, ending, held) in [
+        ("a report", Some(finished(TaskResult::Report { raised: Box::new([]), words: Box::new([1]) })), false),
+        (
+            "a negative verdict",
+            Some(finished(TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 0,
+                fields: Box::new([]),
+                words: Box::new([1]),
+            })),
+            false,
+        ),
+        ("a failure", Some(finished(TaskResult::Failure { reason: Box::new([1]) })), true),
+        ("a cancel", None, true),
+    ] {
+        let mut test = Harness::new();
+        let mut dependency = task(HOLDER, &[]);
+        if label == "a negative verdict" {
+            dependency.contract = Contract::Verdict {
+                choices: Box::new([Verdict { code: 0, words: 32, followups: 0, fields: Box::new([]) }]),
+            };
+        }
+        test.make([dependency, task(WAITER, &[HOLDER])].into());
+        assert_eq!(test.domain.task(WAITER).expect("dependent").waiting_on.as_ref(), [HOLDER], "{label}");
+        if let Some(end) = ending {
+            start(&mut test, HOLDER, 3);
+            let attempt = test.domain.task(HOLDER).expect("dependency").attempt;
+            test.send(Event::Activation {
+                reads_project: false,
+                reply_to: to(),
+                task: HOLDER,
+                attempt,
+                end,
+                saved: None,
+                cause: crate::Cause::Priced { cumulative: 0 },
+                stopped: crate::RunStop::empty(),
+            });
+        } else {
+            test.send(Event::Cancel {
+                reply_to: to(),
+                by: Party::Person(9),
+                operation: Cancel { task: HOLDER, reason: Box::new([1]), grace: None, message: None },
+            });
+        }
+        let mut out = skein_lib::Queue::uncapped();
+        crate::fire(&mut test.domain, &test.env, &mut out);
+        test.send(Event::EffectsSettled { task: HOLDER });
+        test.send(Event::Settled { task: HOLDER });
+        let dependent = test.domain.task(WAITER).expect("dependent remains live");
+        assert!(dependent.waiting_on.is_empty(), "{label}: {:?}", dependent.phase);
+        let mut held_by_it = false;
+        if let Phase::Held { why: Hold::Dependency(HOLDER), .. } = dependent.phase {
+            held_by_it = true;
+        }
+        assert_eq!(held_by_it, held, "{label}: {:?}", dependent.phase);
+    }
+}

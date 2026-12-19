@@ -11,9 +11,9 @@ fn an_owners_settings_change_is_served_at_the_next_read() {
     let before = d.settings_revision();
     let items = vec![charter_item(1, 2), landing_rule_item(2, &[2])];
     let settings: Vec<_> = items.iter().map(|item| item.setting).collect();
-    let revision = d.try_change_settings(before, items).expect("the owner's change commits");
+    let revision = d.change_settings(items).expect("the owner's change commits");
     assert_eq!(revision, before + 1);
     for setting in settings {
-        assert_eq!(d.read_setting(setting).revision, revision, "{setting:?}");
+        assert_eq!(d.setting(setting).revision, revision, "{setting:?}");
     }
 }

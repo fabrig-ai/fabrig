@@ -1509,3 +1509,5 @@ fn append_hex(out: &mut List<u8>, bytes: &[u8]) {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod verification;

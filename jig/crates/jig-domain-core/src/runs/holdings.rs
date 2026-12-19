@@ -137,6 +137,37 @@ mod tests {
     }
 
     #[test]
+    fn a_brief_offers_only_the_unheard_lines_it_prints_and_counts_the_rest() {
+        let mut held = [
+            holding(b"a", b"Fix the red", 0, tasks::HoldingState::EMPTY),
+            holding(b"b", b"Look at the flake", 1, tasks::HoldingState::EMPTY),
+        ];
+        held[1].entry = Some(OFFER + 1);
+        let whole = section(&held, BUDGET).expect("holdings section");
+        let first = b"a: Fix the red\n".len();
+        let heading = b"What you hold, oldest first:\n".len();
+        let more = b"and 1 more.\n".len();
+        // (the size given, what prints, what is offered)
+        for (size, text, offered) in [
+            (
+                whole.size(),
+                b"What you hold, oldest first:\na: Fix the red\nb: Look at the flake\n".as_slice(),
+                &[OFFER, OFFER + 1][..],
+            ),
+            (
+                u32::try_from(heading + first + more).expect("small"),
+                b"What you hold, oldest first:\na: Fix the red\nand 1 more.\n".as_slice(),
+                &[OFFER][..],
+            ),
+        ] {
+            let shown = whole.render(size).expect("fits the brief");
+            assert_eq!(shown.text.as_ref(), text, "{size}");
+            assert_eq!(shown.offered.as_ref(), offered, "{size}");
+        }
+        assert!(whole.render(u32::try_from(heading).expect("small")).is_none(), "not even the cut marker fits");
+    }
+
+    #[test]
     fn no_connector_holdings_means_no_holdings_section() {
         assert!(section(&[], BUDGET).is_none());
     }

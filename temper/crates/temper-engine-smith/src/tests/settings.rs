@@ -32,6 +32,28 @@ fn a_settings_proposal_answer_prints_its_ctl_name() {
 }
 
 #[test]
+fn a_run_proposal_answer_says_it_was_proposed_and_a_decision_says_it_was_decided() {
+    for (answer, text) in [
+        (
+            engine::CallAnswer::Proposed { proposal: 12, holder: jig_domain_tasks::ProposalHolder::Task(3) },
+            "Proposed as 12",
+        ),
+        (
+            engine::CallAnswer::Proposed { proposal: 12, holder: jig_domain_tasks::ProposalHolder::Person(1) },
+            "Proposed as 12",
+        ),
+        (
+            engine::CallAnswer::ProposalDecided { proposal: 12, outcome: jig_domain_tasks::ProposalOutcome::Accepted },
+            "Proposal 12 decided",
+        ),
+    ] {
+        let (body, error) = crate::answer(&answer).into_parts();
+        assert!(!error, "{text}");
+        assert_eq!(body.as_ref(), text.as_bytes());
+    }
+}
+
+#[test]
 fn every_settings_read_form_and_offset_decodes() {
     for (input, read, from) in [
         (br"{}".as_slice(), SettingsRead::Inventory, 0),
@@ -337,6 +359,34 @@ fn settings_pages_price_escapes_cut_long_lines_and_keep_utf8_offsets() {
         settings_form::page::page(lines.as_bytes(), 0).expect("whole lines").as_ref(),
         format!("{lines}\nend\n").as_bytes()
     );
+}
+
+#[test]
+fn a_settings_note_that_is_not_a_settings_file_answers_with_the_decoders_words() {
+    let call = |body: &'static [u8]| {
+        (
+            body,
+            engine::Call {
+                completion: 1,
+                position: 0,
+                tool: engine::Tool::ProposeSettingsNote {
+                    against: 1,
+                    note: 8,
+                    revision: 3,
+                    reason: b"whole".as_slice().into(),
+                },
+            },
+        )
+    };
+    for (body, call) in [call(b"{"), call(b"not JSON at all")] {
+        let crate::Decoded::Answered(answer) = crate::settings_note(call, body, &[]).expect("a note's decoder answer")
+        else {
+            panic!("a malformed note is answered, not decoded")
+        };
+        let (words, error) = answer.into_parts();
+        assert!(error);
+        assert!(skein_lib::bytes::find(&words, b"invalid JSON").is_some(), "{words:?}");
+    }
 }
 
 #[test]
@@ -1267,6 +1317,11 @@ fn settings_parts_answers_use_the_contracts_words_and_error_flag() {
             "propose_settings: not proposed, as acceptance would refuse it: project 1: refused.",
             true,
         ),
+        (
+            P::Retired { why: b"kind 10, a project's words, is retired".as_slice().into() },
+            "propose_settings: not proposed, as acceptance would refuse it: kind 10, a project's words, is retired",
+            true,
+        ),
     ] {
         let (body, failed) = crate::answer(&engine::CallAnswer::Parts(Box::new(parts))).into_parts();
         assert_eq!(body.as_ref(), expected.as_bytes());
@@ -1401,4 +1456,47 @@ fn ask_temper_proposes_reads_and_words_worker_settings() {
         },
     });
     assert!(skein_lib::bytes::find(&refusal, b"linked: stop it first").is_some());
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the test reads the printed text as UTF-8 and names it in a failure"
+)]
+fn a_forge_setting_read_prints_its_heading_value_and_default_within_the_allowance() {
+    use temper_engine_domain_forge::settings::{SizedValue, Value};
+    // The stock rule as a run reads it, the pull request flag included; a charter number reads as itself.
+    for (kind, value, heading, text) in [
+        (
+            1,
+            landing_value(),
+            "landing-rule 1, revision 1\n",
+            r#"{"pattern":{"segments":["666f726765"],"last":{"open":""}},"enforce":true,"ci":true,"up_to_date":false,"pull_request":true,"gates":[],"approvals":[]}"#,
+        ),
+        (3, Value::Charter(1), "forge-charter 1, revision 1\n", "1"),
+    ] {
+        let document = jig_domain_core::reads::SettingDocument {
+            project: None,
+            overlay: None,
+            setting: s::Setting::Application { kind, scope: 0, number: 1 },
+            revision: 1,
+            value: None,
+            application: Some(s::application::State {
+                follows: s::application::Follows::Default,
+                size: 0,
+                charters: Box::new([]),
+            }),
+            proposed: None,
+        };
+        let kept = SizedValue { size: 0, value };
+        let (body, error) = settings_answer(&SettingsAnswer::Setting(document), 0, None, &[], Some(&kept)).into_parts();
+        assert!(!error, "{}", String::from_utf8_lossy(&body));
+        assert!(body.len() <= usize::try_from(crate::DOC_ANSWER).expect("host bound"));
+        let text = format!("{heading}{text}");
+        let body = core::str::from_utf8(&body).expect("settings text");
+        let rest = body.strip_prefix(&text).unwrap_or_else(|| panic!("{body}"));
+        assert!(rest.starts_with("\ndefault, "), "{body}");
+        assert!(rest.ends_with(" bytes\nend\n"), "{body}");
+    }
 }

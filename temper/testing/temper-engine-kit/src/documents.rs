@@ -1,8 +1,7 @@
-//! A charter's documents and a chat's: the files its runs' briefs carry, and the ones a chat saves and hands on.
+//! A charter's documents: the files its runs' briefs carry.
 //!
 //! The owner names a stock charter's documents by changing its setting, as `temper settings` does; each run of
-//! the charter afterwards is briefed with the file as the branch's head has it. A chat saves its documents as
-//! its designer does, and an offer of the chat hands them on to the work it starts.
+//! the charter afterwards is briefed with the file as the branch's head has it.
 use crate::D;
 use crate::agents::charters;
 use jig_domain_authority as authority;
@@ -60,11 +59,5 @@ impl D {
             self.world.web_replies
         );
         self.run_until_quiet();
-    }
-
-    /// The chat's run saves this document beside its copy, as its designer does, before it offers: the offers it
-    /// makes hand the documents on to the work they start.
-    pub fn chat_documents(&mut self, chat: u64, name: &str, text: &str) {
-        self.plans.insert(chat, (name.to_owned(), text.to_owned()));
     }
 }

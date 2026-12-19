@@ -299,68 +299,6 @@ fn a_changes_reviewer_reads_its_own_pull() {
     assert!(items.iter().any(|item| item.number == pull.number && item.title.as_ref() == b"Small fix"));
 }
 
-#[test]
-fn a_landed_change_returns_the_same_result_on_two_party_reads() {
-    use jig_domain_core::{documents as docs, reads};
-    let (world, _, producer, branch) = temper_engine_domain_world::forge_routes::change_world_with_result_words(
-        review_fixture(),
-        Change::default(),
-        40,
-        64,
-    );
-    let (mut world, reviewer, checked) = review_production(world, &producer, &branch);
-    let task = requester(&world, reviewer.task);
-    let pull = change_row(&world, task).pull.expect("the reviewed pull");
-    finish_review(
-        &mut world,
-        &reviewer,
-        tasks::TaskResult::Verdict {
-            raised: Box::new([]),
-            code: 1,
-            fields: Box::new([]),
-            words: b"approved".as_slice().into(),
-        },
-    );
-    for _ in 0..MAX_TICKS {
-        if super::goal_landing::ended(&world, task).is_some() {
-            break;
-        }
-        world.tick();
-    }
-    assert!(super::goal_landing::ended(&world, task).is_some(), "the approved change ends");
-    let merge = std::iter::from_fn(|| world.fake.pop_observation())
-        .find_map(|seen| match seen {
-            fake::Observation::Merged { repository, number, head, commit, .. }
-                if repository.as_ref() == b"org/repo" && number == pull && translate::commit(head) == checked =>
-            {
-                Some(translate::commit(commit))
-            }
-            _ => None,
-        })
-        .expect("the forge merged the reviewed pull at its checked head");
-
-    let mut read = || {
-        let reads::Answer::Ended(receipt) = world.party_read(reads::Read::Task { task }) else {
-            panic!("an ended task receipt")
-        };
-        let reads::EndedValue::Task { document, result } = receipt.value else { panic!("task receipt") };
-        assert_eq!(document.chip.number, task);
-        assert_eq!(document.chip.phase, docs::PhaseLine::Ended);
-        assert_eq!(result.task.number, task);
-        assert_eq!(result.task.phase, docs::PhaseLine::Ended);
-        result
-    };
-    let first = read();
-    let second = read();
-    assert_eq!(first, second, "a second party request returns the same typed result");
-    let docs::Ending::Done(docs::ResultValue::Change { kind, part, words }) = first.ending else {
-        panic!("landed change result")
-    };
-    assert_eq!(kind, 1, "landed");
-    assert_eq!(part.key, tasks::PartKey::Number(pull));
-    assert_eq!(words.bytes.split(|byte| *byte == b'\n').next(), Some(engine::commit_text(&merge).as_ref()));
-}
-
 // The fake and renderer carry a 60 KiB generated file without a model or service.
 const GENERATED_BYTES: usize = 60 * 1024;
 const READ_BOUND: u32 = 32_768;
@@ -1472,59 +1410,6 @@ fn release_held(world: &mut World, task: u64, judgement: bool) {
     );
 }
 
-fn held_producer() -> (World, u64, engine::Assignment, Box<[u8]>) {
-    use temper_engine_domain_forge_change::{Cause, Hold, State};
-    const FAILURE: &[u8] = b"cannot finish the files";
-    let (mut world, _, producer, branch) = change_world(false, 1000, None);
-    let task = requester(&world, producer.task);
-    finish_review(&mut world, &producer, tasks::TaskResult::Failure { reason: FAILURE.into() });
-    wait_held(&mut world, task);
-    let live = live_task(&world, task);
-    assert_eq!(
-        change_row(&world, task).change.state,
-        State::Held {
-            was: Box::new(State::Producing { requested: true }),
-            hold: Hold {
-                cause: Cause::Failed,
-                since: live.held_since.expect("task's hold decision time"),
-                words: FAILURE.into(),
-                judged: None,
-            }
-        }
-    );
-    assert_eq!(change_row(&world, task).change.last_head, None);
-    assert_eq!(live.made, 2, "change itself and first producer");
-    (world, task, producer, branch)
-}
-
-#[test]
-fn a_released_failed_producer_needs_another_task_and_a_second_release_holds_again() {
-    let (mut world, task, _, _) = held_producer();
-    change_authority(&mut world, task, Some(1), None, None);
-    release(&mut world, task);
-    wait_held(&mut world, task);
-    assert_authority_hold(
-        &world,
-        task,
-        temper_engine_domain_forge_change::AuthorityLack::Tasks,
-        b"its 1 tasks are made",
-        false,
-    );
-    assert_eq!(live_task(&world, task).made, 2);
-    assert_eq!(world.assigned.len(), 2, "no replacement attempted");
-    release(&mut world, task);
-    wait_held(&mut world, task);
-    assert_authority_hold(
-        &world,
-        task,
-        temper_engine_domain_forge_change::AuthorityLack::Tasks,
-        b"its 1 tasks are made; released without more tasks",
-        true,
-    );
-    assert_eq!(live_task(&world, task).made, 2);
-    assert_eq!(world.assigned.len(), 2);
-}
-
 fn approve(world: &mut World, reviewer: &engine::Assignment) {
     finish_review(
         world,
@@ -1581,116 +1466,6 @@ fn held_for(why: temper_engine_domain_forge_change::Cause) -> (World, u64, [u8; 
 }
 
 #[test]
-fn releasing_idle_gating_reaches_its_verdict_without_forge_news() {
-    let (mut world, task, head) = gating_release_world();
-    release(&mut world, task);
-    assert_released_ready(&mut world, task, head);
-    world.close();
-}
-
-#[test]
-fn releasing_due_gating_reaches_its_verdict_without_forge_news() {
-    let (mut world, task, head) = gating_release_world();
-    let old = hold_gating_read(&mut world, task);
-    let bound = skein_lib::Wall::from_nanos(
-        world.env.wall.as_nanos().saturating_add(world.env.limits.forge.change_policy.stall.as_nanos()),
-    );
-    // Take the party's release before allowing Jig to offer a later activation.
-    world.immediate.push_back(release_act(&world, task));
-    world.flush();
-    assert_eq!(
-        world.root.forge().inspection_change_read_bound(task),
-        Some(bound),
-        "the release decision already started the replacement gather"
-    );
-    assert_released_ready(&mut world, task, head);
-    world.out.push(old);
-    world.collect();
-    world.close();
-}
-
-fn gating_release_world() -> (World, u64, [u8; 32]) {
-    use temper_engine_domain_forge_change::{Cause, GateReport, State, Status};
-    let (mut world, task, head) = held_review_in(review_fixture().with_landing_held(true));
-    let mut row = change_row(&world, task);
-    let State::Held { was, hold } = &row.change.state else { panic!("held at gating") };
-    assert!(matches!(was.as_ref(), State::Gating { head: pinned, .. } if *pinned == head));
-    assert_eq!(hold.cause, Cause::Failed);
-    // The gate has approved this exact head. Model a hold due to a fault
-    // outside the change, leaving its branch, base and pull untouched.
-    let [gate] = row.change.gates.as_ref() else { panic!("the review gate") };
-    row.verdicts =
-        Box::new([GateReport { revision: row.spec_revision, number: gate.number, head, status: Status::Passed }]);
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::Restore {
-        record: forge_top::Stored::Change(Box::new(row)),
-    })));
-    (world, task, head)
-}
-
-fn hold_gating_read(world: &mut World, task: u64) -> engine::Request {
-    use temper_engine_domain_forge_change::{EffectResult, Heard, Status};
-    const OFFERED_ENTRY: u64 = 9000; // Gating has no write to take this candidate.
-    world.held_reads = Some(Vec::new());
-    world.hold_read_for = Some(task);
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::StepChange {
-        task,
-        entry: OFFERED_ENTRY,
-        heard: Heard {
-            review_request: None,
-            closer_waiting: false,
-            start_conflict: None,
-            lacking: None,
-            spend: None,
-            delegate: Status::Unknown,
-            delegate_running: false,
-            flake: false,
-            no_test: false,
-            delegate_live: false,
-            effect: EffectResult::None,
-            released: false,
-            cancelled: false,
-        },
-        gates: Box::new([]),
-        queue_repair_active: false,
-        kept: false,
-        merge_job: false,
-        pending: Box::new([]),
-    })));
-    for _ in 0..MAX_TICKS {
-        if let Some(read) = world.held_reads.as_mut().and_then(Vec::pop) {
-            world.held_reads = None;
-            world.hold_read_for = None;
-            return read;
-        }
-        world.tick();
-    }
-    panic!("the due step has not asked its first read");
-}
-
-fn assert_released_ready(world: &mut World, task: u64, head: [u8; 32]) {
-    use temper_engine_domain_forge_change::State;
-    for _ in 0..MAX_TICKS {
-        world.tick();
-        if matches!(change_row(world, task).change.state,
-            State::Ready { head: ready, .. } | State::Queued { head: ready, .. } if ready == head)
-        {
-            return;
-        }
-    }
-    panic!("release did not reach its verdict at the same head: {:?}", change_row(world, task).change);
-}
-
-#[test]
-fn a_released_change_counts_its_repairs_anew() {
-    let (mut world, task, _) = held_for(temper_engine_domain_forge_change::Cause::Repairs);
-    release(&mut world, task);
-    let repair = next_assignment(&mut world, AFTER_REVIEW_HOLD);
-    assert!(matches!(live_task(&world, repair.task).contract, tasks::Contract::Change { .. }));
-    assert_eq!(change_row(&world, task).change.repairs, 1);
-    assert!(!matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }));
-}
-
-#[test]
 fn a_released_change_with_a_declined_approval_is_held_again() {
     use temper_engine_domain_forge_change::{Cause, State};
     let (mut world, task, head) = held_for(Cause::Rejected);
@@ -1709,39 +1484,6 @@ fn a_released_change_with_a_declined_approval_is_held_again() {
     assert!(matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }));
     assert!(live_task(&world, task).revisions.hold > revision, "a fresh task hold matches the unchanged verdict");
     assert_eq!(world.assigned.len(), AFTER_REVIEW_HOLD, "a declined approval is not asked again at the same head");
-}
-
-#[test]
-fn releasing_the_same_rejection_twice_keeps_its_account() {
-    use temper_engine_domain_forge_change::{Cause, State};
-    let (mut world, task, head) = held_for(Cause::Rejected);
-    world.advance_ticks(MAX_TICKS);
-    let hex = forge_top::commit_text(&head);
-    let expected = [
-        b"not measured again: its rejection at ".as_slice(),
-        &hex[..12],
-        b" stands; it goes on once the person answers their gate again.\n\n",
-        b"a person rejected its required gate; resolve the rejection before releasing; change was gating",
-    ]
-    .concat();
-    let assigned = world.assigned.len();
-    for release in 1..=2 {
-        world.signed_in = None;
-        world.sign_in();
-        let revision = live_task(&world, task).revisions.hold;
-        release_held(&mut world, task, true);
-        world.advance_ticks(MAX_TICKS);
-        let State::Held { hold, .. } = change_row(&world, task).change.state else { panic!("rejection re-held") };
-        assert_eq!(hold.cause, Cause::Rejected);
-        assert_eq!(hold.words.as_ref(), expected, "saved hold after release {release}");
-        let task = live_task(&world, task);
-        assert!(task.revisions.hold > revision);
-        let tasks::Phase::Held { source: Some(source), .. } = &task.phase else { panic!("task re-held") };
-        let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("rejection account") };
-        assert_eq!(words.as_ref(), expected, "task account after release {release}");
-        assert_eq!(world.assigned.len(), assigned);
-    }
-    world.close();
 }
 
 fn observed_move(world: &World, task: u64, head: [u8; 32]) -> bool {
@@ -1880,36 +1622,6 @@ fn amend_change_authority(world: &mut World, task: u64, authority: tasks::Author
         }
     }
     panic!("amendment committed: {:?}", world.answers);
-}
-
-#[test]
-fn a_producers_result_is_a_push_while_gating_and_only_the_change_reports_a_landing() {
-    let (mut world, _, producer, branch) = change_world_with_gate(false, 1000, None, true);
-    let change = requester(&world, producer.task);
-    assert!(matches!(live_task(&world, producer.task).contract, tasks::Contract::Change { kind: 2, .. }));
-    produce(&mut world, &producer, &branch);
-    let reviewer = next_assignment(&mut world, 2);
-    assert!(matches!(change_row(&world, change).change.state, temper_engine_domain_forge_change::State::Gating { .. }));
-    assert_eq!(world.merges, 0);
-    let push = ended_result(&world, producer.task).clone();
-    assert!(matches!(&push, tasks::TaskResult::Change { kind: 2, words, .. }
-        if words.as_ref() == b"pushed" && !words.windows(6).any(|word| word.eq_ignore_ascii_case(b"landed"))));
-    approve(&mut world, &reviewer);
-    assert_lands(&mut world, change);
-    world.advance_ticks(MAX_TICKS);
-    assert_eq!(ended_result(&world, producer.task), &push);
-    assert!(matches!(ended_result(&world, change), tasks::TaskResult::Change { kind: 1, words, .. }
-        if words.split(|byte| *byte == b'\n').next().is_some_and(|line| line.len() == 32 && line.iter().all(u8::is_ascii_hexdigit))));
-}
-
-fn ended_result(world: &World, task: u64) -> &tasks::TaskResult {
-    let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task)));
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) = world.store.rows.get(&key)
-    else {
-        panic!("ended task {task}")
-    };
-    let tasks::Phase::Ended(tasks::Ending::Done(result)) = &row.phase else { panic!("successful task") };
-    result
 }
 
 #[test]

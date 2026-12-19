@@ -522,6 +522,51 @@ fn the_coordinators_charter_makes_no_landing_or_close_out() {
 }
 
 #[test]
+fn the_goals_words_leave_ci_selection_to_its_closer() {
+    let set = crate::stock::charter_set();
+    let goal = [set.common, set.goal, set.coordinator].map(|text| text.expect("stock goal file")).join("\n");
+    for phrase in [
+        "**A failure:** read its report.",
+        "**Your closer's escalation**",
+        "Deliver at any point, even while g lands: the closer lands the new head.",
+        "Cut landing work into g before release: the closer waits and lands the new head.",
+        "A check the project's guide asks for that no hook runs is left to the landing's CI.",
+        "Run nothing: your `deliver` runs the project's `deliver` check where it has one",
+        "No agent merges or lands.",
+        "Only the closer lands g and ends the goal.",
+    ] {
+        assert!(goal.contains(phrase), "the goal's words say: {phrase}");
+    }
+    for removed in ["read_job", "full or docs", "check each acceptance item"] {
+        assert!(!goal.contains(removed), "the goal retains no removed duty: {removed}");
+    }
+}
+
+#[test]
+fn the_coders_words_keep_unresolved_evidence_and_unknowns_in_left() {
+    let set = crate::stock::charter_set();
+    let coder = [set.common, set.implementer].map(|text| text.expect("stock coder file")).join("\n");
+    for (what, phrases) in [
+        ("acceptance evidence", ["**Done** is your acceptance", "**A new test must bite:**", "## Left"].as_slice()),
+        ("requested measurements", &["what you don't know is unknown", "## Left"]),
+        (
+            "help preservation",
+            &[
+                "keep the requested change and unrelated base content",
+                "a file the base deleted stays deleted unless the requested change needs it",
+                "ask your requester why it went before you restore it",
+                "Restore losses a review names",
+                "never remove content just to pass a check",
+            ],
+        ),
+    ] {
+        for phrase in phrases {
+            assert!(coder.contains(phrase), "{what}: the coder's words say: {phrase}");
+        }
+    }
+}
+
+#[test]
 fn the_coordinators_wake_policy_wakes_on_a_failure_or_the_last_result() {
     let engine = engine(&generated());
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);

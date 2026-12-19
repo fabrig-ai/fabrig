@@ -16,6 +16,8 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_reporting::briefs::DOCUMENT_KINDS;
 
+mod exits;
+
 fn document(heading: Option<&[u8]>) -> parts::Document {
     parts::Document {
         connector: 0,
@@ -734,6 +736,74 @@ fn required_forge_context_without_optional_core_room_abandons_the_documents() {
     assert_drops(&mut domain, &env, &sections);
 }
 
+fn finding_for(goal: u64) -> forge::Finding {
+    forge::Finding {
+        project: 1,
+        number: 1,
+        kind: forge::FindingKind::Qa,
+        severity: forge::Severity::High,
+        state: forge::FindingState::Routed,
+        title: b"Broken test".as_slice().into(),
+        body: Box::default(),
+        filer: forge::Filer::Party(1),
+        at: skein_lib::Wall::EPOCH,
+        area: None,
+        why: None,
+        hander: None,
+        goal: Some(goal),
+        reason: None,
+        signature: None,
+        seen: None,
+        blame: None,
+        repair: None,
+        cleared: None,
+        escalation: None,
+        holding: None,
+        filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
+    }
+}
+
+#[test]
+fn a_goals_routed_finding_is_a_required_section_the_brief_cannot_drop() {
+    // A one-section brief has room for no finding, and a refusal is for good; a second section makes room.
+    for (sections, routed, failed) in [(1, false, false), (1, true, true), (2, true, false)] {
+        let (mut domain, env, plan) = plan_document_run(sections, Box::new([]));
+        let task = plan.task;
+        if routed {
+            domain.forge.restore_begin(env.wall);
+            forge::step(
+                &mut domain.forge,
+                &crate::translate::environment_forge(&env),
+                forge::Event::Restore { record: forge::Stored::Finding(finding_for(task)) },
+                &mut Queue::uncapped(),
+            );
+        }
+        let (planned, answer) = forge_plan(&mut domain, &env, plan);
+        assert_eq!(planned.len(), usize::from(routed), "the finding is the only forge section");
+        let out = step(&mut domain, &env, answer);
+        route(&mut domain, &env, out);
+        let fact = domain.pop_fact();
+        if failed {
+            let Some(crate::Fact::BriefFailed { task: refused, counts, reason }) = fact else {
+                panic!("a finding with no room refuses the brief for good: {fact:?}")
+            };
+            assert_eq!(
+                (refused, counts, reason.as_ref()),
+                (task, "permanent", b"brief: no room for its required sections".as_slice())
+            );
+        } else {
+            assert!(fact.is_none(), "{sections} sections, routed {routed}: {fact:?}");
+        }
+    }
+}
+
 fn assert_drops(domain: &mut Domain, env: &Env<Limits>, sections: &[parts::Section]) {
     let mut out = Queue::uncapped();
     for planned in sections {
@@ -1055,4 +1125,109 @@ fn a_root_build_is_kept_on_the_claimed_attempt() {
         }
     }
     panic!("claim did not write its attempt");
+}
+
+fn watch_panel(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    watcher: Token,
+    subject: u64,
+    window: jig_domain_core::documents::Window,
+) -> Box<[crate::Request]> {
+    crate::try_step(
+        domain,
+        env,
+        crate::Event::Party(crate::PartyInput::Watch {
+            watcher,
+            sign_in: 1,
+            subject: jig_domain_core::documents::Watched::Application {
+                scope: jig_domain_people::ApplicationScope::Project(1),
+                connector: domain.config.forge_connector,
+                subject: Token::new(subject),
+            },
+            window,
+        }),
+    )
+    .unwrap();
+    settle_documents(domain, env)
+}
+
+fn first_window() -> jig_domain_core::documents::Window {
+    jig_domain_core::documents::Window { rows: 1, after: None }
+}
+
+fn ended_gone(watcher: Token) -> crate::Request {
+    crate::Request::Party(crate::PartyRequest::Deliver(crate::Delivery::WatchEnded {
+        watcher,
+        why: jig_domain_core_vocabulary::views::End::Gone,
+    }))
+}
+
+/// The one whole panel delivered to the watcher, and nothing else.
+fn panel_of(requests: &[crate::Request], watcher: Token) -> &forge::Panel {
+    let [crate::Request::Party(crate::PartyRequest::Deliver(crate::Delivery::Panel { watcher: due, panel }))] =
+        requests
+    else {
+        panic!("one whole panel: {requests:?}")
+    };
+    assert_eq!(*due, watcher);
+    panel
+}
+
+#[test]
+fn a_panel_subject_the_forge_cannot_make_ends_the_watch_gone_and_a_later_change_does_not_revive_it() {
+    let (mut domain, env) = super::change_facts::held_change_root(tasks::Party::Person(1));
+    // An unknown task, another project's subjects, and a retired subject tag are all without a document.
+    let retired = (1_u64 << 62_u32) | (1_u64 << 39_u32) | 1;
+    let subjects = [
+        (Token::new(200), 999),
+        (Token::new(201), forge::changes_subject(2)),
+        (Token::new(202), forge::status_subject(2)),
+        (Token::new(203), retired),
+    ];
+    for (watcher, subject) in subjects {
+        let got = watch_panel(&mut domain, &env, watcher, subject, first_window());
+        assert_eq!(got.as_ref(), [ended_gone(watcher)], "subject {subject:#x}");
+    }
+    // The change arrives after the first watch ended: only a fresh watch reads it.
+    let early = Token::new(200);
+    let mut row = super::change_row::change_row(None);
+    row.repository = super::resume::repository().provider;
+    row.task = 999;
+    row.change.task = 999;
+    crate::try_step(&mut domain, &env, crate::Event::Forge(Box::new(forge::Event::Change { row }))).unwrap();
+    for request in settle_documents(&mut domain, &env) {
+        if let crate::Request::Party(crate::PartyRequest::Deliver(
+            crate::Delivery::Panel { watcher, .. } | crate::Delivery::WatchEnded { watcher, .. },
+        )) = &request
+        {
+            assert_ne!(*watcher, early, "the ended watch stays ended: {request:?}");
+        }
+    }
+    let late = Token::new(210);
+    let got = watch_panel(&mut domain, &env, late, 999, first_window());
+    let panel = panel_of(&got, late);
+    assert_eq!((panel.task, panel.step.clone()), (999, forge::PanelStep::Producing));
+}
+
+#[test]
+fn a_watch_window_never_slices_a_whole_panel() {
+    use jig_domain_core::documents::{Cursor, Window};
+    let (mut domain, env) = super::change_facts::held_change_root(tasks::Party::Person(1));
+    let windows = [
+        (Token::new(300), Window { rows: 0, after: None }),
+        (Token::new(301), first_window()),
+        (Token::new(302), Window { rows: 1, after: Some(Cursor::Number { number: u64::MAX }) }),
+    ];
+    let mut whole = None;
+    for (watcher, window) in windows {
+        let got = watch_panel(&mut domain, &env, watcher, 5, window);
+        let panel = panel_of(&got, watcher);
+        assert_eq!((panel.task, panel.hold), (5, Some(change::Cause::Repairs)));
+        // Every window draws the very panel the first one did.
+        match &whole {
+            None => whole = Some(panel.clone()),
+            Some(first) => assert_eq!(first, panel),
+        }
+    }
 }

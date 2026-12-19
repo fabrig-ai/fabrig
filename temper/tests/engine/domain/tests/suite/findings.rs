@@ -441,16 +441,6 @@ fn task_watches(subscriptions: &[tasks::Subscription]) -> usize {
     subscriptions.iter().filter(|s| matches!(s.kind, tasks::SubscriptionKind::Task { .. })).count()
 }
 
-fn holder_waiting_on_four_people() -> (Driver, engine::Assignment) {
-    let (mut driver, run) = four_person_fixture(false);
-    watch_four_person_tasks(&mut driver, &run);
-    assert_eq!(
-        test_access::core(driver.root.test_engine()).tasks.task(run.task).expect("holder live").subscriptions.len(),
-        PERSON_WATCHES
-    );
-    (driver, run)
-}
-
 fn findings_subscriber(driver: &Driver, task: u64) -> Option<&forge::Subscriber> {
     driver.store.rows.values().find_map(|record| {
         if let Record::Forge { row } = record
@@ -463,90 +453,6 @@ fn findings_subscriber(driver: &Driver, task: u64) -> Option<&forge::Subscriber>
             None
         }
     })
-}
-
-fn assert_finding_subscription(driver: &Driver, task: u64) {
-    let subscriber = findings_subscriber(driver, task).expect("forge findings subscriber");
-    let subscriptions =
-        &test_access::core(driver.root.test_engine()).tasks.task(task).expect("finding holder").subscriptions;
-    assert_eq!(subscriptions.len(), SUBSCRIPTION_ROOM);
-    assert!(subscriptions.iter().any(|s| s.number == subscriber.number));
-    assert_eq!(task_watches(subscriptions), PERSON_WATCHES);
-    assert!(news(driver, task).iter().any(|word| matches!(word.kind, tasks::MessageKind::News { subscription, class: tasks::NewsClass::Wakes } if subscription == subscriber.number)));
-}
-#[test]
-fn a_triager_waiting_on_four_people_takes_a_filing_and_its_news() {
-    let (mut driver, run) = holder_waiting_on_four_people();
-    settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
-    assert_eq!(
-        application(&mut driver, Application::FileFinding(file(None))),
-        ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 1 })
-    );
-    assert_eq!(row(&driver, 1).state, forge::FindingState::New);
-    assert_eq!(crate::findings::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
-    assert_finding_subscription(&driver, run.task);
-    assert!(news(&driver, run.task).iter().any(|word| word.words.starts_with(b"Finding 1/1 is yours: Broken test\n")));
-}
-#[test]
-fn an_area_owner_waiting_on_four_people_takes_a_hand_and_its_news() {
-    let (mut driver, run) = holder_waiting_on_four_people();
-    settings(&mut driver, Some(area(s::AreaOwner::Task(run.task))), Some(s::AreaOwner::Party(1)));
-    assert_eq!(
-        application(&mut driver, Application::FileFinding(file(None))),
-        ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 1 })
-    );
-    assert_eq!(news(&driver, run.task).len(), 0);
-    assert_eq!(
-        application(
-            &mut driver,
-            Application::HandFinding(forge::HandFinding {
-                project: 1,
-                number: 1,
-                area: b"tests".as_slice().into(),
-                why: b"your suite".as_slice().into(),
-            })
-        ),
-        ApplicationAnswer::HandFinding(forge::HandFindingAnswer::Handed)
-    );
-    assert_eq!(row(&driver, 1).state, forge::FindingState::New);
-    assert_eq!(crate::findings::finding_holder(&driver.root, 1, Some(b"tests")), forge::Holder::Task(run.task));
-    assert_finding_subscription(&driver, run.task);
-    assert!(news(&driver, run.task).iter().any(|word| {
-        word.words.starts_with(b"Finding 1/1 is yours: Broken test\n")
-            && word
-                .words
-                .windows(b"Handed on by party 1: your suite\n".len())
-                .any(|w| w == b"Handed on by party 1: your suite\n")
-    }));
-}
-
-#[test]
-fn a_triager_holding_findings_first_watches_four_people() {
-    let (mut driver, run) = four_person_fixture(false);
-    settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
-    assert_eq!(
-        application(&mut driver, Application::FileFinding(file(None))),
-        ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 1 })
-    );
-    let number = findings_subscriber(&driver, run.task).expect("findings subscribed first").number;
-    assert_eq!(
-        test_access::core(driver.root.test_engine()).tasks.task(run.task).expect("holder live").subscriptions.len(),
-        1
-    );
-    watch_four_person_tasks(&mut driver, &run);
-    assert_eq!(
-        application(&mut driver, Application::FileFinding(file(None))),
-        ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 2 })
-    );
-    assert_finding_subscription(&driver, run.task);
-    let heard = news(&driver, run.task);
-    assert_eq!(heard.len(), 2);
-    assert!(heard[0].each, "the first finding keeps its own entry");
-    assert!(!heard[1].each, "the second finding uses the reserved merged slot");
-    for (word, finding) in heard.into_iter().zip([1, 2]) {
-        assert!(word.words.starts_with(format!("Finding 1/{finding} is yours: Broken test\n").as_bytes()));
-        assert_eq!(word.kind, tasks::MessageKind::News { subscription: number, class: tasks::NewsClass::Wakes });
-    }
 }
 
 #[test]

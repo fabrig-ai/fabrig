@@ -669,6 +669,46 @@ fn runs_hear_and_take_only_what_their_parts_offer() {
     assert_eq!(results, expected);
 }
 
+/// A turn's read fence takes from the inbox the words the run read, up to the fence, and no later one.
+#[test]
+fn a_turns_read_fence_takes_only_the_words_the_run_read() {
+    let mut h = fixture();
+    start(&mut h, R::ALL);
+    let (first, second) = (MESSAGE, MESSAGE + 1);
+    let mut relayed = Vec::new();
+    for number in [first, second] {
+        let out = arrive(&mut h, word(number, M::Words, Party::Person(PERSON)));
+        relayed.extend(out.into_iter().filter_map(|request| match request {
+            Request::Relay { word, .. } => Some(word.number),
+            _ => None,
+        }));
+    }
+    assert_eq!(relayed, [first, second], "both words reach the working run");
+    let unread =
+        |h: &Harness| h.domain.task(TASK).expect("task").inbox.iter().map(|word| word.number).collect::<Vec<_>>();
+    assert_eq!(unread(&h), [first, second], "both wait in the inbox until a turn reads them");
+    let out = h.send(Event::Turn {
+        reply_to: to(),
+        task: TASK,
+        attempt: 1,
+        turn: 1,
+        read: Some(first),
+        refused: Box::new([]),
+        offered: Some(second),
+        outstanding: relayed.into(),
+        holding_offers: Box::new([]),
+        cumulative: 1,
+    });
+    let mut acknowledged = false;
+    for request in &out {
+        if let Request::TurnAcknowledged { .. } = request {
+            acknowledged = true;
+        }
+    }
+    assert!(acknowledged, "{out:?}");
+    assert_eq!(unread(&h), [second]);
+}
+
 // Results arrive after the ending delegate has left the live-delegate set.
 fn result_arrival(h: &mut Harness, number: u64, source: u64, kind: crate::ResultKind, live: &[u64]) -> Vec<Request> {
     crate::domain::task_mut(&mut h.domain, TASK).expect("parent").record.delegates = live.into();

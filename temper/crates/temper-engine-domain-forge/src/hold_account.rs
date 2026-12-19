@@ -479,7 +479,7 @@ fn waiting(words: &mut List<u8>, state: &change::State, row: &forge::ChangeRow) 
 
 #[cfg(test)]
 mod tests {
-    use super::{change, replay};
+    use super::{change, replay, tasks};
 
     #[test]
     fn a_replayed_rejection_keeps_the_account_without_old_replay_lines() {
@@ -489,5 +489,21 @@ mod tests {
             replay(judgement, b"Fallback account.", prior).as_ref(),
             b"not measured again: its rejection at abababababab stands; it goes on once the person answers their gate again.\n\nThe original account."
         );
+    }
+
+    #[test]
+    fn a_replayed_red_leads_with_its_stand_and_keeps_the_account_whole_or_cut_to_the_hold_bound() {
+        const PREFIX: &[u8] = b"not measured again: its red at abababababab stands at the same content and spec; amend this change to ask a fresh repair, measure it again, or cancel it.\n\n";
+        let judgement = change::Replay::RedStands { head: [0xab; 32] };
+        let account = b"its red at abababababab stands: repair task 52 changed nothing, and the same content failed again: build; amend this change to ask a fresh repair, measure it again, or cancel it";
+        let words = replay(judgement, account, b"");
+        assert_eq!(words.as_ref(), skein_lib::bytes::concat(&[PREFIX, account]).as_ref());
+        // The account of a task's whole bound keeps the prefix and gives up its own end.
+        let bound = usize::try_from(tasks::HOLD_ACCOUNT_BYTES).unwrap();
+        let mut whole = skein_lib::bytes::zeroed(bound);
+        whole.fill(b'x');
+        let words = replay(judgement, &whole, b"");
+        assert_eq!(words.len(), bound);
+        assert_eq!(words.get(..PREFIX.len()), Some(PREFIX));
     }
 }

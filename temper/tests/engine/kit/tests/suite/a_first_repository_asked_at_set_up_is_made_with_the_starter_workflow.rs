@@ -5,7 +5,7 @@ use temper_engine_kit::{Connection, SetUpAnswer, deploy};
 #[test]
 fn a_first_repository_asked_at_set_up_is_made_with_the_starter_workflow() {
     let mut d = deploy();
-    let forge = d.owned_box_forge(None);
+    let forge = d.owned_box_forge(None, false);
     assert_eq!(d.forge(forge).connection, Connection::NotSetUp, "without its file the forge waits for its set up");
     assert_eq!(d.set_up_first(forge, "work", "hello", false, false), SetUpAnswer::SettingUp);
     let view = d.forge(forge);

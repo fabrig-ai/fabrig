@@ -11,6 +11,8 @@ const CY_SESSION: u64 = 11;
 const STANDING: u64 = 10;
 const QUESTION_TASK: u64 = 11;
 const ORDINARY: u64 = 12;
+const ROLE_TASK: u64 = 13;
+const OTHERS_TASK: u64 = 14;
 const QUESTION: u64 = 20;
 const FIRST_PERIOD: u64 = 1;
 const NEXT_PERIOD: u64 = 2;
@@ -93,8 +95,17 @@ fn deployment_roles(core: &mut Core, limits: &Limits, holdings: &[people::Holdin
 }
 
 fn owner_removes_bob(core: &mut Core, limits: &Limits, sign_in: u64, key: u8) -> Box<[Output]> {
-    let intent =
-        people::PartyIntent::one(ApplicationScope::Project(PROJECT), ops::Op::SetRoles { holdings: Box::new(OWNERS) });
+    saves_roles(core, limits, sign_in, key, OWNERS.into())
+}
+
+fn saves_roles(
+    core: &mut Core,
+    limits: &Limits,
+    sign_in: u64,
+    key: u8,
+    roster: Box<[people::Holding]>,
+) -> Box<[Output]> {
+    let intent = people::PartyIntent::one(ApplicationScope::Project(PROJECT), ops::Op::SetRoles { holdings: roster });
     let out = watch_outputs(
         core,
         limits,
@@ -129,8 +140,12 @@ fn create_root(core: &mut Core, limits: &Limits, number: u64, ending: tasks::End
 }
 
 fn with_person_task(core: &mut Core, limits: &Limits) {
-    let mut task = new_row(core, QUESTION_TASK, tasks::Funder::Task(STANDING), None);
-    task.executor = tasks::Executor::Person(tasks::PersonAddress::Person(BOB));
+    person_task(core, limits, QUESTION_TASK, tasks::PersonAddress::Person(BOB));
+}
+
+fn person_task(core: &mut Core, limits: &Limits, number: u64, address: tasks::PersonAddress) {
+    let mut task = new_row(core, number, tasks::Funder::Task(STANDING), None);
+    task.executor = tasks::Executor::Person(address);
     task.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     let out = watch_outputs(
         core,
@@ -144,7 +159,7 @@ fn with_person_task(core: &mut Core, limits: &Limits) {
             batch: Box::new([task]),
         }),
     );
-    assert!(saved_task(&out, QUESTION_TASK).is_some(), "Bob's question task was made: {out:?}");
+    assert!(saved_task(&out, number).is_some(), "Bob's task {number} was made: {out:?}");
 }
 
 fn question(core: &mut Core, limits: &Limits) {
@@ -171,6 +186,11 @@ fn question(core: &mut Core, limits: &Limits) {
             },
         }),
     ));
+}
+
+fn live(core: &Core, task: u64) -> tasks::TaskRecord {
+    let Some(row) = core.tasks.task(task) else { panic!("live task {task}") };
+    row.clone()
 }
 
 fn saved_task(out: &[Output], task: u64) -> Option<&tasks::TaskRecord> {
@@ -237,11 +257,56 @@ fn the_owners_roster_decision_moves_standing_and_its_questions() {
 }
 
 #[test]
+fn a_leavers_other_work_stays_as_it_was() {
+    let (mut core, limits) = cast();
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::ResizePool {
+            reply_to: REPLY,
+            project: PROJECT,
+            person: BOB,
+            period: FIRST_PERIOD,
+            budget: 2 * TASK_BUDGET,
+        },
+    );
+    create_root(&mut core, &limits, STANDING, tasks::EndedBy::Standing);
+    create_root(&mut core, &limits, ORDINARY, tasks::EndedBy::Result);
+    person_task(&mut core, &limits, ROLE_TASK, tasks::PersonAddress::Role(0));
+    person_task(&mut core, &limits, OTHERS_TASK, tasks::PersonAddress::Person(CY));
+    let addressed = [ROLE_TASK, OTHERS_TASK].map(|task| (task, live(&core, task)));
+    let ordinary = live(&core, ORDINARY);
+    let out = owner_removes_bob(&mut core, &limits, ANN_SESSION, 1);
+    moved(&out, &core, ANN, FIRST_PERIOD);
+    for (task, before) in addressed {
+        let after = live(&core, task);
+        assert_eq!(after.executor(), before.executor(), "task {task} keeps its address");
+        assert_eq!(after.revisions.person, before.revisions.person, "task {task} is not re-addressed");
+    }
+    assert!(saved_task(&out, ORDINARY).is_none(), "an ordinary task is not saved in the move");
+    assert_eq!(live(&core, ORDINARY), ordinary, "an ordinary task stays as it was");
+    assert_eq!(core.tasks.funding(pool(BOB, FIRST_PERIOD)).expect("Bob's pool").numbers.reserved, TASK_BUDGET);
+}
+
+#[test]
 fn the_owner_who_saves_takes_precedence_over_the_lowest() {
     let (mut core, limits) = cast();
     create_root(&mut core, &limits, STANDING, tasks::EndedBy::Standing);
     let out = owner_removes_bob(&mut core, &limits, CY_SESSION, 1);
     moved(&out, &core, CY, FIRST_PERIOD);
+}
+
+#[test]
+fn a_save_whose_asker_left_uses_the_lowest_numbered_owner() {
+    let (mut core, limits) = cast();
+    create_root(&mut core, &limits, STANDING, tasks::EndedBy::Standing);
+    with_person_task(&mut core, &limits);
+    question(&mut core, &limits);
+    let out = saves_roles(&mut core, &limits, CY_SESSION, 1, Box::new([owner(ANN)]));
+    assert_eq!(core.people.role(CY, PROJECT), None, "the asker left");
+    moved(&out, &core, ANN, FIRST_PERIOD);
+    assert!(inbox_has(&core, ANN, STANDING, people::EntryKind::Question { message: QUESTION }));
+    assert!(inbox_has(&core, ANN, QUESTION_TASK, people::EntryKind::PersonTask));
 }
 
 #[test]
@@ -345,6 +410,11 @@ fn a_refused_move_retries_in_the_next_period() {
         }),
     );
     moved(&out, &core, ANN, NEXT_PERIOD);
+    let reserved = match core.tasks.funding(pool(BOB, FIRST_PERIOD)) {
+        Some(ledger) => ledger.numbers.reserved,
+        None => 0,
+    };
+    assert_eq!(reserved, 0, "Bob's first period pool holds nothing");
 }
 
 #[test]

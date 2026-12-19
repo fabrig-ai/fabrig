@@ -2065,6 +2065,14 @@ fn refusal_words(why: tasks::Refusal, blocked: Option<Box<[u64]>>, expected: &[u
 }
 
 #[test]
+fn a_delegation_refused_for_its_executor_says_only_so() {
+    let value = engine::CallAnswer::DelegationRefused(tasks::Problem::new(None, tasks::Refusal::Executor));
+    let rendered = answer(&value);
+    assert_eq!(rendered.text(), b"Refused: executor");
+    assert!(rendered.error());
+}
+
+#[test]
 fn a_batch_contract_refusal_names_the_member_and_report_bounds() {
     const MEMBER: u64 = 7;
     let value = engine::CallAnswer::DelegationRefused(tasks::Problem::new(Some(MEMBER), tasks::Refusal::Contract));
@@ -2918,6 +2926,25 @@ fn a_delegate_executor_or_grant_denial_suggests_change() {
 }
 
 #[test]
+fn a_delegate_denial_for_a_person_role_gives_no_repository_advice() {
+    use jig_domain_authority::{Answer, Finding, Source};
+    let denied = engine::CallAnswer::DelegationDenied {
+        answer: Answer::Refuse,
+        findings: Box::new([Finding::Executor { source: Source::Deployment, executor: None }]),
+    };
+    for (tool, advice) in [(b"delegate".as_slice(), false), (b"change", true)] {
+        let rendered = crate::answer_for_tool(&denied, tool, 4096, crate::ForgeReadBounds::STOCK);
+        assert!(rendered.error());
+        assert_eq!(
+            skein_lib::bytes::find(rendered.text(), b"For a change to a repository").is_some(),
+            advice,
+            "{:?}",
+            rendered.text()
+        );
+    }
+}
+
+#[test]
 fn change_repository_refusals_render_the_three_choices() {
     struct Case {
         named: Option<&'static [u8]>,
@@ -2962,6 +2989,7 @@ mod docs;
 mod json;
 mod reference;
 pub(crate) mod room;
+mod subscription_refused;
 
 #[test]
 fn flat_forge_reads_decode_the_repository_name_and_name_bad_members() {
@@ -3554,6 +3582,7 @@ fn a_refused_message_says_where_its_requester_is() {
             "Authority refused: task reference; tool family message. Your brief's [Requested by ...] line names your requester; [This task: N] is you. If it says [Requested by person N], they have no task to message: ask with delegate, a person task addressed to person N.",
         ),
         (vec![Finding::Reference], b"read_task".as_slice(), "Authority refused: task reference"),
+        (vec![Finding::Tool], b"withdraw".as_slice(), "Authority refused: tool family decide"),
     ] {
         let denied = engine::CallAnswer::ToolDenied { answer: Answer::Refuse, findings: findings.into() };
         let rendered = crate::answer_for_tool(&denied, tool, 1024, crate::ForgeReadBounds::STOCK);
@@ -4664,6 +4693,119 @@ fn task_reads_name_received_questions_and_their_deferrals() {
 }
 
 #[test]
+fn task_reads_name_each_state_and_keep_a_cancelled_tasks_specification() {
+    use jig_domain_core::reads::run_task::TaskState;
+    let spec = b"S: shared source specification";
+    for (state, label) in [
+        (TaskState::Waiting, "waiting"),
+        (TaskState::Active(tasks::Active::Due), "active"),
+        (TaskState::Held, "held"),
+        (TaskState::Ended(tasks::Status::Done), "done"),
+        (TaskState::Ended(tasks::Status::Failed), "failed"),
+        (TaskState::Ended(tasks::Status::Cancelled), "cancelled"),
+    ] {
+        let mut read = held_task_read();
+        read.state = state;
+        read.hold = None;
+        read.dependencies = Box::new([5, 6]);
+        read.words.total = u64::try_from(spec.len()).expect("length");
+        read.words.bytes = spec.as_slice().into();
+        let rendered = answer(&engine::CallAnswer::TaskRead(Box::new(Ok(read)), None));
+        assert!(!rendered.error());
+        let expected = format!("Task 23, spec revision 8\nState: {label}\nDependencies: 5 6");
+        assert!(rendered.text().starts_with(expected.as_bytes()), "{:?}", rendered.text());
+        assert!(
+            rendered.text().ends_with(b"Words from 0:\nS: shared source specification"),
+            "{label}: the specification words follow"
+        );
+    }
+}
+
+/// A retained report as the reader pages it: each page holds up to `window` bytes at a character edge,
+/// and the answer prints how far its own cut went.
+fn report_page(report: &[u8], from: usize, window: usize) -> jig_domain_core::reads::run_task::TaskRead {
+    let mut read = held_task_read();
+    read.state = jig_domain_core::reads::run_task::TaskState::Ended(tasks::Status::Done);
+    read.hold = None;
+    read.dependencies = Box::new([]);
+    let rest = report.get(from..).expect("page inside the report");
+    let bytes = skein_lib::bytes::utf8_prefix(rest, window);
+    let end = from.checked_add(bytes.len()).expect("page inside the report");
+    read.words = jig_domain_core::reads::TaskText {
+        task: 23,
+        field: jig_domain_core::reads::TaskTextField::Result,
+        from: u64::try_from(from).expect("offset"),
+        total: u64::try_from(report.len()).expect("length"),
+        next: if end < report.len() { Some(u64::try_from(end).expect("offset")) } else { None },
+        bytes: bytes.into(),
+    };
+    read
+}
+
+/// The page's words, each `\\xNN` escape back to its byte, put into `words`.
+fn put_unescaped(words: &mut skein_lib::Writer, piece: &[u8]) {
+    fn nibble(digit: Option<u8>) -> u8 {
+        match digit {
+            Some(digit @ b'0'..=b'9') => digit.saturating_sub(b'0'),
+            Some(digit @ b'a'..=b'f') => digit.saturating_sub(b'a').saturating_add(10),
+            Some(_) | None => panic!("hex digit"),
+        }
+    }
+    let mut bytes = piece.iter().copied();
+    while let Some(byte) = bytes.next() {
+        if byte == b'\\' {
+            assert_eq!(bytes.next(), Some(b'x'), "escaped report byte");
+            let high = nibble(bytes.next());
+            let low = nibble(bytes.next());
+            words.put(&[high.saturating_mul(16).saturating_add(low)]).expect("report room");
+        } else {
+            words.put(&[byte]).expect("report room");
+        }
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test builds reports of chosen lengths and splits their pages")]
+fn a_retained_report_is_read_whole_by_following_each_printed_next_offset() {
+    const LEFT: &[u8] = b"Left: document retained reports; disposition: accepted.";
+    let mut long = LEFT.to_vec();
+    long.resize(3_585, b'r');
+    let utf8 = "Acceptance: reconstruct every byte, including this final café 🦀.\n".repeat(40).into_bytes();
+    for (report, answer_bytes) in [(LEFT.to_vec(), 256), (long, 512), (utf8, 512)] {
+        let mut read_back = skein_lib::Writer::new(report.len());
+        let mut from = 0;
+        let mut pages = 0_u32;
+        loop {
+            let read = report_page(&report, from, 4096);
+            let answer = engine::CallAnswer::TaskRead(Box::new(Ok(read)), None);
+            let rendered = crate::answer_bounded(&answer, answer_bytes);
+            assert!(!rendered.error(), "{:?}", rendered.text());
+            assert!(rendered.text().len() <= usize::try_from(answer_bytes).expect("room"));
+            let label = format!("Result from {from}:\n");
+            let at = skein_lib::bytes::find(rendered.text(), label.as_bytes()).expect("the page names where it starts");
+            let body = rendered.text().get(at + label.len()..).expect("page words");
+            pages += 1;
+            if let Some(cut) = skein_lib::bytes::find(body, b"\nnext: ") {
+                put_unescaped(&mut read_back, body.get(..cut).expect("words before next"));
+                let next = body.get(cut + b"\nnext: ".len()..).expect("next offset");
+                from = report.len().saturating_sub(read_back.room());
+                assert_eq!(next, skein_lib::Decimal::of(u64::try_from(from).expect("offset")).as_bytes());
+            } else {
+                put_unescaped(&mut read_back, body);
+                break;
+            }
+            assert!(pages < 200, "each page advances");
+        }
+        assert_eq!(read_back.finish().as_ref(), report.as_slice(), "the pages join into the whole report");
+        assert_eq!(
+            pages > 1,
+            report.len() > usize::try_from(answer_bytes).expect("room"),
+            "the bound forces continuations"
+        );
+    }
+}
+
+#[test]
 fn verdict_reads_keep_the_code_when_reason_words_continue() {
     const START: &[u8] = b"Result from 17:\n";
     let mut read = held_task_read();
@@ -4741,6 +4883,7 @@ mod record_words;
 mod wire;
 
 mod forge_reads;
+mod read_selection;
 
 #[test]
 fn task_reads_name_the_wait_hold_with_its_words() {
@@ -4791,3 +4934,5 @@ fn start_decodes_one_batch_and_checks_its_boundaries() {
         assert_eq!(decided(b"start", input), Err(problem));
     }
 }
+
+mod named_outcomes;

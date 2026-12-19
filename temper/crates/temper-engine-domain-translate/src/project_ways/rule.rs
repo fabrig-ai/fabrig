@@ -139,3 +139,6 @@ fn approval_words(approval: &settings::RuleApproval, roles: &[ways::Role]) -> Bo
     };
     ways::approval_words(&role, approval.people, false)
 }
+
+#[cfg(test)]
+mod tests;

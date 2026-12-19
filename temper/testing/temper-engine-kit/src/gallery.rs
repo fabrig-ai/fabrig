@@ -6,6 +6,38 @@ use temper_protocol_ways::{AgentCharter, Executor, GalleryKind, gallery, read_wa
 
 const WAYS: &[u8] = b".temper/ways.toml";
 
+/// A built entry of the way gallery: what a person can copy into a home.
+#[derive(Clone, Debug)]
+pub struct BuiltEntry {
+    pub name: String,
+    /// The entry's files that live in the home's `.temper/`, as path and bytes.
+    pub files: Vec<(Vec<u8>, Vec<u8>)>,
+    /// Whether the entry is one way the stock lacks, which the home must offer by name.
+    pub is_way: bool,
+    /// Whether the entry brings the home's `ways.toml` of defaults.
+    pub brings_defaults: bool,
+}
+
+/// The gallery's entries that are built and that a home can copy, in the gallery's order.
+#[must_use]
+pub fn built_gallery() -> Vec<BuiltEntry> {
+    gallery()
+        .iter()
+        .filter(|entry| entry.needs.is_none() && entry.kind != GalleryKind::Grant)
+        .map(|entry| BuiltEntry {
+            name: String::from_utf8_lossy(entry.name).into_owned(),
+            files: entry
+                .files
+                .iter()
+                .filter(|file| file.path.starts_with(b".temper/"))
+                .map(|file| (file.path.to_vec(), file.text.to_vec()))
+                .collect(),
+            is_way: entry.kind == GalleryKind::Way && !stock_ways().iter().any(|way| way.name == entry.name),
+            brings_defaults: entry.files.iter().any(|file| file.path == WAYS),
+        })
+        .collect()
+}
+
 impl D {
     /// Copy the gallery entries `names` into the project's home and wait for its read of them. A way the project
     /// does not otherwise offer is offered; the stock charters the ways name are written beside them.
