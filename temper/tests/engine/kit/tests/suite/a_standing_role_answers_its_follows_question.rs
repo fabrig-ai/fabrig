@@ -4,13 +4,13 @@
 //!
 //! The port drops the relay's links between the change's question, the follow's and the role's (the step tests
 //! keep them) and the role's restart, and keeps what the producer and the role were told.
-use temper_engine_kit::{Act, FollowStart, Who, deploy_following};
+use temper_engine_kit::{Act, FOLLOWING, FollowOwner, FollowStart, Who, deploy_following};
 
 #[test]
 fn a_standing_role_answers_its_follows_question() {
     let mut d = deploy_following();
-    let role = d.seat_follow_role();
-    d.offer_role_follow(role, FollowStart::Code);
+    let role = d.seat_standing_role(FOLLOWING, "Watch the source and answer its ports");
+    d.offer_follow(FollowOwner::Task(role), FollowStart::Code, None);
     d.next(Who::Charter("implementer"), Act::Ask("Port `vsr_tick` as a loop or recursion?"));
     d.next(Who::Task(role), Act::Answer("A loop, as C does."));
     // A landing nobody's change made: the follow's change is the only one the implementer works.

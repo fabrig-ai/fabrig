@@ -3,15 +3,13 @@ use super::*;
 use crate::forge_routes::{goal_landing, park_after_turn};
 
 const FIRST_OFFER: u32 = 1;
-const SECOND_OFFER: u32 = 2;
-const OFFER: u8 = 182;
 const ACCEPT: u8 = 183;
 const SAY: u8 = 184;
 
-fn propose(world: &mut World, run: &engine::Assignment, wake: bool, finish: wire::FinishHook) -> u64 {
+fn propose(world: &mut World, run: &engine::Assignment, finish: wire::FinishHook) -> u64 {
     let branch = run.workspace.repositories[0].push.as_deref().expect("copy branch");
     let head = world.run_push_edit(run, branch, b"chat.txt", b"Checked edit", 1);
-    let facts = wire::OfferFacts { wake, ..offer_facts(finish, Some(b"land"), None) };
+    let facts = wire::OfferFacts { wake: true, ..offer_facts(finish, Some(b"land"), None) };
     deliver_as(world, run, head, facts);
     head
 }
@@ -27,18 +25,8 @@ fn accept(world: &mut World, chat: u64, offer: u32) -> u64 {
 fn opened(world: World, finish: wire::FinishHook) -> (World, u64, u64, u64) {
     let (mut world, chat) = start_watched_chat_in(world);
     let run = first_turn(&mut world, chat);
-    let head = propose(&mut world, &run, true, finish);
+    let head = propose(&mut world, &run, finish);
     let change = accept(&mut world, chat, FIRST_OFFER);
-    (world, chat, change, head)
-}
-
-fn superseded(wake: bool) -> (World, u64, u64, u64) {
-    let (mut world, chat) = start_watched_chat();
-    let first = first_turn(&mut world, chat);
-    propose(&mut world, &first, !wake, wire::FinishHook::Same);
-    let second = say(&mut world, chat, OFFER);
-    let head = propose(&mut world, &second, wake, wire::FinishHook::Same);
-    let change = accept(&mut world, chat, SECOND_OFFER);
     (world, chat, change, head)
 }
 
@@ -93,25 +81,6 @@ fn park_after_reading(world: &mut World, run: &engine::Assignment) {
     assert_eq!(live_task(world, run.task).phase, tasks::Phase::Active(tasks::Active::Idle));
 }
 
-#[test]
-fn a_later_quiet_offer_supersedes_one_that_asked_to_wake() {
-    let (mut world, chat, change, head) = superseded(false);
-    let line = landed(&mut world, chat, change, head, SECOND_OFFER);
-    assert_eq!(end_lines(&world, chat), [(line.as_bytes(), tasks::NewsClass::Kept, true)]);
-    assert_eq!(live_task(&world, chat).phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(runs(&world, chat), 2);
-    world.close();
-}
-
-#[test]
-fn a_later_waking_offer_supersedes_one_that_stayed_quiet() {
-    let (mut world, chat, change, head) = superseded(true);
-    let line = landed(&mut world, chat, change, head, SECOND_OFFER);
-    wake_run(&world, chat, &line);
-    assert_eq!(runs(&world, chat), 3);
-    world.close();
-}
-
 fn unlanded(change: u64, reason: &str) -> String {
     let title = std::str::from_utf8(DELIVERY_TITLE).expect("UTF-8 title fixture");
     format!("Your work won't land: task {change}, `{title}`, {reason} (offer {FIRST_OFFER}).")
@@ -144,25 +113,6 @@ fn wait_end(world: &mut World, change: u64) {
         world.tick();
     }
     panic!("change never ended: {:?}", world.store.change(change));
-}
-
-#[test]
-fn a_contained_offer_wakes_with_nothing_to_land() {
-    let (mut world, chat, change, head) = opened(world(), wire::FinishHook::Same);
-    let old = world.fake.branch(REPO_PATH, b"main").expect("main's old head");
-    assert_eq!(
-        world.external(
-            1,
-            raw::Op::Git(raw::Git::Push { branch: b"main".as_slice().into(), commit: head, expected: Some(old) })
-        ),
-        raw::Answer::Pushed(raw::Pushed::Pushed)
-    );
-    wait_end(&mut world, change);
-    let full = forge_top::commit_text(&translate::commit(head));
-    let full = String::from_utf8_lossy(&full);
-    let reason = format!("ended with nothing to land: The landing branch already contains its head {full}.");
-    wake_run(&world, chat, &unlanded(change, &reason));
-    world.close();
 }
 
 #[test]

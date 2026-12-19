@@ -7602,6 +7602,7 @@ dependencies = [
  "jig-domain-core-vocabulary",
  "jig-domain-link",
  "jig-tasks-kit",
+ "jig-test-profile",
  "skein-forge",
  "skein-forge-client",
  "skein-lib",

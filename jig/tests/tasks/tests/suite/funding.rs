@@ -533,3 +533,26 @@ fn an_amendment_accepted_by_another_funder_funds_its_task_anew() {
     assert_eq!((world.record(1).numbers.spent, world.record(1).run_spent()), (1, 4));
     world.restart();
 }
+
+/// A batch is refused whole when what its members reserve from one funder overflows: the funder's other members,
+/// which fit alone, are not made either.
+#[test]
+fn a_batch_whose_spend_overflows_its_funder_is_refused_whole() {
+    let mut world = World::new(348, LIMITS);
+    world.make(Party::Person(1), vec![task(1, &[])]);
+    let member = |number: u64, spend: u64| {
+        let mut child = task(number, &[]);
+        child.funder = Funder::Task(1);
+        child.numbers.budget = spend;
+        child.authority.budget.spend = spend;
+        child
+    };
+    let before = world.records.clone();
+    assert_eq!(
+        world.make(Party::Task(1), vec![member(2, 1), member(3, u64::MAX)]),
+        Reply::Refused(tasks::Problem::new(None, Refusal::Funding))
+    );
+    assert_eq!(world.records, before, "the small task was not made either");
+    assert_eq!(world.record(1).numbers.reserved, 0);
+    assert_eq!(world.make(Party::Task(1), vec![member(2, 1)]), Reply::Made(vec![2]), "the small task alone fits");
+}

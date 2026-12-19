@@ -4,7 +4,6 @@ use crate::agents::live;
 use crate::palette::{Ask, HOME, Way};
 use crate::{D, Need, Person};
 use jig_domain_contract::ops::{Op, Proposed};
-use jig_domain_core::documents::ContractLine;
 use jig_domain_people as people;
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge;
@@ -19,7 +18,7 @@ pub struct Decided {
 }
 
 impl D {
-    /// The person starts work in a way, as `try_work` does for the owner: the refusal comes back where their role
+    /// The person starts work in a way, as `work` does for the owner: the refusal comes back where their role
     /// does not let them, or where the work they ask for is past what their role may spend, as words.
     pub fn try_work_as(&mut self, person: Person, way: &Way, ask: Ask) -> Result<u64, String> {
         let owner = self.world.signed_in.replace(person.sign_in);
@@ -75,7 +74,7 @@ impl D {
     /// The person decides `proposer`'s proposal, accepting it or rejecting it in these words, as the proposals page
     /// does. The refusal comes back where it is none; the proposal already decided answers with who decided it
     /// and how.
-    pub fn decide_proposal(
+    pub fn decide_party_proposal(
         &mut self,
         by: Person,
         proposer: Person,
@@ -99,15 +98,6 @@ impl D {
     /// The person gives a card back, as its page's Hand back does: another may take it.
     pub fn hand_back(&mut self, person: Person, ask: &Need) -> Result<(), String> {
         self.try_act_as(person, Some(HOME), Op::HandBackPerson { task: ask.task }).map(|_| ())
-    }
-
-    /// The person signs off the ask, as its page does where they hold it: the landing it asked for is approved.
-    pub fn sign_off_as(&mut self, person: Person, ask: &Need) -> Result<(), String> {
-        let form = self.ask_form(ask.task);
-        let ContractLine::Approval { state, .. } = &form.contract else { panic!("task {} asks no approval", ask.task) };
-        let result = people::PersonResult::Approved { state: state.clone(), words: None };
-        self.try_act_as(person, Some(HOME), Op::AnswerPerson { task: ask.task, revision: form.revision, result })
-            .map(|_| ())
     }
 
     /// The owner stops the task's run, as its page's Stop does: the task is held where the owner placed it, and its

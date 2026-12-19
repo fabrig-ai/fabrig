@@ -67,3 +67,6 @@ pub(super) fn holding_notice(
         | HoldingNews::DeferralEnded { .. } => {}
     }
 }
+
+#[cfg(test)]
+mod tests;

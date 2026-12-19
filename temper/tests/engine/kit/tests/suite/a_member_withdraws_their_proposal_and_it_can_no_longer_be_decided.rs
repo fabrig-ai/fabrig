@@ -17,7 +17,7 @@ fn a_member_withdraws_their_proposal_and_it_can_no_longer_be_decided() {
     let chat = d.try_work_as(mia, &CHAT, Ask::words("hello")).expect("a member starts a chat");
     let proposal = d.propose_spend(mia, chat, 150).expect("the member proposes more spend");
     assert_eq!(d.withdraw_proposal(mia, proposal), Ok(proposal), "the proposer takes it back");
-    let told = d.decide_proposal(max, mia, proposal, None).expect("the maintainer is told how it ended");
+    let told = d.decide_party_proposal(max, mia, proposal, None).expect("the maintainer is told how it ended");
     assert_eq!(told, Decided { by: mia.party, accepted: false }, "the proposer took it back, nobody accepted it");
     assert_eq!(d.task(chat).budget, 100, "the task keeps its allowance");
     assert!(d.withdraw_proposal(mia, proposal).is_err(), "it is withdrawn once");

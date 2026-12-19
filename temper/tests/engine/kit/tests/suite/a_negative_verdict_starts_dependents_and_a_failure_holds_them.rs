@@ -8,7 +8,7 @@ use temper_engine_kit::{Act, Ask, CHECKED, CallAnswer, Who, deploy};
 #[test]
 fn a_negative_verdict_starts_dependents_and_a_failure_holds_them() {
     let mut d = deploy();
-    d.add_checked_way();
+    d.add_directing_ways();
     let owner = d.work(&CHECKED, Ask::words("Own the work"));
     d.next(Who::Task(owner), Act::Wait);
     d.run_until_quiet();

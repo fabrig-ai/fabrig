@@ -13,7 +13,7 @@ fn waiting() -> (D, u64, u64, u64) {
     let chat = d.work(&CHAT, Ask::words("Fix a typo in the docs").file("chat.txt", "Draft in the repository"));
     d.next(Who::Charter("chat"), Act::Offer { way: "land", title: "The draft" });
     d.run_until_quiet();
-    d.chat_edits(chat, &[("further.txt", "Further work")]);
+    d.commit_files(chat, &[("further.txt", "Further work")]);
     d.next(Who::Charter("chat"), Act::Offer { way: "change", title: "The further work" });
     d.tell(chat, "Offer the further work");
     d.run_until_quiet();

@@ -12,7 +12,7 @@ fn a_follows_question_goes_only_to_the_target_owner() {
     for (answer, heard) in [(Some("Yes, keep it."), "Yes, keep it."), (None, "The follow's owner gave no answer.")] {
         let mut d = deploy_following();
         let owner = d.owner();
-        d.offer_follow(owner, FollowStart::Owner);
+        d.offer_follow(owner, FollowStart::Owner, None);
         d.work(&CHANGE, Ask::words("Fix handoff").file("src/handoff.c", "int x;\n"));
         d.run_until_quiet();
         let first = d.follow().queue[0].clone();

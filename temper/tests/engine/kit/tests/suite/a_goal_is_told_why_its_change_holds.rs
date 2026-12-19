@@ -14,7 +14,7 @@ fn a_goal_is_told_why_its_change_holds() {
     d.next(Who::Charter("implementer"), Act::NoPush);
     d.run_until_quiet();
     let [change] = d.children(goal)[..] else { panic!("one change: {:?}", d.children(goal)) };
-    let stall = d.world().env.limits.forge.change_policy.stall;
+    let stall = d.limits().forge.change_policy.stall;
     d.pass(stall.saturating_add(Duration::from_secs(60)));
     let hold = d.task(change).hold.expect("the change is held");
     let told = d.told(Who::Charter("goal"));

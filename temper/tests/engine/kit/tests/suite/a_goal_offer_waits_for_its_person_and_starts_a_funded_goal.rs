@@ -15,7 +15,7 @@ fn a_goal_offer_waits_for_its_person_and_starts_a_funded_goal() {
     d.next(Who::Charter("chat"), Act::Offer { way: "goal", title: "A lasting goal" });
     d.run_until_quiet();
     let expected = Offer { number: 1, way: b"goal".as_slice().into(), title: b"A lasting goal".as_slice().into() };
-    assert_eq!(d.offers(chat), [expected], "the offer stands on the chat's page");
+    assert_eq!(d.chat_page(chat).offers, [expected], "the offer stands on the chat's page");
     assert_eq!(d.children(chat), [] as [u64; 0], "a standing offer has started no work beneath the chat");
     assert_eq!(d.needs(), [], "the offer is no card in the inbox");
     d.next(Who::Charter("chat"), Act::Rest); // the landing wakes the chat once it has news

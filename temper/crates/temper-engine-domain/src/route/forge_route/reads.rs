@@ -193,4 +193,64 @@ mod tests {
         assert_eq!(to.into_token(), right);
         assert!(domain.work.is_empty(), "no branch or file answer follows Busy");
     }
+    /// A refused read leaves its layer, reason and what was asked among the operator's facts.
+    #[test]
+    fn a_refused_read_keeps_its_layer_reason_and_the_job_asked() {
+        use crate::route::host_route::{Flight, FlightRender};
+        let repository = Repository { forge: 1, repository: 1 };
+        let pin = skein_forge::api::JobAttempt { head: [1; 32], run: 2, job: 0, attempt: 1 };
+        let read = Read::JobState { attempt: pin };
+        let key = CallKey { task: 3, attempt: 4, completion: 1, position: 1 };
+        for error in [Error::MissingJob, Error::Forbidden] {
+            let (mut domain, _) = crate::tests::resume_fixture::root();
+            let right = Token::new(501);
+            let owner = forge::root_read(1).expect("read owner");
+            let mut flight = Flight::new(
+                key,
+                b"call".as_slice().into(),
+                b"read_job".as_slice().into(),
+                FlightRender::ForgeRead(Box::new(read.clone())),
+            );
+            flight.job = Some(pin);
+            domain.host_calls.begin_render(right, flight).unwrap();
+            domain.forge_reading.insert(owner, (ReplyTo::new(right), key, repository, None)).unwrap();
+            read_answer(&mut domain, owner, Err(error));
+            let Some(crate::Fact::ReadRefused { task, attempt, tool, layer, reason, error: told, job, .. }) =
+                domain.pop_fact()
+            else {
+                panic!("the refused read is observed")
+            };
+            assert_eq!((task, attempt, tool.as_ref()), (3, 4, b"read_job".as_slice()));
+            assert_eq!((layer, reason, told, job), ("forge-client", "forge read failed", Some(error), Some(pin)));
+        }
+    }
+
+    /// A read naming no repository of its project keeps the unresolved name among the operator's facts.
+    #[test]
+    fn a_read_naming_no_repository_of_its_project_is_observed_in_the_routing_layer() {
+        use crate::route::host_route::{Flight, FlightRender};
+        let key = CallKey { task: 3, attempt: 4, completion: 1, position: 1 };
+        let (mut domain, _) = crate::tests::resume_fixture::root();
+        let right = Token::new(501);
+        let flight = Flight::new(
+            key,
+            b"call".as_slice().into(),
+            b"read_branch".as_slice().into(),
+            FlightRender::ForgeRead(Box::new(Read::Branch { branch: b"main".as_slice().into() })),
+        );
+        domain.host_calls.begin_render(right, flight).unwrap();
+        let named = Some(Box::from(b"org/missing".as_slice()));
+        let repositories: Box<[Box<[u8]>]> = Box::new([Box::from(b"org/repo".as_slice())]);
+        crate::route::host_route::read(
+            &mut domain,
+            ReplyTo::new(right),
+            CallAnswer::ReadRepositoryRefused { named, repositories },
+        );
+        let Some(crate::Fact::ReadRefused { task, attempt, tool, layer, reason, error, job, .. }) = domain.pop_fact()
+        else {
+            panic!("the unresolved name is observed")
+        };
+        assert_eq!((task, attempt, tool.as_ref()), (3, 4, b"read_branch".as_slice()));
+        assert_eq!((layer, reason, error, job), ("forge-route", "repository name unresolved", None, None));
+    }
 }

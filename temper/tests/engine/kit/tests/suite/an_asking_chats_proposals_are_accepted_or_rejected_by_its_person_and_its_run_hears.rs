@@ -6,11 +6,12 @@
 //! `a_chat_proposal_offers_rejection_with_a_reason` and `rejecting_in_the_chat_shows_the_reason_in_its_confirmation`
 //! (and `temper-client-view-parts`' `cards`' accepted line), and what the acts send `temper-client-domain`'s
 //! `rejecting_a_proposal_in_place_is_said_before_it_is_sent` and `temper-client-domain-pages`' `acts` tests.
-use temper_engine_kit::{Act, D, Decision, Who, chat_instructions, deploy};
+use temper_engine_kit::{Act, D, Decision, Proposer, Who, chat_instructions, deploy};
 
 #[test]
 fn an_asking_chats_proposals_are_accepted_or_rejected_by_its_person_and_its_run_hears() {
     let mut d = deploy();
+    let owner = d.owner();
     let revision = d.settings_revision();
     let propose =
         |against, words| Act::Call(vec![D::propose_settings(against, vec![chat_instructions(words)], "Better")]);
@@ -18,13 +19,15 @@ fn an_asking_chats_proposals_are_accepted_or_rejected_by_its_person_and_its_run_
     let chat = d.asking_chat("Change how chats answer");
     assert_eq!(d.settings_revision(), revision, "a proposal changes nothing");
     let [first] = d.proposals()[..] else { panic!("one proposal") };
-    d.decide_settings(chat, first, Decision::Accept { moves: false });
+    d.decide_settings(owner, Proposer::Task(chat), first, Decision::Accept { moves: false })
+        .expect("the owner decides");
     assert_eq!(d.settings_revision(), revision + 1, "accepted, it makes the next revision");
     d.next(Who::Charter("ask-temper"), propose(revision + 1, "Answer at length."));
     d.tell(chat, "Another");
     d.run_until_quiet();
     let [_, second] = d.proposals()[..] else { panic!("a second proposal") };
-    d.decide_settings(chat, second, Decision::Reject("Keep the current ways of working."));
+    d.decide_settings(owner, Proposer::Task(chat), second, Decision::Reject("Keep the current ways of working."))
+        .expect("the owner decides");
     assert_eq!(d.settings_revision(), revision + 1, "rejected, it makes nothing");
     let heard = d.heard_decisions(chat);
     assert_eq!(heard.len(), 2, "{heard:?}");

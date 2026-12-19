@@ -14,9 +14,9 @@ fn a_project_owner_without_a_deployment_role_turns_the_status_agent_on() {
     let stranger = d.sign_in_person("stranger");
     d.set_roles(owner, &[(owner, Role::Maintainer)]).expect("the deployment owner steps down");
     d.own_project(project_owner);
-    assert_eq!(d.status_agent_for(project_owner), Some(false));
-    d.try_enable_status_agent_as(stranger).expect_err("a person with no role in the project is refused");
-    assert_eq!(d.status_agent_for(project_owner), Some(false));
-    d.try_enable_status_agent_as(project_owner).expect("the project's owner turns it on");
-    assert_eq!(d.status_agent_for(project_owner), Some(true), "the engine kept the switch");
+    assert!(!d.status(project_owner).agent_on);
+    d.enable_status_agent(stranger).expect_err("a person with no role in the project is refused");
+    assert!(!d.status(project_owner).agent_on);
+    d.enable_status_agent(project_owner).expect("the project's owner turns it on");
+    assert!(d.status(project_owner).agent_on, "the engine kept the switch");
 }

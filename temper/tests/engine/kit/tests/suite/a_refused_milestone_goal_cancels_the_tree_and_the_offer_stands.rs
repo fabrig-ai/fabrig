@@ -25,7 +25,7 @@ fn a_refused_milestone_goal_cancels_the_tree_and_the_offer_stands() {
         let view = d.task(task);
         assert!(!view.done && view.result.as_deref() == Some(why.as_bytes()), "task {task} was cancelled in the words");
     }
-    assert_eq!(d.offers(chat).len(), 1, "the offer stands");
+    assert_eq!(d.chat_page(chat).offers.len(), 1, "the offer stands");
     assert_eq!(d.try_accept_offer(chat, 1), Err(why), "the same accept is refused the same way");
     d.limit_owner_spend(spend);
     let retry = d.try_accept_offer(chat, 1).expect("the offer starts once the person may spend");

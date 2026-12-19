@@ -12,7 +12,7 @@ use temper_engine_kit::{Ask, GOAL, deploy_closing};
 fn a_closer_lands_code_and_keeps_the_delivered_plan() {
     let mut d = deploy_closing();
     let goal = d.work(&GOAL, Ask::words("Build the feature").file("feature.rs", "code"));
-    d.goal_plans(goal, "plan.md", "How the feature goes.\n");
+    d.save_document(goal, "plan.md", "How the feature goes.\n");
     d.run_until_quiet();
     let view = d.task(goal);
     assert!(matches!(view.phase, PhaseLine::Ended) && view.done, "the goal ended done: {view:?}");

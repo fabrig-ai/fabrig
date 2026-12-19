@@ -207,3 +207,28 @@ fn every_expired_answer_is_erased_by_one_request() {
     assert_eq!(d.application_outcome(Token::new(4)), Some(&ApplicationOutcome::Opened { task: 4 }));
     assert!(requests.contains(&Request::ApplicationDone { request: Token::new(5), token: Token::new(5) }));
 }
+
+#[test]
+fn a_work_start_refused_for_a_dependency_is_told_in_jigs_words_for_each_ending() {
+    let env = env();
+    let mut d = domain_with_limits(&env.limits);
+    let mut out = Queue::uncapped();
+    for (number, how, words) in [
+        (1, people::DependencyStatus::Failed, "dependency T7 failed"),
+        (2, people::DependencyStatus::Cancelled, "dependency T7 was cancelled"),
+    ] {
+        let request = Token::new(number);
+        let description = WorkDescription {
+            way: b"deliver".as_slice().into(),
+            source: Box::default(),
+            ignored: Box::default(),
+            lands_first: false,
+        };
+        assert!(d.work_creation(&env, request, request, Duration::from_secs(60), description, &mut out));
+        let why = people::Why::Refusal(people::Refusal::Dependency { dependency: 7, how });
+        let outcome = people::Outcome::Refused(people::Refused { at: None, why });
+        step(&mut d, &env, Event::ApplicationAnswered { request, outcome }, &mut out);
+        let told = ApplicationOutcome::Work(WorkOutcome::Refused { words: words.as_bytes().into() });
+        assert_eq!(d.application_outcome(request), Some(&told), "a dependency that {how:?}");
+    }
+}

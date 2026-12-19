@@ -4396,40 +4396,6 @@ impl World {
         self.scripted_call_then_turn(run, number, tool, true)
     }
 
-    /// A scripted run reads by `see`: the answer as the root gave it, before it is rendered, which carries no
-    /// `CallAnswer`.
-    pub fn scripted_see(
-        &mut self,
-        run: &engine::Assignment,
-        number: u64,
-        tool: engine::Tool,
-    ) -> Box<engine::SeeAnswer> {
-        self.scripted_read_inbox(run);
-        let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(run.task)));
-        let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) = self.store.rows.get(&key)
-        else {
-            panic!("scripted caller is live")
-        };
-        let turn = row.turn() + 1;
-        let (seen, replies, errors) =
-            (self.protocol.seen.len(), self.protocol.host_replies.len(), self.call_errors.len());
-        let rendering = std::mem::replace(&mut self.protocol.host_calls, true);
-        let body = engine::Call { completion: turn, position: 1, tool };
-        let event = self.protocol.call(Token::new(7), run.task, run.attempt, number, body);
-        self.send(event);
-        for _ in 0..STEPS {
-            self.tick();
-            assert_eq!(self.call_errors.len(), errors, "scripted read {number}: {:?}", self.call_errors);
-            if self.protocol.host_replies.len() > replies && self.protocol.seen.len() > seen {
-                self.protocol.host_calls = rendering;
-                let answer = self.protocol.seen.remove(seen);
-                self.commit_scripted_turn(run, turn);
-                return answer;
-            }
-        }
-        panic!("scripted read {number} answered");
-    }
-
     fn scripted_call_then_turn(
         &mut self,
         run: &engine::Assignment,

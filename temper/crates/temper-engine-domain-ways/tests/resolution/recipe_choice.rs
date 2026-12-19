@@ -363,3 +363,48 @@ fn resuming_charter_drops_later_whole() {
     assert_eq!(kept, Some(main_choice(pick(FIRST, HIGH, None))));
     assert_eq!(ignored, ["later: charter builder resumes, so its runs take one choice"]);
 }
+
+#[test]
+fn a_goal_made_later_takes_the_models_its_recipe_recorded() {
+    use super::{Room, recipe, resolve};
+    use jig_domain_core_vocabulary::tasks::Models as Allowed;
+    use temper_engine_domain_ways::WorkValues;
+    use temper_engine_domain_ways::{
+        Resolving,
+        work::models::{recorded_models, start_recipe_choice},
+    };
+    use temper_protocol_temper_dir::read_way;
+
+    let way = read_way(
+        b"gather",
+        br"headline = 'Bring the pieces together'
+start = 'milestone'
+[tasks.milestone]
+executor = 'gathering'
+gathers = 'goal'
+[tasks.goal]
+executor = { agent = 'implementer', model = 'alt', effort = 'high' }
+tracked = true
+delegates = { child = {} }
+[tasks.child]
+executor = { agent = 'implementer', model = 'alt', effort = 'low' }
+",
+    )
+    .expect("the way reads");
+    let room = Room::new();
+    let input = Resolving {
+        stock: false,
+        charters: &[b"implementer".as_slice().into()],
+        ..room.input(&way.name, &WorkValues::EMPTY)
+    };
+    let work = resolve(&input, &way).expect("the way resolves");
+    let fixture = Fixture::with_catalogue(catalogue(), false, FIRST, Some(ALT));
+    let charter = fixture.charters.view().get(CHARTER).expect("the charter");
+    // The gathering's goal and a goal's delegate are made after the work started, from what the work recorded.
+    for (made, expected) in [(&b"goal"[..], pick(ALT, HIGH, None)), (&b"child"[..], pick(ALT, LOW, None))] {
+        let recorded = recorded_models(recipe(&work, made));
+        let (kept, ignored) = start_recipe_choice(&fixture.catalogue, charter, Allowed::All, recorded, None);
+        assert_eq!((kept, ignored.len()), (Some(main_choice(expected)), 0), "{}", String::from_utf8_lossy(made));
+    }
+    assert_eq!(recorded_models(recipe(&work, b"milestone")), None, "a gathering names no models");
+}

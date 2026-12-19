@@ -221,6 +221,54 @@ fn an_unrecorded_design_home_keeps_only_the_delivery_line() {
     assert_eq!(home.as_ref(), b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.");
 }
 
+/// What a goal's design writer and its change are told of the goal's plan: where it lives, and for a change the
+/// version it reads.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the test builds its words and rows from owned text"
+)]
+fn a_goals_plan_lines_name_its_directory_and_the_commit_its_change_reads() {
+    const DELIVERY: &str = "deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.";
+    const SAVED: &str = "saved as you deliver and as each run ends, read by the goal's changes, and kept on the goal's record; they never land.";
+    let plan = |dot_goal: DotGoal| {
+        let documents = format!(
+            "\nThe goal's plan is its documents, the directory documents in your workspace: Markdown files at its top level, at most 32, each at most 65,536 bytes and 262,144 in all, {SAVED}"
+        );
+        let goal = "\nThe goal's plan is .goal/ on the goal branch: Markdown files at its top level, delivered as design, left out of what lands and kept on the goal's record.".to_owned();
+        let home = BriefSource::Home { repository: REPO, design: true, dot_goal, documents: Some(1) };
+        (home, format!("{DELIVERY}{}", if dot_goal == DotGoal::Goal { goal } else { documents }))
+    };
+    let mut rows: Vec<(BriefSource, String)> =
+        [DotGoal::Goal, DotGoal::Documents, DotGoal::Project, DotGoal::Unrecorded].into_iter().map(plan).collect();
+    rows.push((
+        BriefSource::Documents { directory: 1, from: DocumentsBrief::Goal(BriefCommit(HEAD)) },
+        format!(
+            "Your goal's documents, its plan, are the read-only directory documents in your workspace, at {} as the goal saved them when this run started; a correction reaches you as news.",
+            String::from_utf8(commit_text(&HEAD)[..12].to_vec()).expect("hex digits")
+        ),
+    ));
+    for (source, expected) in rows {
+        let mut d = domain();
+        outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+        outputs(&mut d, Event::PlanBrief { section: SECTION, source: source.clone(), partner: None });
+        outputs(
+            &mut d,
+            Event::GatherPlanned {
+                task: 9,
+                section: SECTION,
+                parts: 1,
+                bytes: LIMITS.brief_bytes,
+                ci_budget: SHIPPED_CI,
+                deadline: env().now.saturating_add(Duration::from_secs(30)),
+            },
+        );
+        let line = d.take_brief(SECTION).expect("the retained line");
+        assert_eq!(String::from_utf8_lossy(&line), expected, "{source:?}");
+    }
+}
+
 #[test]
 fn a_workflow_failure_reaches_the_repair_at_shipped_limits() {
     assert_eq!(RUNNER_LOG.len(), 553, "the runner's recorded bytes");
