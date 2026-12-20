@@ -30,8 +30,7 @@ The two jobs can then reuse compatible compiler outputs through the builder's ca
 
 The summary reads the gate's closing list when there is one and lists each
 distinct diagnostic once. When the gate counted, the summary puts every gap
-in one "not listed" number. The wasm32 rerun command reads package names
-from the gate's list, skipping blank lines and stripping comments.
+in one "not listed" number.
 
 The summary drops lines from the end of the list at 40 diagnostics or the
 5,000-byte summary bound. Without a count, it reports those drops separately
@@ -45,7 +44,11 @@ an `all of them` command to rerun with `--keep-going`.
    `smith/clippy.toml`, `jig/clippy.toml`, `temper/clippy.toml`, `hearth/clippy.toml`,
    `tests/clippy.toml` and `CODING.md`, 1 (a lint exception is a scoped `#[expect]`).
 3. **The wasm32 clippy:** `CARGO_BUILD_WARNINGS=deny cargo clippy --target wasm32-unknown-unknown -p PKG ...`,
-   with a `-p` for each package in `.config/gate/wasm32.txt`.
+   with a `-p` for each of the browser's entry points, the packages that build a
+   `cdylib` (`cargo metadata --no-deps`). Clippy lints every workspace member a
+   build compiles, so this lints every package the browser links, and a package
+   is linted here once an entry point links it. A change reaching a package the
+   browser links can lint it and what it links alone, `-p` that package.
    Rule: `skein/docs/design/testing/README.md`, the portable target.
 4. **The focused and fuzzy suites:** `tools/tiers/one-process --gate --walls
    .config/gate/walls.toml --ledger LEDGER default` (focused) and `tools/tiers/one-process
@@ -173,10 +176,6 @@ Each list has one entry per line; `#` starts a comment line.
   run the tests. After its glob, a line may name the test binaries that read its
   files by path, each by its binary id, `PACKAGE` or `PACKAGE::TARGET`, so that a
   change to one of them alone runs them (`tools/pre-pr/README.md`).
-- **`.config/gate/wasm32.txt`:** package names for item 3. The branch making a
-  package's wasm32 clippy pass with warnings denied adds it; the trees' status
-  files name portable packages still left out. Adding a line adds that package to
-  item 3's command (`skein/docs/design/testing/README.md`).
 
 ## After landing
 
