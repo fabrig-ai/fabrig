@@ -38,7 +38,7 @@ const SETTINGS: &[&[u8]] = &[
 ];
 const ID: &[u8] = b"abababababababababababababababababababab";
 #[expect(clippy::too_many_lines, reason = "the argument table covers both fetch destinations")]
-fn rows() -> [(Command, &'static [&'static [u8]]); 34] {
+fn rows() -> [(Command, &'static [&'static [u8]]); 35] {
     let remote: Box<[u8]> = Box::from(fixtures::REMOTE);
     let branch: Box<[u8]> = Box::from(&b"temper/7"[..]);
     let commit = fixtures::COMMIT;
@@ -188,6 +188,28 @@ fn rows() -> [(Command, &'static [&'static [u8]]); 34] {
                 b"--",
                 fixtures::REMOTE,
                 b"+refs/temper/counts:refs/temper/7/counts",
+            ],
+        ),
+        (
+            Command::SnapshotFetch {
+                remote: remote.clone(),
+                head: commit,
+                merging: None,
+                parents: invocation::MergeParents { first: commit, second: fixtures::PARENT },
+            },
+            &[
+                b"-c",
+                b"remote.origin.promisor=true",
+                b"fetch",
+                b"--quiet",
+                b"--prune",
+                b"--no-tags",
+                b"--no-write-fetch-head",
+                b"--no-recurse-submodules",
+                b"--",
+                fixtures::REMOTE,
+                b"+refs/heads/*:refs/temper/delivery/heads/*",
+                b"+refs/tags/*:refs/temper/delivery/tags/*",
             ],
         ),
         (Command::UpdateCounts { commit }, &[b"update-ref", b"refs/temper/counts", ID]),
@@ -407,7 +429,6 @@ fn no_command_spawns_anywhere_but_the_worker_root() {
         Command::Reds(crate::reds::CheckCommand::Pin),
         Command::SnapshotHead,
         Command::SnapshotMerge { head: commit, committed: None },
-        Command::SnapshotFetch { remote: Box::from(fixtures::REMOTE), head: commit, merging: None, parents },
         Command::SnapshotReachable { head: commit, merging: None, parents },
         Command::SnapshotCheck(invocation::SnapshotCheck::Drops { parents, tree: commit, base: commit }),
         Command::SnapshotReset { commit },
