@@ -104,9 +104,3 @@ fn short_and_long_codes_keep_their_bit_boundaries() {
     let mut unused = Input { bit: 0 };
     assert_eq!(code.decode(&mut unused, &[3, 0]), None, "an unused prefix is still refused");
 }
-
-// Throwaway: fails on purpose to check the gate's failure report; removed in its repair.
-#[test]
-fn gate_report_check_fails_on_purpose() {
-    assert_eq!(1, 2, "gate report check: this test fails on purpose");
-}
