@@ -15,11 +15,18 @@ cd "$(dirname "$0")/../.."
 # the last one's target/, so it only grows (129G logical in a day on a
 # reference checkout kept the same way). So once a day target/ is built from
 # empty, the build cache serving the compiles: past 20 hours since the marker
-# below, written once all four steps pass. A failed hook discards the update,
+# below, written once all four steps of a build from empty pass. A build that
+# keeps target/ leaves the marker as it was: written on every pass, it would
+# never age while landings come, and target/ would never be built from empty.
+# Building from empty also sends every unit through the build cache again, which
+# keeps the entries the Gate's fresh checkouts restore from: a unit Cargo finds
+# fresh in target/ never reaches the cache. A failed hook discards the update,
 # so its base keeps the old target/ and marker, and the next landing tries again.
 fresh=target/.warm-fresh
+from_empty=
 if [ -z "$(find "$fresh" -mmin -1200 2>/dev/null)" ]; then
     rm -rf target
+    from_empty=1
 fi
 cargo fetch --locked
 # The Gate's test build over the whole workspace, with Cargo's default arguments: a
@@ -35,5 +42,7 @@ cargo clippy --workspace --all-targets
 wasm_packages=$(sed -n -e 's/#.*//' -e 's/^[[:space:]]*\([^[:space:]][^[:space:]]*\).*/-p \1/p' .config/gate/wasm32.txt)
 set -f
 cargo clippy --target wasm32-unknown-unknown $wasm_packages
-mkdir -p target
-touch "$fresh"
+if [ -n "$from_empty" ]; then
+    mkdir -p target
+    touch "$fresh"
+fi

@@ -908,6 +908,9 @@ fi
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(calls, expected)
         self.assertTrue((self.root / 'base tree/target/unit').is_file())
+        # The marker keeps dating the last build from empty, so the next day's landing rebuilds.
+        fresh = self.root / 'base tree/target/.warm-fresh'
+        self.assertGreater(time.time() - fresh.stat().st_mtime, 18 * 3600)
 
     def test_warm_hook_builds_target_from_empty_past_20_hours_or_without_its_marker(self):
         for hours in (21, -1):
