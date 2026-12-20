@@ -17,21 +17,13 @@ KINDS = {'unit': ['--lib']}
 # Each tree with the trees it builds on (AGENTS.md, 1: dependencies point one way).
 BELOW = {'skein': set(), 'smith': {'skein'}, 'jig': {'skein', 'smith'},
          'temper': {'skein', 'smith', 'jig'}, 'hearth': {'skein'}}
-# What every tree's build and run reads: the workspace, its toolchain and settings, the Gate.
-EVERY = ('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/', '.forgejo/workflows/gate.yml', 'tools/tests/')
 LOG = 'gate-build.log'
 
 
 def touched(paths):
-    """The trees whose inputs the changed paths include: a tree's files but its docs/."""
-    trees = set()
-    for path in paths:
-        tree, _, rest = path.partition('/')
-        if tree in BELOW and not rest.startswith('docs/'):
-            trees.add(tree)
-        elif any(path == every or every.endswith('/') and path.startswith(every) for every in EVERY):
-            trees.update(BELOW)
-    return trees
+    """The trees whose files the changed paths include, outside each tree's docs/; nothing outside the trees counts."""
+    parts = (path.split('/', 2) for path in paths)
+    return {part[0] for part in parts if part[0] in BELOW and len(part) > 1 and part[1] != 'docs'}
 
 
 def reached(trees):
