@@ -4,8 +4,9 @@
 Usage: tools/tests/run --kind unit [LIBTEST_ARGS...]
 
 Reads KIND-tests.json, the listing tools/tests/build wrote; LIBTEST_ARGS go to every
-executable. Prints the counts, each failure's output on stderr, and on failure writes
-failed-tests.txt, a `BINARY TEST` line per failed test.
+executable, matched exactly, with a --skip for each test skip.txt beside this file names.
+Prints the counts, each failure's output on stderr, and on failure writes failed-tests.txt,
+a `BINARY TEST` line per failed test. Listed executables that ran no test fail the run.
 """
 
 import json
@@ -66,13 +67,20 @@ def run(binary, executable, root, args, deadline):
 def main():
     if sys.argv[1:2] != ['--kind'] or sys.argv[2:3] != ['unit']:
         sys.exit(__doc__.split('\n\n')[1])
-    listing, args = f'{sys.argv[2]}-tests.json', sys.argv[3:]
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'skip.txt')) as lines:
+        skips = [arg for line in lines if line.strip() and not line.startswith('#')
+                 for arg in ('--skip', line.strip())]
+    listing, args = f'{sys.argv[2]}-tests.json', ['--exact', *skips, *sys.argv[3:]]
     binaries = sorted(executables(listing), key=lambda binary: binary[0] != FIRST)
     deadline = time.monotonic() + TIMEOUT_S
     with ThreadPoolExecutor(os.cpu_count() or 1) as pool:
         results = list(pool.map(lambda binary: run(*binary, args, deadline), binaries))
     failures = [(binary, test, output) for binary, _, failed in results for test, output in failed]
-    print(f'passed {sum(passed for _, passed, _ in results)}, failed {len(failures)}', flush=True)
+    passed = sum(passed for _, passed, _ in results)
+    print(f'passed {passed}, failed {len(failures)}, in {len(binaries)} executables', flush=True)
+    if binaries and not passed and not failures:
+        print('no test ran: a selection that runs nothing proves nothing', flush=True)
+        return 1
     if not failures:
         return 0
     room = ROOM

@@ -1,14 +1,20 @@
 #!/usr/bin/env -S python3 -I -B
-"""Build the test executables of the trees a change reaches, for tools/tests/run.
+"""Build the test executables a change reaches, for tools/tests/run.
 
 Usage: tools/tests/build --kind unit --base COMMIT
+       tools/tests/build --kind unit -p PKG [-p PKG ...]
 
-Compares HEAD with COMMIT and builds the tests of each tree the change touches and of
-each tree built on one; none when no tree's inputs changed. A change to a file every
-tree's build reads (the workspace manifest and lock, the toolchain pin, Cargo's
-configuration) touches every tree. Refuses when git cannot
-compare the two. Writes Cargo's executable listing to KIND-tests.json and its rendered
-diagnostics to gate-build.log; prints the trees it chose and the build's outcome.
+With --base, compares HEAD with COMMIT and builds the tests of each tree the change
+touches and of each tree built on one; none when no tree's inputs changed. A change to a
+file every tree's build reads (the workspace manifest and lock, the toolchain pin, Cargo's
+configuration) touches every tree. Refuses when git cannot compare the two.
+
+With -p, builds the tests of each named package and of every workspace package whose
+tests build on one: through its dependencies, or through a dev-dependency that is or
+builds on one.
+
+Writes Cargo's executable listing to KIND-tests.json and its rendered diagnostics to
+gate-build.log; prints what it chose and the build's outcome.
 """
 
 import json
@@ -49,20 +55,56 @@ def changed(base):
     return {path for path in done.stdout.split('\0') if path}
 
 
+def dependents(names):
+    """The named packages and every workspace package whose tests build on one, sorted; only those
+    with a library to test. Exits on a name the workspace lacks."""
+    done = subprocess.run(['cargo', 'metadata', '--locked', '--no-deps', '--format-version', '1'],
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace')
+    if done.returncode:
+        sys.exit(f'cargo metadata failed: {done.stderr.strip()}')
+    packages = {package['manifest_path'].rsplit('/', 1)[0]: package
+                for package in json.loads(done.stdout)['packages']}
+    unknown = set(names) - {package['name'] for package in packages.values()}
+    if unknown:
+        sys.exit(f'no such workspace package: {" ".join(sorted(unknown))}')
+    users, dev_users = {}, {}
+    for package in packages.values():
+        for dependency in package['dependencies']:
+            provider = packages.get(dependency.get('path'))
+            if provider is not None:
+                into = dev_users if dependency['kind'] == 'dev' else users
+                into.setdefault(provider['name'], set()).add(package['name'])
+    # What builds on a named package through normal and build edges, then whose dev-dependencies are one.
+    built, pending = set(names), list(names)
+    while pending:
+        new = users.get(pending.pop(), set()) - built
+        built |= new
+        pending.extend(new)
+    tested = built | {user for name in built for user in dev_users.get(name, ())}
+    return sorted(package['name'] for package in packages.values() if package['name'] in tested
+                  and any(target['kind'][0] in ('lib', 'proc-macro') and target['test']
+                          for target in package['targets']))
+
+
 def main():
     match sys.argv[1:]:
         case ['--kind', kind, '--base', base] if kind in KINDS and base:
-            pass
+            paths = changed(base)
+            trees = reached(touched(paths))
+            print(f'{kind}: {" ".join(trees) or "no tree"} ({len(paths)} paths changed since {base[:12]})',
+                  flush=True)
+            selection = [f'{tree}*' for tree in trees]
+        case ['--kind', kind, *named] if kind in KINDS and named and len(named) % 2 == 0 \
+                and named[::2] == ['-p'] * (len(named) // 2):
+            selection = dependents(named[1::2])
+            print(f'{kind}: {len(selection)} packages build on {" ".join(named[1::2])}', flush=True)
         case _:
             sys.exit(__doc__.split('\n\n')[1])
-    paths = changed(base)
-    trees = reached(touched(paths))
-    print(f'{kind}: {" ".join(trees) or "no tree"} ({len(paths)} paths changed since {base[:12]})', flush=True)
     listing = f'{kind}-tests.json'
     with open(listing, 'w') as out, open(LOG, 'w') as log:
-        if not trees:
+        if not selection:
             return 0
-        command = ['cargo', 'test', '--locked', '--quiet', *(arg for tree in trees for arg in ('-p', f'{tree}*')),
+        command = ['cargo', 'test', '--locked', '--quiet', *(arg for name in selection for arg in ('-p', name)),
                    *KINDS[kind], '--no-run', '--message-format=json-render-diagnostics', '--color', 'never']
         status = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=out, stderr=log).returncode
     if status:
