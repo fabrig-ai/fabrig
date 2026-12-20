@@ -18,8 +18,7 @@ Read this if you write, review or plan code or tests. The code's rules are skein
 
 ## Tests
 
-- **Run the narrowest test** that checks your change, in the package that holds it: `tools/tiers/test -p PKG --test BIN -E 'test(=NAME)'`, or `--lib` for a library test. Add `--profile fuzzy` for a fuzzy test.
-- **Check the count:** a run that selected nothing proves nothing (nextest exits 4).
+- **Run the tests your change touches** as you work, in the packages that hold them: `cargo test -p PKG [-p PKG ...] --lib -- --test-threads=1 [FILTER ...]`. A filter selects every test whose path contains it (`tests::writer` picks a module; add `--exact` to match whole names), and with no filter each package's whole library suite runs. Choose what to run as you go: several packages and filters run in one command, and each filter applies to every package. Tests run one at a time, as the gate runs them. **Read the counts:** Cargo prints one per package and exits 0 even when a filter selected nothing.
 - **Run Clippy** on the Rust you changed: `CARGO_BUILD_WARNINGS=deny cargo clippy -p PKG --all-targets`. If you changed a repository tool, run its Python tests with `python3 -I -B`.
 - **Keep Cargo's defaults:** builds share a cache, and an extra `RUSTFLAGS`, `--config`, `CARGO_PROFILE_*`, `CARGO_INCREMENTAL=1` or short message format makes the next build recompile everything. Shorten a log after Cargo has run.
 - **Only the focused and fuzzy suites run before landing.** The browser, process and live tiers run on main afterwards: write a new story in one and compile it (`--no-run`), but don't run it. Don't run the product in a browser, a terminal or a box to check your change.
