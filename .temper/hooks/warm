@@ -22,7 +22,10 @@ if [ -z "$(find "$fresh" -mmin -1200 2>/dev/null)" ]; then
     rm -rf target
 fi
 cargo fetch --locked
-cargo nextest run --workspace --no-run
+# The Gate's test build over the whole workspace, with Cargo's default arguments: a
+# short message format, an argument after `--` or RUSTFLAGS would enter every
+# compile's cache key, and the Gate and agents would reuse none of these.
+cargo test --locked --workspace --no-run
 # Clippy with no arguments of its own: an argument after `--` enters every
 # crate's fingerprint, so the Gate's lint (warnings denied by Cargo's
 # build.warnings, which leaves fingerprints alone) would redo every crate.

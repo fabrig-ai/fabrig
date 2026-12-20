@@ -39,12 +39,12 @@ and notes when the JUnit text may omit earlier diagnostics. For Clippy it gives
 an `all of them` command to rerun with `--keep-going`.
 
 1. **Format:** `cargo fmt --all --check`. Rule: the root `rustfmt.toml`.
-2. **Clippy, warnings denied:** `cargo clippy --workspace --all-targets -- -D warnings`.
+2. **Clippy, warnings denied:** `CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets`.
    For a selection, replace `--workspace` with a `-p` for each package the change
    reaches. Rules: `skein/clippy.toml`,
    `smith/clippy.toml`, `jig/clippy.toml`, `temper/clippy.toml`, `hearth/clippy.toml`,
    `tests/clippy.toml` and `CODING.md`, 1 (a lint exception is a scoped `#[expect]`).
-3. **The wasm32 clippy:** `cargo clippy --target wasm32-unknown-unknown -p PKG ... -- -D warnings`,
+3. **The wasm32 clippy:** `CARGO_BUILD_WARNINGS=deny cargo clippy --target wasm32-unknown-unknown -p PKG ...`,
    with a `-p` for each package in `.config/gate/wasm32.txt`.
    Rule: `skein/docs/design/testing/README.md`, the portable target.
 4. **The focused and fuzzy suites:** `tools/tiers/one-process --gate --walls
@@ -251,7 +251,7 @@ Each list has one entry per line; `#` starts a comment line.
   refusal, it writes one naming `gate.clippy`, `gate.clippy-wasm32` or both and
   exits 3; otherwise it exits 1.
 - **`.temper/hooks/warm`:** fetches locked dependencies and builds the base
-  with `cargo nextest run --workspace --no-run` and the two Clippy commands
+  with `cargo test --locked --workspace --no-run` and the two Clippy commands
   above. A change to it takes the
   same Gate route as a change to `deliver` or `finish`.
 - **`.temper/hooks/config.toml`:** the non-executable hook time file, which sets
