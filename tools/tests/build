@@ -4,7 +4,9 @@
 Usage: tools/tests/build --kind unit --base COMMIT
 
 Compares HEAD with COMMIT and builds the tests of each tree the change touches and of
-each tree built on one; none when no tree's inputs changed. Refuses when git cannot
+each tree built on one; none when no tree's inputs changed. A change to a file every
+tree's build reads (the workspace manifest and lock, the toolchain pin, Cargo's
+configuration) touches every tree. Refuses when git cannot
 compare the two. Writes Cargo's executable listing to KIND-tests.json and its rendered
 diagnostics to gate-build.log; prints the trees it chose and the build's outcome.
 """
@@ -18,10 +20,17 @@ KINDS = {'unit': ['--lib']}
 BELOW = {'skein': set(), 'smith': {'skein'}, 'jig': {'skein', 'smith'},
          'temper': {'skein', 'smith', 'jig'}, 'hearth': {'skein'}}
 LOG = 'gate-build.log'
+# Files outside the trees that every tree's build reads: a dependency bump, a profile or
+# feature in the workspace manifest, a new toolchain or a Cargo setting can break any tree.
+EVERY_TREE = {'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml'}
+EVERY_TREE_DIRS = ('.cargo/',)
 
 
 def touched(paths):
-    """The trees whose files the changed paths include, outside each tree's docs/; nothing outside the trees counts."""
+    """The trees whose files the changed paths include, outside each tree's docs/; every tree for a
+    file every tree's build reads; nothing for other files outside the trees."""
+    if any(path in EVERY_TREE or path.startswith(EVERY_TREE_DIRS) for path in paths):
+        return set(BELOW)
     parts = (path.split('/', 2) for path in paths)
     return {part[0] for part in parts if part[0] in BELOW and len(part) > 1 and part[1] != 'docs'}
 
