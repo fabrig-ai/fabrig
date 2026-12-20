@@ -116,7 +116,9 @@ use it where no outside crate may run. Schemas and their codecs are the
   a working buffer, not what a deployment admits.
 - A snapshot is its own request, not a close that snapshots: an upgrade's
   close must leave its files as they are.
-- Kept reads in memory only: a directory's bytes can change under it.
+- Keep checked payload decodes only in the memory store: a directory's
+  bytes can change under it. On disk, read hits protect open payload log
+  handles from one-pass scans without skipping frame checks.
 
 ## In the code
 

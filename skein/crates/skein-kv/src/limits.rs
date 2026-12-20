@@ -27,6 +27,7 @@ pub struct Limits {
     pub deadline: Duration,
     pub record: u32,
     pub log: u64,
+    /// Total open files kept for payload logs, across both reuse tiers.
     pub logs: u32,
 }
 

@@ -26,29 +26,68 @@ struct Cached {
 }
 #[derive(Debug)]
 pub(super) struct Cache {
-    files: Map<u64, Cached>,
+    recent: Map<u64, Cached>,
+    protected: Map<u64, Cached>,
     clock: u64,
 }
 impl Cache {
     pub(super) fn new() -> Self {
-        Self { files: Map::uncapped(), clock: 0 }
+        Self { recent: Map::uncapped(), protected: Map::uncapped(), clock: 0 }
     }
     pub(super) fn is_empty(&self) -> bool {
-        self.files.is_empty()
+        self.recent.is_empty() && self.protected.is_empty()
+    }
+    fn len(&self) -> u32 {
+        self.recent.len().checked_add(self.protected.len()).expect("both tiers share the payload handle limit")
     }
     fn get(&mut self, log: u64) -> Option<Token> {
+        let entry = match self.protected.get_mut(&log) {
+            Some(entry) => entry,
+            None => self.recent.get_mut(&log)?,
+        };
         self.clock = self.clock.saturating_add(1);
-        let entry = self.files.get_mut(&log)?;
         entry.used = self.clock;
         Some(entry.file)
     }
+    fn read(&mut self, log: u64, limit: u32) -> Option<Token> {
+        let file = self.get(log)?;
+        // Leave at least half the room for new logs. A read hit earns protection from scans.
+        let protected = limit / 2;
+        if protected > 0
+            && let Some(entry) = self.recent.remove(&log)
+        {
+            if self.protected.len() >= protected {
+                let (old, demoted) = Self::oldest(&mut self.protected).expect("full protected tier holds a file");
+                Self::keep(&mut self.recent, old, demoted);
+            }
+            Self::keep(&mut self.protected, log, entry);
+        }
+        Some(file)
+    }
     fn insert(&mut self, log: u64, file: Token) {
         self.clock = self.clock.saturating_add(1);
-        assert!(self.files.insert(log, Cached { file, used: self.clock }).is_ok(), "cache has a bounded file per log");
+        Self::keep(&mut self.recent, log, Cached { file, used: self.clock });
     }
-    fn oldest(&mut self) -> Option<Token> {
+    fn keep(tier: &mut Map<u64, Cached>, log: u64, entry: Cached) {
+        assert!(tier.insert(log, entry).expect("cache is bounded by the open limit").is_none(), "one handle per log");
+    }
+    fn remove(&mut self, log: u64) -> Option<Token> {
+        let entry = match self.protected.remove(&log) {
+            Some(entry) => entry,
+            None => self.recent.remove(&log)?,
+        };
+        Some(entry.file)
+    }
+    fn evict(&mut self) -> Option<Token> {
+        let (_, entry) = match Self::oldest(&mut self.recent) {
+            Some(oldest) => oldest,
+            None => Self::oldest(&mut self.protected)?,
+        };
+        Some(entry.file)
+    }
+    fn oldest(tier: &mut Map<u64, Cached>) -> Option<(u64, Cached)> {
         let mut oldest = None;
-        for (&log, entry) in &self.files {
+        for (&log, entry) in &*tier {
             if match oldest {
                 Some((_, used)) => entry.used < used,
                 None => true,
@@ -57,7 +96,7 @@ impl Cache {
             }
         }
         let (log, _) = oldest?;
-        Some(self.files.remove(&log).expect("oldest file is held").file)
+        Some((log, tier.remove(&log).expect("oldest file is held")))
     }
 }
 
@@ -203,8 +242,8 @@ impl Task {
     }
     pub(super) fn close(cache: &mut Cache) -> Self {
         let mut task = Self::new();
-        for _ in 0..cache.files.len() {
-            let file = cache.oldest().expect("cache holds its initial length");
+        for _ in 0..cache.len() {
+            let file = cache.evict().expect("cache holds its initial length");
             task.commands.push(Command::Close { file });
         }
         task
@@ -249,8 +288,8 @@ impl Task {
                 Io::Directory
             }
             Command::Drop { log } => {
-                if let Some(entry) = store.cache.files.remove(&log) {
-                    step.below.push(file::Request::Close { owner: IO_OWNER, file: entry.file });
+                if let Some(file) = store.cache.remove(log) {
+                    step.below.push(file::Request::Close { owner: IO_OWNER, file });
                     self.front = Some(Command::Drop { log });
                     Io::Close
                 } else {
@@ -258,10 +297,10 @@ impl Task {
                     Io::DropOpen { log }
                 }
             }
-            Command::Read(read) => match store.cache.get(read.log) {
+            Command::Read(read) => match store.cache.read(read.log, step.env.limits.logs) {
                 Some(file) => Self::read_length(read, file, step),
                 None => {
-                    if store.cache.files.len() >= step.env.limits.logs {
+                    if store.cache.len() >= step.env.limits.logs {
                         Self::evict(Command::Read(read), store, step)
                     } else {
                         step.below.push(file::Request::OpenWriteNoFollow {
@@ -284,12 +323,12 @@ impl Task {
         };
     }
     fn evict(command: Command, store: &mut Store, step: &mut Step<'_>) -> Io {
-        let file = store.cache.oldest().expect("a full nonzero cache holds a file");
+        let file = store.cache.evict().expect("a full nonzero cache holds a file");
         step.below.push(file::Request::Close { owner: IO_OWNER, file });
         Io::Evict { command }
     }
     fn open_write(write: Write, store: &mut Store, root: Fd, step: &mut Step<'_>) -> Io {
-        if store.cache.files.len() >= step.env.limits.logs {
+        if store.cache.len() >= step.env.limits.logs {
             Self::evict(Command::Append(write), store, step)
         } else {
             step.below.push(file::Request::OpenWriteNoFollow { owner: IO_OWNER, root, name: logs::path(write.log) });
