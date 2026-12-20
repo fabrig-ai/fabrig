@@ -15,7 +15,7 @@ cd "$(dirname "$0")/../.."
 # the last one's target/, so it only grows (129G logical in a day on a
 # reference checkout kept the same way). So once a day target/ is built from
 # empty, the build cache serving the compiles: past 20 hours since the marker
-# below, written once all four steps of a build from empty pass. A build that
+# below, written once every step of a build from empty passes. A build that
 # keeps target/ leaves the marker as it was: written on every pass, it would
 # never age while landings come, and target/ would never be built from empty.
 # Building from empty also sends every unit through the build cache again, which
@@ -33,23 +33,9 @@ cargo fetch --locked
 # short message format, an argument after `--` or RUSTFLAGS would enter every
 # compile's cache key, and the Gate and agents would reuse none of these.
 cargo test --locked --workspace --no-run
-# Clippy with no arguments of its own: an argument after `--` enters every
-# crate's fingerprint, so the Gate's lint (warnings denied by Cargo's
-# build.warnings, which leaves fingerprints alone) would redo every crate.
-# A lint warning warms the base all the same; the Gate judges lints.
-cargo clippy --workspace --all-targets
-# The Gate's wasm32 lint over the browser's entry points, each package that builds
-# a cdylib: Clippy lints every workspace member a build compiles, so these reach
-# every package the browser links (.config/gate/README.md, the gate's item 3).
-wasm_packages=$(cargo metadata --locked --no-deps --format-version 1 | python3 -I -c '
-import json, sys
-names = sorted(p["name"] for p in json.load(sys.stdin)["packages"]
-               if any("cdylib" in t["crate_types"] for t in p["targets"]))
-if not names:
-    sys.exit("warm: no package builds a cdylib")
-print(" ".join("-p " + name for name in names))')
-set -f
-cargo clippy --target wasm32-unknown-unknown $wasm_packages
+# The Gate's and agents' Clippy, both its passes. A lint warning warms the base
+# all the same; the Gate judges lints.
+tools/tests/clippy --warnings-pass
 if [ -n "$from_empty" ]; then
     mkdir -p target
     touch "$fresh"

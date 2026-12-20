@@ -849,6 +849,8 @@ class Delivery(unittest.TestCase):
         script = checkout / '.temper/hooks/warm'
         script.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(HERE.parents[1] / '.temper/hooks/warm', script)
+        (checkout / 'tools/tests').mkdir(parents=True, exist_ok=True)
+        shutil.copy2(HERE.parents[1] / 'tools/tests/clippy', checkout / 'tools/tests/clippy')
         if built_hours_ago is not None:
             (checkout / 'target').mkdir(exist_ok=True)
             (checkout / 'target/unit').write_text('built\n')
@@ -890,8 +892,8 @@ fi
         expected = [[str(checkout.resolve()), *args] for args in [
             ['fetch', '--locked'],
             ['test', '--locked', '--workspace', '--no-run'],
-            ['clippy', '--workspace', '--all-targets'],
-            ['clippy', '--target', 'wasm32-unknown-unknown', '-p', 'first', '-p', 'second'],
+            ['clippy', '--locked', '--keep-going', '--workspace', '--all-targets'],
+            ['clippy', '--locked', '--keep-going', '--target', 'wasm32-unknown-unknown', '-p', 'first', '-p', 'second'],
         ]]
         return result, calls, expected
 
@@ -905,11 +907,17 @@ fi
         self.assertEqual(calls, expected)
 
     def test_warm_hook_stops_at_each_failing_cargo_step(self):
-        for step in (1, 2, 3, 4):
+        for step in (1, 2):
             with self.subTest(step=step):
                 result, calls, expected = self.warm_hook(step)
                 self.assertEqual(result.returncode, 23, result.stderr)
                 self.assertEqual(calls, expected[:step])
+        # tools/tests/clippy runs both its passes, then fails.
+        for step in (3, 4):
+            with self.subTest(step=step):
+                result, calls, expected = self.warm_hook(step)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(calls, expected)
 
     def test_warm_hook_keeps_a_target_built_from_empty_within_20_hours(self):
         result, calls, expected = self.warm_hook(built_hours_ago=19)
@@ -934,7 +942,7 @@ fi
         for step in (1, 2, 3, 4):
             with self.subTest(step=step):
                 result, _, _ = self.warm_hook(step, built_hours_ago=-1)
-                self.assertEqual(result.returncode, 23, result.stderr)
+                self.assertNotEqual(result.returncode, 0, result.stderr)
                 self.assertFalse((self.root / 'base tree/target/.warm-fresh').exists())
         result, _, _ = self.warm_hook()
         self.assertEqual(result.returncode, 0, result.stderr)
