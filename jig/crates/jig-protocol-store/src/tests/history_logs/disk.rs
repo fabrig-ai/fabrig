@@ -43,16 +43,25 @@ fn begin(store: &mut Store, range: reads::Range) -> (Queue<Event>, Below) {
 }
 fn drive(disk: &mut Disk, store: &mut Store, above: &mut Queue<Event>, below: &mut Below) -> Vec<u64> {
     let mut starts = Vec::new();
-    for _ in 0_u32..256 {
-        if let Some(request) = below.store.pop() {
-            if let file::Request::ReadAt { offset, .. } = &request {
-                starts.push(*offset);
-            }
-            let arrived = disk.file(0, request);
-            crate::up(store, &fixtures::env(), Io::Store(arrived), above, below);
-        } else {
-            return starts;
+    drive_store(disk, store, above, below, |request| {
+        if let file::Request::ReadAt { offset, .. } = request {
+            starts.push(*offset);
         }
+    });
+    starts
+}
+fn drive_store(
+    disk: &mut Disk,
+    store: &mut Store,
+    above: &mut Queue<Event>,
+    below: &mut Below,
+    mut observe: impl FnMut(&file::Request),
+) {
+    for _ in 0_u32..256 {
+        let Some(request) = below.store.pop() else { return };
+        observe(&request);
+        let arrived = disk.file(0, request);
+        crate::up(store, &fixtures::env(), Io::Store(arrived), above, below);
     }
     panic!("bounded history fetch");
 }
@@ -62,6 +71,100 @@ fn answer(events: Box<[Event]>) -> engine_store::Answer {
     assert!(events.next().is_none());
     result
 }
+// The requester and both delegates fit alongside first-use logs; the scan exceeds the entire cache.
+const OPEN_LOGS: u32 = 6;
+const HOT_TASKS: [u64; 3] = [GOAL, CHILD, GRANDCHILD];
+const SCAN_TASKS: [u64; 7] =
+    [GRANDCHILD + 1, GRANDCHILD + 2, GRANDCHILD + 3, GRANDCHILD + 4, GRANDCHILD + 5, GRANDCHILD + 6, GRANDCHILD + 7];
+const JOINED_FRAME_READS: usize = 2 * HOT_TASKS.len(); // a length and a frame per history
+
+fn scan_scene() -> (Disk, Store) {
+    let mut limits = fixtures::store_limits();
+    limits.store.logs = OPEN_LOGS;
+    let mut disk = Disk::new(&[]);
+    let mut store = disk.store_with_limits(&limits);
+    let opened = disk.open(&mut store);
+    let [Event::Opened { .. }, Event::Census { .. }] = opened.as_ref() else { panic!("opened: {opened:?}") };
+    for task in HOT_TASKS.into_iter().chain(SCAN_TASKS) {
+        let requester =
+            if task == CHILD || task == GRANDCHILD { tasks::Party::Task(GOAL) } else { tasks::Party::Person(ALICE) };
+        let number = store.stores.store.last().checked_add(1).unwrap();
+        let mut writes = Vec::from([fixtures::header(number), fixtures::save(fixtures::ended_of(task, requester))]);
+        if task == CHILD || task == GRANDCHILD {
+            writes.push(fixtures::save(fixtures::ended_delegate(GOAL, task)));
+        }
+        let events = disk.request(&mut store, fixtures::commit(number, writes.into_boxed_slice()));
+        let [Event::Committed { .. }] = events.as_ref() else { panic!("committed: {events:?}") };
+    }
+    // No handles from the writes carry into any of the measured reads.
+    disk.crash(1);
+    let mut store = disk.store_with_limits(&limits);
+    let opened = disk.open(&mut store);
+    let [Event::Opened { .. }, Event::Census { .. }] = opened.as_ref() else { panic!("reopened: {opened:?}") };
+    (disk, store)
+}
+
+fn payload_paths(tasks: &[u64]) -> Vec<Box<[u8]>> {
+    tasks.iter().map(|&task| skein_kv::log_path(logs::history(task).unwrap())).collect()
+}
+
+struct ReadTrace {
+    rows: Box<[reads::Row]>,
+    next: Option<reads::Position>,
+    opens: Vec<Box<[u8]>>,
+    reads: usize,
+}
+fn observe_read(disk: &mut Disk, store: &mut Store, range: reads::Range) -> ReadTrace {
+    let (mut above, mut below) = begin(store, range);
+    let mut opens = Vec::new();
+    let mut reads = 0_usize;
+    drive_store(disk, store, &mut above, &mut below, |request| {
+        if let file::Request::OpenWriteNoFollow { name, .. } = request {
+            opens.push(name.clone());
+        }
+        if let file::Request::ReadAt { .. } = request {
+            reads = reads.checked_add(1).expect("bounded file requests");
+        }
+    });
+    opens.sort();
+    let result = answer(fixtures::events(&mut above));
+    let engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }) = result else {
+        panic!("page: {result:?}")
+    };
+    ReadTrace { rows, next, opens, reads }
+}
+
+#[test]
+fn repeated_ended_delegate_view_keeps_its_logs_through_a_scan() {
+    let (mut disk, mut store) = scan_scene();
+    let mut hot = fixtures::read(ALICE, reads::Scope::EndedDelegates { task: GOAL });
+    hot.rows = 1; // Stop before the second delegate so this page has a continuation.
+    let cold = observe_read(&mut disk, &mut store, hot.clone());
+    assert_eq!(cold.opens, payload_paths(&HOT_TASKS), "cold view opens each joined log once");
+    assert_eq!(cold.reads, JOINED_FRAME_READS);
+    let [row] = cold.rows.as_ref() else { panic!("one ended delegate") };
+    let delegate = fixtures::ended_delegate(GOAL, CHILD);
+    assert_eq!(row.value, delegate);
+    assert_eq!(cold.next, Some(reads::Position::Owner(delegate.key())));
+
+    let repeat = observe_read(&mut disk, &mut store, hot.clone());
+    assert!(repeat.opens.is_empty(), "immediate repeat reuses the joined handles");
+    assert_eq!(repeat.reads, JOINED_FRAME_READS);
+    assert_eq!((&repeat.rows, &repeat.next), (&cold.rows, &cold.next));
+
+    let scan = fixtures::read(
+        ALICE,
+        reads::Scope::ErasureKeys { keys: SCAN_TASKS.map(|task| Key::Tasks(tasks::Key::Ended(task))).into() },
+    );
+    let scan = observe_read(&mut disk, &mut store, scan);
+    assert_eq!(scan.opens, payload_paths(&SCAN_TASKS), "one-shot reads open more logs than fit in the cache");
+
+    let repeat = observe_read(&mut disk, &mut store, hot);
+    assert!(repeat.opens.is_empty(), "repeat after the scan reopened joined logs: {:?}", repeat.opens);
+    assert_eq!(repeat.reads, JOINED_FRAME_READS, "the warm view still reads and checks each frame");
+    assert_eq!((repeat.rows, repeat.next), (cold.rows, cold.next));
+}
+
 #[test]
 fn dropping_histories_erases_extents_places_and_durable_files() {
     let (mut disk, mut store) = setup();

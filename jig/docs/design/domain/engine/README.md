@@ -16,7 +16,7 @@ jig's core, the domain layer inside an application's engine, is where work is de
 - **Notes** are hints agents pass on, kept by scope: the deployment, a project, a goal (a chat's or a standing task's own among them), a resource pattern, a person's own. A brief carries an index; `recall` reads the entries. A note is written whole or by line ranges, against the revision it read.
 - **Transcripts** are their task's, committed turn by turn as bytes the core never reads. A run resumes its current window only on the endpoint it ran on, else starts fresh with its tail.
 - **The fleet** places runs and jobs on workers' slots, fences attempts, relays calls and messages, and keeps a lost worker's runs for a grace.
-- **Waits and views are computed, never stored.** A wait has a kind, a *since*, and a bound or a reason for none. Watches are level-triggered and marked by commits. Task queries scan the live tasks and read ended ones through the store's indexes.
+- **Waits and views are computed, never stored.** A wait names its kind, *since*, and bound or reason for none. Commits mark watches; changed dependencies drive ending checks. Queries scan live tasks and read ended ones through store indexes.
 - **Settings** are the binary's defaults with the store's changes over them: charters (with overlays, and a project's own by name), templates, policies, rules, models, providers, workers and an application's kinds. A change is one decision making a revision; a task's runs read their charter from the task's revision.
 - **A restart is the core's script:** its own records, each connector restored, links, the sweep, the store's switch, the wires, the runs adopted, then open.
 

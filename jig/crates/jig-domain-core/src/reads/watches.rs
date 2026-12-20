@@ -22,6 +22,7 @@ const SUMMARY_PACE: Duration = Duration::from_secs(2);
 pub(crate) struct Watches {
     /// Subjects owned by the parent; the child echoes each watch token.
     view_names: Slab<WatchedSubject>,
+    pub(crate) endings: crate::routing::view::endings::Index,
     changed_views: Set<Id<WatchedSubject>>,
     summary_projects: Map<u32, Id<WatchedSubject>>,
     summary_pace: Deadlines<Id<WatchedSubject>>,
@@ -42,6 +43,7 @@ impl Watches {
     pub(crate) fn new(limits: &Limits) -> Self {
         Self {
             view_names: Slab::with_capacity(limits.views.watchers),
+            endings: crate::routing::view::endings::Index::new(limits),
             changed_views: Set::with_capacity(limits.views.watchers),
             summary_projects: Map::with_capacity(limits.views.watchers),
             summary_pace: Deadlines::with_capacity(limits.views.watchers),
@@ -110,6 +112,7 @@ impl Watches {
                 subject.snapshot = None;
             }
             let _changed = self.changed_views.remove(&name);
+            self.endings.subject_gone(name);
             self.view_names.retire(name);
         }
     }

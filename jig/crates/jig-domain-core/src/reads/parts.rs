@@ -239,9 +239,7 @@ fn start(core: &mut Core, env: &Env<Limits>, name: Token, mut retained: Map<u64,
         }
     }
     if let Destination::Watch(watcher) = pending.destination {
-        let binding = core.flights.watch_binding_mut(watcher).expect("making watch");
-        binding.goal_inputs = goal::watch_inputs(&rows);
-        binding.work_origins = origins;
+        core.flights.watch_part_inputs(watcher, goal::watch_inputs(&rows), origins);
     }
     let mut making = core.loads.read_mut(name).expect("part read").parts.take().expect("making parts");
     making.facts = rows;
@@ -384,7 +382,7 @@ pub(crate) fn inbox(
         facts: List::with_capacity(0),
         history: history::Pending::new(),
     };
-    core.flights.watch_binding_mut(watcher).expect("making inbox watch").inbox_needs = need_tasks;
+    *core.flights.watch_inbox_needs(watcher) = need_tasks;
     let page = Box::new(TaskPage { live, live_next: None, ended: EndedGroup::None, ended_mark: 0 });
     watch_page(core, env, watcher, Scope::Inbox { group: super::Group::Needs, filter }, page, making)
 }
@@ -398,10 +396,9 @@ fn watch_page(
     making: Making,
 ) -> Queue<Output> {
     core.watches.unmark_watch(watcher);
-    let binding = core.flights.watch_binding_mut(watcher).expect("making watch");
-    binding.parts = retry::Wait::None;
-    binding.goal_inputs = Map::uncapped();
-    binding.work_origins = Map::uncapped();
+    *core.flights.watch_part_wait(watcher) = retry::Wait::None;
+    core.flights.watch_part_inputs(watcher, Map::uncapped(), Map::uncapped());
+    let binding = core.flights.watch_binding(watcher).expect("making watch");
     let (party, sign_in) = (binding.party, binding.sign_in);
     if making.waiting.is_empty() || !core.loads.accepts_new_read() {
         if !making.waiting.is_empty() {
@@ -551,7 +548,7 @@ fn finish(core: &mut Core, env: &Env<Limits>, name: Token) -> Queue<Output> {
     if let Destination::Watch(watcher) = destination {
         let document = if core.people.person(sign_in, env.now, env.wall) != Some(party) {
             Err(jig_domain_views::End::SignedOut)
-        } else if let Some(why) = crate::routing::view::marks::watch_visibility(core, watcher) {
+        } else if let Some(why) = crate::routing::view::endings::watch_visibility(core, watcher) {
             Err(why)
         } else {
             Ok(watch_document(scope, page, making))

@@ -11,7 +11,7 @@ pub(crate) enum Wait {
 }
 
 pub(super) fn slots(core: &mut Core, watcher: Token) {
-    core.flights.watch_binding_mut(watcher).expect("making watch").parts = Wait::Slots;
+    *core.flights.watch_part_wait(watcher) = Wait::Slots;
     core.watches.wait_for_part_slot();
 }
 
@@ -19,7 +19,7 @@ pub(super) fn connector(core: &mut Core, watcher: Token, source: u16) {
     if core.views.is_closing(watcher) {
         return;
     }
-    let wait = &mut core.flights.watch_binding_mut(watcher).expect("making watch").parts;
+    let wait = core.flights.watch_part_wait(watcher);
     match wait {
         Wait::None => {
             let mut sources = List::with_capacity(4);

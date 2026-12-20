@@ -2,7 +2,7 @@
 
 use crate::Core;
 use alloc::boxed::Box;
-use skein_lib::{Id, Map, Queue, Slab, SlabIter, Time, Token};
+use skein_lib::{Id, List, Map, Queue, Set, Slab, SlabIter, Time, Token};
 
 #[derive(Hash, Debug)]
 pub(crate) enum Flight {
@@ -70,6 +70,7 @@ struct SettingsOffer {
 pub(crate) struct Flights {
     slots: Slab<Flight>,
     party_watches: Map<Token, Token>,
+    edited_watches: Set<Token>,
     settings_offer: Option<SettingsOffer>,
 }
 
@@ -78,6 +79,7 @@ impl Flights {
         Self {
             slots: Slab::with_capacity(u32::MAX),
             party_watches: Map::with_capacity(limits.views.watchers),
+            edited_watches: Set::with_capacity(limits.views.watchers),
             settings_offer: None,
         }
     }
@@ -87,7 +89,11 @@ impl Flights {
     }
 
     pub(crate) fn get_mut(&mut self, id: Id<Flight>) -> Option<&mut Flight> {
-        self.slots.get_mut(id)
+        let flight = self.slots.get_mut(id)?;
+        if let Flight::Watch { .. } = flight {
+            let _added = self.edited_watches.insert(id.token()).expect("one ending candidate per watch");
+        }
+        Some(flight)
     }
 
     pub(crate) fn iter(&self) -> SlabIter<'_, Flight> {
@@ -589,11 +595,35 @@ impl Flights {
             Some(_) | None => None,
         }
     }
-    pub(crate) fn watch_binding_mut(&mut self, token: Token) -> Option<&mut crate::WatchBinding> {
-        match self.slots.get_mut(Id::from_token(token)) {
-            Some(Flight::Watch { binding, .. }) => Some(binding),
-            Some(_) | None => None,
-        }
+    // Construction changes only document inputs. Identity edits go through get_mut.
+    fn watch_document_mut(&mut self, token: Token) -> &mut crate::WatchBinding {
+        let Some(Flight::Watch { binding, .. }) = self.slots.get_mut(Id::from_token(token)) else {
+            unreachable!("document construction has a watch binding");
+        };
+        binding
+    }
+
+    pub(crate) fn watch_inbox_tasks(&mut self, token: Token) -> &mut List<u64> {
+        &mut self.watch_document_mut(token).inbox_tasks
+    }
+
+    pub(crate) fn watch_inbox_needs(&mut self, token: Token) -> &mut List<u64> {
+        &mut self.watch_document_mut(token).inbox_needs
+    }
+
+    pub(crate) fn watch_part_wait(&mut self, token: Token) -> &mut crate::reads::parts::retry::Wait {
+        &mut self.watch_document_mut(token).parts
+    }
+
+    pub(crate) fn watch_part_inputs(
+        &mut self,
+        token: Token,
+        goals: crate::reads::parts::goal::Inputs,
+        origins: crate::reads::parts::origin::Inputs,
+    ) {
+        let binding = self.watch_document_mut(token);
+        binding.goal_inputs = goals;
+        binding.work_origins = origins;
     }
     pub(crate) fn watcher(&self, token: Token) -> Option<Token> {
         match self.slots.get(Id::from_token(token)) {
@@ -601,6 +631,18 @@ impl Flights {
             Some(_) | None => None,
         }
     }
+    pub(crate) const fn edited_watches(&self) -> &Set<Token> {
+        &self.edited_watches
+    }
+
+    pub(crate) fn clear_edited_watches(&mut self) {
+        self.edited_watches = Set::with_capacity(self.edited_watches.capacity());
+    }
+
+    pub(crate) fn watch_names(&self) -> &Map<Token, Token> {
+        &self.party_watches
+    }
+
     pub(crate) fn watch_flight_id(&self, watcher: Token) -> Option<Token> {
         self.party_watches.get(&watcher).copied()
     }
@@ -641,7 +683,8 @@ impl Flights {
     }
     pub(crate) fn named_watch_mut(&mut self, watcher: Token) -> Option<&mut crate::WatchBinding> {
         let token = self.watch_flight_id(watcher)?;
-        self.watch_binding_mut(token)
+        let Flight::Watch { binding, .. } = self.get_mut(Id::from_token(token))? else { return None };
+        Some(binding)
     }
 }
 
@@ -749,6 +792,7 @@ impl Flights {
         let flight = core::mem::replace(slot, Flight::Retired);
         self.reclaim(id);
         if let Flight::Watch { watcher, .. } = &flight {
+            self.edited_watches.remove(&token);
             let indexed = self.party_watches.remove(watcher);
             assert!(indexed == Some(token), "watch flight owns its party watcher entry");
         }

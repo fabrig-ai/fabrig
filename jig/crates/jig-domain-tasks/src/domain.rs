@@ -11,6 +11,8 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Deadlines, Env, Id, List, Map, Queue, ReplyTo, Rng, Slab, Time, Wall};
 
+mod access;
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Alarm {
     pub until: Wall,
@@ -84,6 +86,7 @@ pub struct Domain {
     pub(crate) circle_changes: crate::waits::CircleChanges,
     pub(crate) tasks: Slab<Task>,
     pub(crate) names: Map<u64, Id<Task>>,
+    pub(crate) access: access::Changes,
     pub(crate) question_changes: List<u64>,
     pub(crate) question_owners: Map<u64, u64>,
     pub(crate) cards: Map<(u64, u64, u64), ()>, // (asker, question, card task)
@@ -324,6 +327,7 @@ impl Domain {
             circle_changes: crate::waits::CircleChanges::new(limits),
             tasks: Slab::with_capacity(limits.tasks),
             names: Map::with_capacity(limits.tasks),
+            access: access::Changes::new(),
             question_changes: List::uncapped(),
             question_owners: Map::uncapped(),
             cards: Map::with_capacity(limits.tasks),
@@ -1976,6 +1980,7 @@ pub(crate) fn save_live(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     crate::stuck::refresh(domain, number);
     let id = *domain.names.get(&number).expect("published task is named");
     let task = domain.tasks.get_mut(id).expect("published task is live");
+    domain.access.saved(task.published.as_deref(), &task.record);
     crate::holds::observe_move(&mut domain.holder_changes, task);
     if let Some(changes) = &mut domain.work_changes {
         crate::work_moves::saved(changes, task.published.as_deref(), &task.record);

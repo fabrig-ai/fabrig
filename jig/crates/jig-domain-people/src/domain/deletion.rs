@@ -42,7 +42,11 @@ fn mark(domain: &mut Domain, project: u32, out: &mut Queue<Request>) {
 }
 
 pub(super) fn close(domain: &mut Domain, project: u32, out: &mut Queue<Request>) {
-    domain.roles.remove(&project);
+    if let Some(holdings) = domain.roles.remove(&project) {
+        for holding in holdings {
+            domain.access.lost(super::Access::Role { project, party: holding.person });
+        }
+    }
     super::prune_unheld_roles(domain, project);
     out.push(Request::Erase { key: Key::Roles(project) });
 }

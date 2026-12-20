@@ -15,6 +15,176 @@ fn queued_root_input_needs_no_deadline_scan_for_readiness() {
 }
 
 #[test]
+fn idle_wait_readers_and_the_input_and_release_pass_share_the_root_deadline() {
+    use skein_lib::Wall;
+    const ONE_DERIVATION: u32 = 1;
+    // A root credential expires before this fixture's child timers.
+    const VALID: Duration = Duration::from_secs(5);
+    let mut service = with_two_watched_tasks();
+    let engine = service.engine.as_mut().expect("running engine");
+    let expiry = engine.env.now.saturating_add(VALID);
+    engine.step(root::Event::Credential { number: 2, generation: 1, valid: VALID });
+    fixtures::restart(&mut service);
+    for tick in [2, 3] {
+        let now = Time::from_nanos(tick);
+        let wall = Wall::from_nanos(tick);
+        let (revision, expected) = {
+            let engine = service.engine.as_mut().expect("running engine");
+            engine.clock(now, wall);
+            engine.deadline_reads.set(0);
+            assert!(engine.events.is_empty());
+            engine.events.push(fixtures::period(2));
+            assert!(engine.work_pending(now));
+            assert_eq!(engine.deadline_reads.get(), 0, "queued input needs no derivation even on a cold clock");
+            assert!(engine.events.pop().is_some());
+            let at = engine.domain.next_deadline(&engine.env).expect("live root timer");
+            assert_eq!(at, expiry);
+            assert!(at > now, "no due root timer");
+            (engine.domain.revision(), at)
+        };
+        assert!(!service.work_pending(now), "the root and its children are settled");
+        assert_eq!(service.next_policy_deadline(), Some(expected));
+        service.check_wait_boundary(now);
+        service.engine.as_mut().expect("running engine").iterate(now, wall);
+        service.check_wait_boundary(now);
+        assert!(!service.work_pending(now));
+        assert_eq!(service.next_policy_deadline(), Some(expected));
+        assert_eq!(service.next_deadline(), Some(expected));
+        let engine = service.engine.as_ref().expect("running engine");
+        assert_eq!(engine.domain.revision(), revision, "the idle pass did not change the root");
+        assert_eq!(engine.deadline_reads.get(), ONE_DERIVATION, "one derivation at {now:?}");
+    }
+}
+
+fn with_two_watched_tasks() -> crate::Service {
+    use jig_domain_core::documents::{Document, Watched, Window};
+    use jig_domain_people::{Outcome, Reply};
+    use skein_lib::{Queue, ReplyTo, Token};
+    let (mut service, first) = fixtures::claimed_chat();
+    let request = Token::new(102);
+    let intent = fixtures::chat(1, b"another question");
+    let mut party = Queue::uncapped();
+    service.engine.as_mut().unwrap().step(root::Event::Party(root::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act {
+            by: jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(request), sign_in: 1, key: [32; 16] },
+            scope: intent.scope,
+            ops: intent.ops,
+            compound: intent.compound,
+        }),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    fixtures::settle_root_with_party(&mut service, &mut Queue::uncapped(), &mut party);
+    let mut second = None;
+    for delivery in &party {
+        if let root::Delivery::WebReply { to, reply: Reply::Outcome(Outcome::Created { first, last, .. }) } = delivery
+            && *to == ReplyTo::new(request)
+            && first == last
+        {
+            second = Some(*first);
+            break;
+        }
+    }
+    let second = second.expect("the second chat was created");
+    assert_ne!(first.task, second);
+    for (watcher, task) in [(Token::new(701), first.task), (Token::new(702), second)] {
+        service.engine.as_mut().unwrap().step(root::Event::Party(root::PartyInput::Watch {
+            watcher,
+            sign_in: 1,
+            subject: Watched::Run { task },
+            window: Window { rows: 1, after: None },
+        }));
+        fixtures::settle_root_with_party(&mut service, &mut Queue::uncapped(), &mut party);
+        let mut watched = false;
+        for delivery in &party {
+            if let root::Delivery::Document { watcher: owner, document } = delivery
+                && *owner == watcher
+                && let Document::Run(run) = document.as_ref()
+                && run.task == task
+            {
+                watched = true;
+                break;
+            }
+        }
+        assert!(watched, "each task has an admitted watch with its own document");
+        service.engine.as_mut().unwrap().step(root::Event::Party(root::PartyInput::Delivered { watcher }));
+    }
+    fixtures::restart(&mut service);
+    service
+}
+
+#[test]
+fn an_earlier_root_deadline_and_its_replacement_are_visible_to_the_wait_boundary() {
+    let mut service = fixtures::ready();
+    let now = Time::from_nanos(2);
+    let engine = service.engine.as_mut().unwrap();
+    engine.clock(now, engine.env.wall);
+    let original = service.next_policy_deadline().expect("the period's renewal");
+    let first = now.saturating_add(Duration::from_nanos(2));
+    let second = now.saturating_add(Duration::from_nanos(5));
+    assert!(second < original);
+    for (number, generation, valid, expected) in [(1, 1, 2, first), (2, 1, 5, first), (1, 2, 8, second)] {
+        let engine = service.engine.as_mut().unwrap();
+        engine.deadline_reads.set(0);
+        root::try_step(
+            &mut engine.domain,
+            &engine.env,
+            root::Event::Credential { number, generation, valid: Duration::from_nanos(valid) },
+        )
+        .expect("application credential admitted");
+        assert_eq!(engine.domain.next_deadline(&engine.env), Some(expected));
+        assert_eq!(service.next_policy_deadline(), Some(expected));
+        assert_eq!(service.next_deadline(), Some(expected));
+        assert_eq!(service.engine.as_ref().unwrap().deadline_reads.get(), 1);
+    }
+}
+
+#[test]
+fn the_root_deadline_uses_both_clocks_and_child_deadlines_stay_live() {
+    use skein_lib::Wall;
+    let mut service = fixtures::ready();
+    let engine = service.engine.as_mut().unwrap();
+    let renewal = engine.env.wall.as_nanos().checked_add(crate::stock::PERIOD_SPAN.as_nanos()).unwrap();
+    let before = Wall::from_nanos(renewal.checked_sub(10).unwrap());
+    let later = Wall::from_nanos(renewal.checked_sub(4).unwrap());
+    let revision = engine.domain.revision();
+    for (now, wall, expected) in [(20, before, 30), (20, later, 24), (21, later, 25)] {
+        let engine = service.engine.as_mut().unwrap();
+        engine.clock(Time::from_nanos(now), wall);
+        engine.deadline_reads.set(0);
+        let expected = Some(Time::from_nanos(expected));
+        assert_eq!(engine.domain.revision(), revision);
+        assert_eq!(engine.domain.next_deadline(&engine.env), expected);
+        assert_eq!(service.next_policy_deadline(), expected);
+        assert_eq!(service.next_deadline(), expected);
+        assert_eq!(service.engine.as_ref().unwrap().deadline_reads.get(), 1);
+    }
+    let engine = service.engine.as_mut().unwrap();
+    let child = Time::from_nanos(23);
+    engine
+        .values
+        .accounts
+        .granted(
+            2,
+            1,
+            jig_protocol_accounts::table::Value {
+                token: skein_lib::Secret::new(b"fixture".as_slice().into()),
+                scheme: jig_protocol_accounts::table::Scheme::Key,
+            },
+            child,
+        )
+        .expect("room for a protocol account value");
+    assert_eq!(service.next_policy_deadline(), Some(child), "the child's new minimum is not cached");
+    let engine = service.engine.as_mut().unwrap();
+    assert_eq!(engine.domain.revision(), revision);
+    assert_eq!(engine.deadline_reads.get(), 1, "only the root answer is reused");
+    engine.values.accounts.expire(child);
+    assert_eq!(service.next_policy_deadline(), Some(Time::from_nanos(25)));
+    assert_eq!(service.engine.as_ref().unwrap().deadline_reads.get(), 1);
+}
+
+#[test]
 fn the_root_reports_the_earliest_credentials_expiry() {
     let engine = fixtures::ready().engine.expect("running engine");
     let mut domain = engine.domain;

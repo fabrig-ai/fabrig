@@ -56,7 +56,8 @@ impl crate::Engine {
             return;
         };
         let Take { next, jig_taken, temper_taken, worker_live, other } = taken;
-        if next.root != state.in_force.root {
+        let root_changed = next.root != state.in_force.root;
+        if root_changed {
             if other {
                 self.store.routes.raise_limits(&next.root.forge);
             }
@@ -70,6 +71,9 @@ impl crate::Engine {
         state.jig_taken = jig_taken;
         state.temper_taken = temper_taken;
         state.in_force = next;
+        if root_changed {
+            self.invalidate_root_deadline();
+        }
     }
 }
 

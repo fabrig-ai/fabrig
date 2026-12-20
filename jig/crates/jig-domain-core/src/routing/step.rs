@@ -109,6 +109,9 @@ pub(crate) fn step_fleet(core: &mut Core, env: &Env<Limits>, event: fleet::Event
 }
 
 pub(crate) fn step_views(core: &mut Core, env: &Env<Limits>, event: views::Event, out: &mut Queue<views::Request>) {
+    if let views::Event::Watch { watcher, .. } = &event {
+        super::view::endings::bind(core, *watcher);
+    }
     views::step(&mut core.views, &env.with(env.limits.views), event, out);
 }
 

@@ -90,6 +90,7 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
             let id = domain.tasks.insert(restored).expect("restored task admitted");
             let indexed = domain.names.insert(number, id);
             assert!(indexed == Ok(None), "restored name admitted");
+            domain.access.touch(number);
             if let Some(card) = card {
                 crate::cards::index(domain, number, card);
             }

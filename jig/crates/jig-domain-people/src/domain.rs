@@ -5,9 +5,11 @@
 //! count every live task projection independently of the entry cache. Root owns policy, task creation
 //! and durability; this child never performs IO or retains credential secrets.
 
+mod access;
 mod deletion;
 mod ended;
 mod inbox;
+pub use access::Access;
 pub use ended::EndedMark;
 pub(crate) mod acts;
 mod applications;
@@ -72,6 +74,7 @@ pub struct Domain {
     alarms: Deadlines<u64>,
     expiries: Set<(Wall, u64)>,
     roles: Map<u32, Box<[Holding]>>,
+    access: access::Changes,
     /// The deployment's first owners, who decide its LLM accounts for as long
     /// as it runs; their first sign-ins seed their roles only while `seeding`.
     owners: Box<[InitialOwner]>,
@@ -200,6 +203,7 @@ impl Domain {
             alarms: Deadlines::with_capacity(limits.sign_ins),
             expiries: Set::with_capacity(limits.sign_ins),
             roles: Map::with_capacity(limits.projects),
+            access: access::Changes::new(),
             owners,
             seeding: true,
             answers: Map::with_capacity(limits.requests),

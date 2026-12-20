@@ -329,6 +329,26 @@ fn lru_closes_before_opening_another_payload_and_drop_then_append_starts_at_zero
 }
 
 #[test]
+fn recreating_a_protected_log_writes_a_new_durable_file() {
+    const LOG: u64 = 7;
+    let mut world = world();
+    let old = append(&world, LOG, b"old");
+    commit(&mut world, vec![old], 1);
+    let _warm = records(&mut world, LOG);
+
+    commit(&mut world, vec![Op::Drop { log: LOG }], 2);
+    let new = append(&world, LOG, b"new");
+    commit(&mut world, vec![new], 3);
+    world.request(Request::Close { owner: OWNER });
+    assert_eq!(world.pop(), Event::Closed { owner: OWNER });
+    assert_eq!(world.io.open_files(), 0);
+
+    world.reopen();
+    assert_eq!(world.pop(), Event::Opened { owner: Token::new(1), last: 3 });
+    assert_eq!(records(&mut world, LOG), vec![b"new".to_vec()]);
+}
+
+#[test]
 fn a_log_read_queued_during_snapshot_io_finishes_without_another_request() {
     let boundaries: [fn(&file::Request) -> bool; 3] = [
         |request| matches!(request, file::Request::Create { .. }),

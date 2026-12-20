@@ -408,6 +408,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     crate::decision_holdings::holder_ended(domain, env, number);
     crate::decision_holdings::owner_ended(domain, env, &ended);
     let id = domain.names.remove(&number).expect("ending name exists");
+    domain.access.touch(number);
     crate::holds::release(domain, &ended, out);
     match ended.executor() {
         Executor::Agent { .. } => domain.live_agents = domain.live_agents.checked_sub(1).expect("live agent removed"),

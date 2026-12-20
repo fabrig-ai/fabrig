@@ -83,6 +83,7 @@ pub(crate) fn begin(
 
 fn hide(core: &mut Core, project: u32) {
     core.projects.hide(project);
+    core.watches.endings.project_closed(project);
     for &connector in core.config.connectors() {
         core.watches.remove_signers(connector, project);
     }

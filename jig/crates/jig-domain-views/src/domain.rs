@@ -10,6 +10,7 @@ pub struct Domain {
     pub(crate) watchers: Slab<Watcher>,
     pub(crate) runs: Map<Token, crate::RetainedRun>,
     pub(crate) names: Map<Token, Id<Watcher>>,
+    pub(crate) open: u32,
     pub(crate) facts: Lossy<Fact>,
 }
 impl Domain {
@@ -20,6 +21,7 @@ impl Domain {
             runs: Map::with_capacity(limits.runs),
             watchers: Slab::with_capacity(crate::limits::slots(limits).expect("valid watch capacities")),
             names: Map::with_capacity(limits.watchers),
+            open: 0,
             facts: Lossy::with_capacity(limits.facts),
         }
     }
@@ -28,6 +30,12 @@ impl Domain {
     pub fn watchers(&self) -> u32 {
         self.watchers.len()
     }
+    /// Whether any admitted watch has not begun closing.
+    #[must_use]
+    pub const fn has_open_watch(&self) -> bool {
+        self.open != 0
+    }
+
     /// Live runs whose current writing is retained, watched or not.
     #[must_use]
     pub fn runs(&self) -> u32 {
