@@ -1,0 +1,88 @@
+#!/usr/bin/env -S python3 -I -B
+"""Run the unit test executables Cargo listed, one process each, a lane per CPU.
+
+Usage: tools/tests/unit LISTING [LIBTEST_ARGS...]
+
+LISTING is the JSON that `cargo test --no-run --message-format=json-render-diagnostics`
+printed; LIBTEST_ARGS go to every executable. Prints the counts, each failure's output
+on stderr, and on failure writes failed-tests.txt, a `BINARY TEST` line per failed test.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+FIRST = 'temper-engine-service-component'  # About a lane's share alone: it starts first.
+TIMEOUT_S = 810  # The whole run's limit.
+ROOM = 6000  # Bytes of failure output on stderr.
+
+
+def executables(path):
+    for line in open(path):
+        message = json.loads(line)
+        if message.get('reason') == 'compiler-artifact' and message['profile']['test'] and message['executable']:
+            source, _, version = message['package_id'].partition('#')
+            package = version.split('@')[0] if '@' in version else source.rsplit('/', 1)[-1]
+            target = message['target']
+            name = package if target['kind'] == ['lib'] else f"{package}::{target['name']}"
+            yield name, message['executable'], os.path.dirname(message['manifest_path'])
+
+
+def run(binary, executable, root, args, deadline):
+    """Return (passed, [(test, output)]) for one executable."""
+    command = [executable, '--test-threads=1', '-Z', 'unstable-options', '--format', 'json', *args]
+    try:
+        # What cargo test gives a test: its package's directory, as cwd and CARGO_MANIFEST_DIR.
+        done = subprocess.run(command, cwd=root, env=dict(os.environ, CARGO_MANIFEST_DIR=root),
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace',
+                              timeout=max(deadline - time.monotonic(), 0))
+        lines, code = done.stdout.splitlines(), done.returncode
+    except subprocess.TimeoutExpired as expired:
+        lines, code = (expired.stdout or b'').decode(errors='replace').splitlines(), 'timeout'
+    passed, failed, running, loose = 0, [], None, []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            loose.append(line)
+            continue
+        if event.get('type') != 'test':
+            continue
+        if event['event'] == 'started':
+            running = event['name']
+        elif event['event'] == 'ok':
+            passed, running = passed + 1, None
+        elif event['event'] in ('failed', 'timeout'):
+            failed.append((event['name'], event.get('stdout', '')))
+            running = None
+    if code != 0 and not failed:
+        failed.append((running or 'process', '\n'.join(loose) + f'\nprocess ended: {code}\n'))
+    return binary, passed, failed
+
+
+def main():
+    listing, args = sys.argv[1], sys.argv[2:]
+    binaries = sorted(executables(listing), key=lambda binary: binary[0] != FIRST)
+    deadline = time.monotonic() + TIMEOUT_S
+    with ThreadPoolExecutor(os.cpu_count() or 1) as pool:
+        results = list(pool.map(lambda binary: run(*binary, args, deadline), binaries))
+    failures = [(binary, test, output) for binary, _, failed in results for test, output in failed]
+    print(f'passed {sum(passed for _, passed, _ in results)}, failed {len(failures)}', flush=True)
+    if not failures:
+        return 0
+    room = ROOM
+    for binary, test, output in failures:
+        words = f'FAILED {binary} {test}\n{output[-1500:]}\n'
+        if len(words) <= room:
+            sys.stderr.write(words)
+            room -= len(words)
+    with open('failed-tests.txt', 'w') as report:
+        report.writelines(f'{binary} {test}\n' for binary, test, _ in failures)
+    return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
