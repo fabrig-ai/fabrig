@@ -91,6 +91,54 @@ warning: build failed, waiting for other jobs to finish...
     return opening + pad + " " * (4000 - len(opening + pad + "\n" + tail)) + "\n" + tail
 
 
+class BuildSummaryTest(unittest.TestCase):
+    def summarize(self, raw):
+        with tempfile.TemporaryDirectory() as temp:
+            log = Path(temp) / 'gate-build.log'
+            if raw is not None:
+                log.write_bytes(raw)
+            result = subprocess.run([sys.executable, '-I', REPORTER, '--build-summary', log],
+                                    cwd=temp, capture_output=True, check=True)
+            if raw is not None:
+                self.assertEqual(log.read_bytes(), raw)
+            return result.stdout.decode('utf-8')
+
+    def test_keeps_errors_and_locations_before_later_progress(self):
+        raw = (b'   Compiling temper-example\n'
+               b'error[E0308]: mismatched types\n --> src/lib.rs:4:9\n  |\n  | expected `u32`\n\n'
+               b'warning: build failed, waiting for other jobs to finish...\n'
+               + b'   Compiling another package\n' * 200
+               + b'error: could not compile `temper-example` (lib test) due to 1 previous error\n')
+        summary = self.summarize(raw)
+        self.assertIn('gate-build-log', summary)
+        self.assertIn('error[E0308]: mismatched types', summary)
+        self.assertIn(' --> src/lib.rs:4:9', summary)
+        self.assertIn('expected `u32`', summary)
+        self.assertIn('could not compile `temper-example`', summary)
+        self.assertNotIn('Compiling', summary)
+
+    def test_keeps_build_script_cause(self):
+        summary = self.summarize(
+            b'error: failed to run custom build command for `temper-example`\n\n'
+            b'Caused by:\n  process did not exit successfully (exit status: 101)\n'
+            b'  --- stderr\n  build.rs:2:14: missing input\n')
+        self.assertIn('failed to run custom build command', summary)
+        self.assertIn('Caused by:', summary)
+        self.assertIn('build.rs:2:14: missing input', summary)
+
+    def test_bounds_verbose_diagnostics_in_utf8_bytes(self):
+        message = ('error: ' + '界' * 800 + '\n').encode('utf-8')
+        summary = self.summarize((message + b' --> src/lib.rs:1:2\n') * 50)
+        self.assertIn('error: 界', summary)
+        self.assertIn(' --> src/lib.rs:1:2', summary)
+        self.assertLessEqual(len(summary.encode('utf-8')), 2400)
+
+    def test_falls_back_when_no_cargo_error_was_rendered(self):
+        self.assertIn('cargo: command not found', self.summarize(b'bash: cargo: command not found\n'))
+        self.assertIn('no diagnostic output', self.summarize(b''))
+        self.assertIn('could not read', self.summarize(None))
+
+
 class GateLogTest(unittest.TestCase):
     def replay(self, raw, code, junit=None, *, failed_ids=b"gate.default\n"):
         with tempfile.TemporaryDirectory() as temp:

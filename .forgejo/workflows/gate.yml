@@ -14,10 +14,18 @@ jobs:
       # tools/tests/unit writes the report and puts each failure's output in the log last,
       # where the repair's log tail reads.
       - name: Build
-        run: >-
-          TEMPER_INTERNAL_BUNDLE=none cargo test --locked -p 'temper*' --lib --no-run
-          --message-format=json-render-diagnostics > unit-tests.json
-          || { echo 'gate build' > failed-tests.txt; exit 1; }
+        id: build
+        shell: bash
+        run: |
+          set -o pipefail
+          # Keep Cargo's executable listing on stdout and capture its rendered diagnostics separately.
+          TEMPER_INTERNAL_BUNDLE=none cargo test --locked -p 'temper*' --lib --no-run \
+            --message-format=json-render-diagnostics --color never \
+            2>&1 > unit-tests.json | tee gate-build.log >&2 || {
+              status=$?
+              printf '%s\n' 'gate build' > failed-tests.txt
+              exit "$status"
+            }
       - name: Test
         run: >-
           TEMPER_INTERNAL_BUNDLE=none tools/tests/unit unit-tests.json --exact
@@ -41,3 +49,12 @@ jobs:
         with:
           name: failed-tests
           path: failed-tests.txt
+      - name: Upload build diagnostics
+        if: failure() && steps.build.outcome == 'failure'
+        uses: actions/upload-artifact@v3
+        with:
+          name: gate-build-log
+          path: gate-build.log
+      - name: Build failure summary
+        if: failure() && steps.build.outcome == 'failure'
+        run: python3 -I -B .forgejo/scripts/gate_log.py --build-summary gate-build.log
