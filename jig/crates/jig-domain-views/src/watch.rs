@@ -79,6 +79,7 @@ pub(crate) fn open(
     };
     let id = domain.watchers.insert(watch).expect("admission checked");
     domain.names.insert(token, id).expect("one name per watch");
+    domain.open = domain.open.checked_add(1).expect("bounded open watches");
     domain.facts.push(Fact::Watching);
     out.push(Request::Watching { watcher: token });
     make(domain.watchers.get(id).expect("inserted"), &mut domain.facts, out);
@@ -166,8 +167,14 @@ pub(crate) fn close(domain: &mut Domain, token: Token, why: End, out: &mut Queue
     let watch = domain.watchers.get_mut(id).expect("named watch");
     match watch.state {
         State::Idle => finish(domain, id, why, out),
-        State::Making { .. } => watch.state = State::ClosingMake { end: why },
-        State::Sending { .. } => watch.state = State::ClosingDelivery { end: why },
+        State::Making { .. } => {
+            domain.open = domain.open.checked_sub(1).expect("closing an open watch");
+            watch.state = State::ClosingMake { end: why };
+        }
+        State::Sending { .. } => {
+            domain.open = domain.open.checked_sub(1).expect("closing an open watch");
+            watch.state = State::ClosingDelivery { end: why };
+        }
         State::ClosingMake { .. } | State::ClosingDelivery { .. } | State::ClosingStream { .. } => {}
     }
 }
@@ -184,6 +191,12 @@ pub(crate) fn gone(domain: &mut Domain, subject: Token, why: End, out: &mut Queu
 }
 pub(crate) fn finish(domain: &mut Domain, id: Id<Watcher>, end: End, out: &mut Queue<Request>) {
     let watch = domain.watchers.get_mut(id).expect("ending watch");
+    match watch.state {
+        State::Idle | State::Making { .. } | State::Sending { .. } => {
+            domain.open = domain.open.checked_sub(1).expect("ending an open watch");
+        }
+        State::ClosingMake { .. } | State::ClosingDelivery { .. } | State::ClosingStream { .. } => {}
+    }
     if watch.flight.is_some() {
         watch.state = State::ClosingStream { end };
         return;

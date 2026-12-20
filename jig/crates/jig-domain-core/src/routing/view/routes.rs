@@ -200,9 +200,8 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                         continue;
                     }
                     Ok(documents::Document::Inbox(inbox)) => {
-                        let binding = core.flights.watch_binding_mut(watcher).expect("bound inbox watch");
-                        binding.inbox_tasks = documents::inbox_tasks(&inbox, &env.limits);
-                        let name = binding.subject;
+                        *core.flights.watch_inbox_tasks(watcher) = documents::inbox_tasks(&inbox, &env.limits);
+                        let name = core.flights.watch_binding(watcher).expect("bound inbox watch").subject;
                         let subject = core.watches.subject(name).expect("bound inbox subject");
                         let Subject::Inbox { parts, .. } = subject else { unreachable!("inbox document") };
                         if !parts.is_empty() {
@@ -563,6 +562,7 @@ fn withdraw_terminal(core: &mut Core, watcher: Token) {
 }
 fn forget_watch(core: &mut Core, watcher: Token) {
     core.watches.unmark_watch(watcher);
+    super::endings::forget(core, watcher);
     withdraw_terminal(core, watcher);
     let Some(crate::routing::flight::Flight::Watch { binding, .. }) =
         core.flights.land_kind(watcher, crate::routing::flight::Kind::Watch)
@@ -658,7 +658,7 @@ pub(crate) fn run_text(
 ) -> Queue<Output> {
     let Written { run, turn, offset } = written;
     let mut out = Queue::uncapped();
-    append_stream(super::marks::end_invalid(core, env), &mut out);
+    append_stream(super::endings::end_invalid(core, env), &mut out);
     let live = match core.runs.proof(run.raw()) {
         Some(proof) => {
             proof.attempt == turn.attempt
@@ -691,7 +691,7 @@ pub(crate) fn run_input(
 ) -> Queue<Output> {
     let Written { run, turn, offset } = written;
     let mut out = Queue::uncapped();
-    append_stream(super::marks::end_invalid(core, env), &mut out);
+    append_stream(super::endings::end_invalid(core, env), &mut out);
     let live = match core.runs.proof(run.raw()) {
         Some(proof) => {
             proof.attempt == turn.attempt
@@ -756,7 +756,7 @@ pub(crate) fn run_background(
             views::Event::BackgroundEnded { run, attempt, host, number }
         }
     };
-    append_stream(super::marks::end_invalid(core, env), &mut out);
+    append_stream(super::endings::end_invalid(core, env), &mut out);
     let before = views::background_mark(&core.views, run, attempt);
     append_stream(route_view(core, env, event), &mut out);
     if before != views::background_mark(&core.views, run, attempt) {
@@ -781,7 +781,7 @@ fn run_call_change(
 ) -> Queue<Output> {
     let mut out = Queue::uncapped();
     if live_attempt(core, run, attempt.raw()) {
-        append_stream(super::marks::end_invalid(core, env), &mut out);
+        append_stream(super::endings::end_invalid(core, env), &mut out);
         let before = (views::retained_attempt(&core.views, run), views::revision(&core.views, run));
         append_stream(route_view(core, env, event), &mut out);
         if before != (views::retained_attempt(&core.views, run), views::revision(&core.views, run)) {
@@ -817,7 +817,7 @@ fn changed_run(core: &mut Core, env: &Env<Limits>, run: Token, out: &mut Queue<O
 
 pub(crate) fn stream_delivered(core: &mut Core, env: &Env<Limits>, watcher: Token) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    append_stream(super::marks::end_invalid(core, env), &mut out);
+    append_stream(super::endings::end_invalid(core, env), &mut out);
     append_stream(route_view(core, env, views::Event::StreamDelivered { watcher }), &mut out);
     out
 }

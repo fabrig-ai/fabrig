@@ -3845,6 +3845,39 @@ fn an_expired_run_signin_receives_no_next_provisional_suffix() {
     assert!(out.is_empty());
 }
 
+#[test]
+fn either_clock_fences_the_next_run_suffix_before_sign_out_is_routed() {
+    const WATCHER: Token = Token::new(30);
+    let due = Duration::from_secs(60).as_nanos();
+    for (now, wall) in [(Time::from_nanos(due), Wall::EPOCH), (Time::ZERO, Wall::from_nanos(due))] {
+        let (mut core, limits) = watch_core();
+        core.counters.next_commit();
+        open_run_watch(&mut core, &limits, WATCHER.raw());
+        let first = run_text_outputs(&mut core, &limits, 7, 1, 0, b"first");
+        assert_stream(
+            &first[0],
+            WATCHER.raw(),
+            views::TurnName { attempt: 7, turn: 1, retry: 0 },
+            0,
+            5,
+            b"first",
+            false,
+        );
+        assert!(run_text_outputs(&mut core, &limits, 7, 1, 5, b"next").is_empty());
+        assert_eq!(core.people.sign_in_person(10), Some(1), "the people timer has not fired");
+        assert!(!core.finish_owed(), "clock-free readiness does not expire a sign-in");
+
+        let out = step(
+            &mut core,
+            &Env { now, wall, limits },
+            CoreEvent::Party(crate::engine::party::In::StreamDelivered { watcher: WATCHER }),
+        );
+        assert_one_watch_ending(&watch_decision(out), views::End::SignedOut);
+        assert!(core.flights.watch_flight_id(WATCHER).is_none());
+        assert!(!core.finish_owed());
+    }
+}
+
 fn read_start(core: &mut Core, limits: &Limits, sign_in: u64, read: crate::reads::Read) -> Peer {
     let outputs = watch_outputs(
         core,
@@ -4881,6 +4914,80 @@ fn finishing_owes_header_changed_marks_and_first_drain_but_not_future_alarms() {
     let Peer::Application(application::Out::Drained) = held else { panic!("drained terminal") };
     assert!(!core.finish_owed());
     assert_empty(finish_watch_outputs(&mut core, &limits).as_ref());
+}
+
+#[test]
+fn finishing_checks_only_watch_bindings_affected_by_a_local_loss() {
+    use crate::engine::party::{In, Out};
+    use crate::routing::view::endings::readiness_inspections;
+
+    const AFFECTED: Token = Token::new(30);
+    for role_loss in [false, true] {
+        for unrelated in [0_u64, 3] {
+            let (mut core, limits) = watch_core();
+            core.counters.next_commit();
+            // Put the unrelated watches first so even a first-hit slab scan would visit them.
+            for number in 0..unrelated {
+                let watcher = Token::new(40 + number);
+                let subject = if role_loss { Watched::Frame } else { Watched::Task { task: 1 } };
+                let out = watch_outputs(
+                    &mut core,
+                    &limits,
+                    CoreEvent::Party(In::Watch { watcher, sign_in: 11, subject, window: window() }),
+                );
+                let [Output::Port(Request::Held(Peer::Party(Out::Delivery { watcher: delivered, .. })))] = out.as_ref()
+                else {
+                    panic!("the unrelated watch is admitted: {out:?}");
+                };
+                assert_eq!(*delivered, watcher);
+                assert!(watch_outputs(&mut core, &limits, CoreEvent::Party(In::Delivered { watcher })).is_empty());
+            }
+            let out = watch_outputs(
+                &mut core,
+                &limits,
+                CoreEvent::Party(In::Watch {
+                    watcher: AFFECTED,
+                    sign_in: 10,
+                    subject: Watched::Task { task: 1 },
+                    window: window(),
+                }),
+            );
+            let [Output::Port(Request::Held(Peer::Party(Out::Delivery { watcher, .. })))] = out.as_ref() else {
+                panic!("the affected watch is admitted: {out:?}");
+            };
+            assert_eq!(*watcher, AFFECTED);
+            for _ in 0_u32..3 {
+                assert_eq!(readiness_inspections(&core), (false, 0));
+                assert!(!core.finish_owed());
+            }
+
+            let (event, expected) = if role_loss {
+                (people::Event::Roles { project: 1, holdings: Box::new([]) }, views::End::NotAllowed)
+            } else {
+                (people::Event::SignOut { reply_to: ReplyTo::new(Token::new(80)), sign_in: 10 }, views::End::SignedOut)
+            };
+            // Change the source without setting document marks that would mask the ending probe.
+            people::step(
+                &mut core.people,
+                &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
+                event,
+                &mut Queue::uncapped(),
+            );
+            assert_eq!(readiness_inspections(&core), (true, 1));
+            assert!(core.finish_owed());
+            assert!(finish_watch_outputs(&mut core, &limits).is_empty(), "wait for the outstanding delivery");
+            assert_eq!(readiness_inspections(&core), (false, 0));
+            assert!(!core.finish_owed());
+
+            let out = watch_outputs(&mut core, &limits, CoreEvent::Party(In::Delivered { watcher: AFFECTED }));
+            let [Output::Port(Request::Held(Peer::Party(Out::WatchEnded { watcher, why })))] = out.as_ref() else {
+                panic!("one held ending: {out:?}");
+            };
+            assert_eq!((*watcher, *why), (AFFECTED, expected));
+            assert_eq!(u64::from(core.flights.watch_flights()), unrelated);
+            assert!(finish_watch_outputs(&mut core, &limits).is_empty());
+        }
+    }
 }
 
 #[test]

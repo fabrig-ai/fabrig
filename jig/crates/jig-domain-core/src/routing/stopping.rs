@@ -352,7 +352,7 @@ impl Core {
             || projections::owed(self)
             || self.effects.charter_holders().owed()
             || routing::view::marks::retention_owed(self)
-            || routing::view::marks::endings_owed(self)
+            || routing::view::endings::owed(self)
     }
 
     /// Idle fence including journal, routing and finishing. A host may still hold a live attempt. False can mean a child

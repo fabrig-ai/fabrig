@@ -64,7 +64,7 @@ pub(super) fn advance(
     let allowed = match &pending.destination {
         Destination::Watch(watcher) => {
             core.people.person(pending.sign_in, env.now, env.wall) == Some(pending.party)
-                && crate::routing::view::marks::watch_visibility(core, *watcher).is_none()
+                && crate::routing::view::endings::watch_visibility(core, *watcher).is_none()
         }
         Destination::Read(reply) => reply.refusal(core, env, pending.sign_in, pending.party).is_none(),
         Destination::Person { key, project, .. } => super::super::person::valid(core, *key, *project, pending.party),

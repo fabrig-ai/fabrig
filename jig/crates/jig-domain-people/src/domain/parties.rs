@@ -95,6 +95,7 @@ pub(super) fn replace_roles(domain: &mut Domain, project: u32, holdings: Box<[Ho
     let mut parties = List::with_capacity(u32::try_from(previous.len()).expect("bounded previous roster"));
     for holder in previous {
         if role(domain, holder.person, project).is_none() {
+            domain.access.lost(super::Access::Role { project, party: holder.person });
             parties.push(holder.person).expect("subset of previous roster");
         }
     }
@@ -396,6 +397,9 @@ fn life_window(env: &Env<Limits>) -> Option<(Wall, Duration)> {
 fn save_signin(domain: &mut Domain, number: u64, signin: SignIn, out: &mut Queue<Request>) {
     let old = domain.sign_ins.insert(number, signin).expect("room for a new or existing sign-in");
     if let Some(old) = old {
+        if old.person != signin.person {
+            domain.access.lost(super::Access::SignIn(number));
+        }
         let removed = domain.expiries.remove(&(old.expires, number));
         assert!(removed, "each held sign-in has its saved expiry indexed");
     }
@@ -475,6 +479,7 @@ fn may_reissue(domain: &Domain, asker: u64, service: u64) -> Result<(), Refusal>
 
 pub(super) fn end_signin(domain: &mut Domain, number: u64, out: &mut Queue<Request>) {
     if let Some(signin) = domain.sign_ins.remove(&number) {
+        domain.access.lost(super::Access::SignIn(number));
         domain.expiries.remove(&(signin.expires, number));
         domain.alarms.cancel(number);
         out.push(Request::Erase { key: Key::SignIn(number) });

@@ -10,7 +10,6 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_domain_people as people;
-use jig_domain_people::ApplicationScope;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{Env, List, Map, Queue, Token};
@@ -305,43 +304,9 @@ pub(crate) fn retention_owed(core: &Core) -> bool {
     false
 }
 
-fn timeless_ending(core: &Core, watcher: Token, binding: &crate::WatchBinding) -> Option<views::End> {
-    if core.stopping() {
-        Some(views::End::Stopping)
-    } else if core.people.sign_in_person(binding.sign_in) != Some(binding.party) {
-        Some(views::End::SignedOut)
-    } else {
-        visibility_end(core, watcher, binding)
-    }
-}
-
-pub(crate) fn endings_owed(core: &Core) -> bool {
-    if core.flights.watch_flights() == 0 {
-        return false;
-    }
-    for (id, flight) in core.flights.iter() {
-        let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
-        let watcher = &id.token();
-        if !core.views.is_closing(*watcher) && timeless_ending(core, *watcher, binding).is_some() {
-            return true;
-        }
-    }
-    false
-}
-
-fn ending(core: &Core, watcher: Token, binding: &crate::WatchBinding, env: &Env<Limits>) -> Option<views::End> {
-    if core.stopping() {
-        Some(views::End::Stopping)
-    } else if core.people.person(binding.sign_in, env.now, env.wall) != Some(binding.party) {
-        Some(views::End::SignedOut)
-    } else {
-        visibility_end(core, watcher, binding)
-    }
-}
-
 pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     let reconcile_runs = retention_owed(core);
-    let mut out = end_invalid(core, env);
+    let mut out = super::endings::end_invalid(core, env);
     crate::reads::application_watch::finish(core, env, &mut out);
     if !core.watches.marks_owed() && !reconcile_runs {
         return out;
@@ -406,162 +371,11 @@ fn mark_summary_moves(core: &mut Core, env: &Env<Limits>) {
     }
 }
 
-pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
-    if core.flights.watch_flights() == 0 {
-        let mut out = Queue::uncapped();
-        crate::routing::stopping::drained(core, &mut out);
-        return out;
-    }
-    let mut any = crate::routing::stopping::drain_ready(core);
-    for (id, flight) in core.flights.iter() {
-        let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
-        let watcher = &id.token();
-        if !core.views.is_closing(*watcher) && ending(core, *watcher, binding, env).is_some() {
-            any = true;
-            break;
-        }
-    }
-    if !any {
-        return Queue::uncapped();
-    }
-    let mut out = Queue::uncapped();
-    let mut pending = Map::with_capacity(core.flights.watch_flights());
-    for (id, flight) in core.flights.iter() {
-        let crate::routing::flight::Flight::Watch { watcher: external, binding } = flight else { continue };
-        let watcher = &id.token();
-        if !core.views.is_closing(*watcher)
-            && let Some(end) = ending(core, *watcher, binding, env)
-        {
-            pending.insert(*external, (*watcher, end)).expect("bounded watch endings");
-        }
-    }
-    for (_, &(watcher, end)) in &pending {
-        append(super::routes::route_view(core, env, views::Event::EndWatch { watcher, end }), &mut out);
-    }
-    crate::routing::stopping::drained(core, &mut out);
-    out
-}
-
 fn append(requests: Queue<Output>, out: &mut Queue<Output>) {
     let mut requests = requests;
     for _ in 0..requests.len() {
         let request = requests.pop().expect("watch route outputs");
         out.push(request);
-    }
-}
-
-fn inbox_visibility(core: &Core, party: u64, project: u32) -> Option<views::End> {
-    if core.people.role(party, project).is_some() && (project == people::DEPLOYMENT || core.open_project(project)) {
-        None
-    } else {
-        Some(views::End::NotAllowed)
-    }
-}
-
-pub(crate) fn watch_visibility(core: &Core, watcher: Token) -> Option<views::End> {
-    let binding = core.flights.watch_binding(watcher)?;
-    visibility_end(core, watcher, binding)
-}
-
-fn visibility_end(core: &Core, watcher: Token, binding: &crate::WatchBinding) -> Option<views::End> {
-    let Some(subject) = core.watches.subject(binding.subject) else { return Some(views::End::Gone) };
-    match subject {
-        Subject::Application { scope, .. } => {
-            if *scope == ApplicationScope::Own || core.people.role(binding.party, scope.project()).is_some() {
-                None
-            } else {
-                Some(views::End::NotAllowed)
-            }
-        }
-        Subject::Task { task } => {
-            let Some(row) = core.tasks.task(*task) else {
-                return if core.views.is_making(watcher) { None } else { Some(views::End::Gone) };
-            };
-            match row.phase {
-                tasks::Phase::Ended(_) if core.views.is_making(watcher) => {
-                    if core.open_project(row.project) && core.people.role(binding.party, row.project).is_some()
-                        || documents::task_tree::person_funded(row, binding.party)
-                    {
-                        None
-                    } else {
-                        Some(views::End::NotAllowed)
-                    }
-                }
-                tasks::Phase::Ended(_) => Some(views::End::Gone),
-                tasks::Phase::Waiting
-                | tasks::Phase::Active(_)
-                | tasks::Phase::Closing(_)
-                | tasks::Phase::Held { .. } => {
-                    if core.open_project(row.project) && core.people.role(binding.party, row.project).is_some()
-                        || documents::task_tree::person_funded(row, binding.party)
-                    {
-                        None
-                    } else {
-                        Some(views::End::NotAllowed)
-                    }
-                }
-            }
-        }
-        Subject::Tree { task } | Subject::Run { task } => {
-            let Some(row) = core.tasks.task(*task) else {
-                return if core.views.is_making(watcher) { None } else { Some(views::End::Gone) };
-            };
-            match row.phase {
-                tasks::Phase::Ended(_) if core.views.is_making(watcher) => {
-                    if core.people.role(binding.party, row.project).is_some() {
-                        None
-                    } else {
-                        Some(views::End::NotAllowed)
-                    }
-                }
-                tasks::Phase::Ended(_) => Some(views::End::Gone),
-                tasks::Phase::Waiting
-                | tasks::Phase::Active(_)
-                | tasks::Phase::Closing(_)
-                | tasks::Phase::Held { .. } => {
-                    if core.people.role(binding.party, row.project).is_some() {
-                        None
-                    } else {
-                        Some(views::End::NotAllowed)
-                    }
-                }
-            }
-        }
-        Subject::Chips { tasks: named } => {
-            for task in named {
-                if let Some(row) = core.tasks.task(*task)
-                    && core.people.role(binding.party, row.project).is_none()
-                {
-                    return Some(views::End::NotAllowed);
-                }
-            }
-            None
-        }
-        Subject::Query { query } => match documents::task_query::admission(core, binding.party, query) {
-            Ok(()) => None,
-            Err(_) => Some(views::End::NotAllowed),
-        },
-        Subject::Settings | Subject::Deployment => {
-            if core.people.role(binding.party, people::DEPLOYMENT).is_some() {
-                None
-            } else {
-                Some(views::End::NotAllowed)
-            }
-        }
-        Subject::Inbox { project: Some(project), .. } | Subject::Summary { project } => {
-            inbox_visibility(core, binding.party, *project)
-        }
-        Subject::Frame { .. }
-        | Subject::Inbox { project: None, .. }
-        | Subject::Terminal { .. }
-        | Subject::Accounts { .. } => None,
-        Subject::Proposal { .. }
-        | Subject::Escalation { .. }
-        | Subject::Question { .. }
-        | Subject::PersonTask { .. }
-        | Subject::Result { .. }
-        | Subject::Project { .. }
-        | Subject::Note { .. } => Some(views::End::Gone),
     }
 }
 
