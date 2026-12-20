@@ -1,0 +1,70 @@
+#!/usr/bin/env -S python3 -I -B
+"""Build the test executables of the trees a change reaches, for tools/tests/run.
+
+Usage: tools/tests/build --kind unit --base COMMIT
+
+Compares HEAD with COMMIT and builds the tests of each tree the change touches and of
+each tree built on one; none when no tree's inputs changed. Refuses when git cannot
+compare the two. Writes Cargo's executable listing to KIND-tests.json and its rendered
+diagnostics to gate-build.log; prints the trees it chose and the build's outcome.
+"""
+
+import json
+import subprocess
+import sys
+
+KINDS = {'unit': ['--lib']}
+# Each tree with the trees it builds on (AGENTS.md, 1: dependencies point one way).
+BELOW = {'skein': set(), 'smith': {'skein'}, 'jig': {'skein', 'smith'},
+         'temper': {'skein', 'smith', 'jig'}, 'hearth': {'skein'}}
+LOG = 'gate-build.log'
+
+
+def touched(paths):
+    """The trees whose files the changed paths include, outside each tree's docs/; nothing outside the trees counts."""
+    parts = (path.split('/', 2) for path in paths)
+    return {part[0] for part in parts if part[0] in BELOW and len(part) > 1 and part[1] != 'docs'}
+
+
+def reached(trees):
+    """The touched trees and every tree built on one, in BELOW's order."""
+    return [tree for tree in BELOW if trees & ({tree} | BELOW[tree])]
+
+
+def changed(base):
+    """The paths HEAD changed since BASE; exits when git cannot tell."""
+    done = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z', base, 'HEAD', '--'],
+                          capture_output=True, text=True, errors='replace')
+    if done.returncode:
+        sys.exit(f'cannot compare HEAD with {base}: {done.stderr.strip()}')
+    return {path for path in done.stdout.split('\0') if path}
+
+
+def main():
+    match sys.argv[1:]:
+        case ['--kind', kind, '--base', base] if kind in KINDS and base:
+            pass
+        case _:
+            sys.exit(__doc__.split('\n\n')[1])
+    paths = changed(base)
+    trees = reached(touched(paths))
+    print(f'{kind}: {" ".join(trees) or "no tree"} ({len(paths)} paths changed since {base[:12]})', flush=True)
+    listing = f'{kind}-tests.json'
+    with open(listing, 'w') as out, open(LOG, 'w') as log:
+        if not trees:
+            return 0
+        command = ['cargo', 'test', '--locked', '--quiet', *(arg for tree in trees for arg in ('-p', f'{tree}*')),
+                   *KINDS[kind], '--no-run', '--message-format=json-render-diagnostics', '--color', 'never']
+        status = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=out, stderr=log).returncode
+    if status:
+        print(f'build failed: exit {status}, diagnostics in {LOG}', flush=True)
+        return status
+    with open(listing) as lines:
+        built = sum(1 for message in map(json.loads, lines)
+                    if message.get('reason') == 'compiler-artifact' and message['profile']['test'] and message['executable'])
+    print(f'built {built} test executables', flush=True)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
