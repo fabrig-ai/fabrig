@@ -25,6 +25,9 @@ MAX_CASES = 5
 REPORT_CHARS = 4_000
 MAX_DIAGNOSTICS = 40
 SUMMARY_BYTES = 5_000
+BUILD_SUMMARY_BYTES = 2_400
+BUILD_LINE_BYTES = 320
+BUILD_CONTEXT_LINES = 10
 HEADER = re.compile(r"(error|warning)(?:\[(.*?)\])?: (.*)")
 LOCATION = re.compile(r" *--> *(\S.*):([0-9]+):([0-9]+)")
 CARGO_FAILURE = re.compile(r"error: could not compile `([^`]+)`(?: \(([^)]+)\))?")
@@ -232,6 +235,53 @@ def bounded_summary(before, failures, after):
         limit -= 1
 
 
+def build_error_lines(log):
+    """Find Cargo and rustc errors before the log tail, or use the tail if none are rendered."""
+    tail = deque(maxlen=5)
+    found_error = False
+    context = 0
+    for raw in log:
+        line = ANSI.sub("", raw).rstrip()
+        if not line:
+            continue
+        header = HEADER.fullmatch(line)
+        if header and header[1] == "error":
+            context = BUILD_CONTEXT_LINES + 1
+            found_error = True
+        elif line != "Caused by:" and not line[0].isspace():
+            context = 0
+        if context:
+            yield line
+            context -= 1
+        if not found_error:
+            tail.append(line)
+    if not found_error:
+        yield from tail
+
+
+def build_summary(path):
+    """Put a bounded excerpt in the repair's log tail without changing the captured log."""
+    heading = b"Build failed (excerpt; full log: gate-build-log artifact).\n"
+    result = bytearray(heading)
+    try:
+        with path.open(encoding="utf-8", errors="replace") as log:
+            for line in build_error_lines(log):
+                text = line.encode("utf-8")
+                if len(text) > BUILD_LINE_BYTES:
+                    ellipsis = "…".encode("utf-8")
+                    text = text[:BUILD_LINE_BYTES - len(ellipsis)].decode("utf-8", errors="ignore").encode("utf-8")
+                    text += ellipsis
+                row = b"| " + text + b"\n"
+                if len(result) + len(row) > BUILD_SUMMARY_BYTES:
+                    break
+                result.extend(row)
+    except OSError:
+        return b"Build failed; could not read gate-build.log.\n"
+    if result == heading:
+        return b"Build failed; Cargo emitted no diagnostic output.\n"
+    return bytes(result)
+
+
 def run(command):
     start = time.monotonic()
     steps, scopes, warnings = set(), set(), set()
@@ -307,4 +357,8 @@ def run(command):
 
 
 if __name__ == "__main__":
-    sys.exit(run(sys.argv[1:]))
+    args = sys.argv[1:]
+    if len(args) == 2 and args[0] == "--build-summary":
+        sys.stdout.buffer.write(build_summary(Path(args[1])))
+    else:
+        sys.exit(run(args))
