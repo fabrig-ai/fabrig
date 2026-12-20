@@ -1,1 +1,4 @@
 /target/
+/unit-tests.json
+/gate-build.log
+/failed-tests.txt
