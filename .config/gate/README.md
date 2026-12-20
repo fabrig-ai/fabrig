@@ -45,7 +45,11 @@ an `all of them` command to rerun with `--keep-going`.
    `smith/clippy.toml`, `jig/clippy.toml`, `temper/clippy.toml`, `hearth/clippy.toml`,
    `tests/clippy.toml` and `CODING.md`, 1 (a lint exception is a scoped `#[expect]`).
 3. **The wasm32 clippy:** `CARGO_BUILD_WARNINGS=deny cargo clippy --target wasm32-unknown-unknown -p PKG ...`,
-   with a `-p` for each package in `.config/gate/wasm32.txt`.
+   with a `-p` for each of the browser's entry points, the packages that build a
+   `cdylib` (`cargo metadata --no-deps`). Clippy lints every workspace member a
+   build compiles, so this lints every package the browser links, and a package
+   is linted here once an entry point links it. A change reaching a package the
+   browser links can lint it and what it links alone, `-p` that package.
    Rule: `skein/docs/design/testing/README.md`, the portable target.
 4. **The focused and fuzzy suites:** `tools/tiers/one-process --gate --walls
    .config/gate/walls.toml --ledger LEDGER default` (focused) and `tools/tiers/one-process

@@ -38,8 +38,16 @@ cargo test --locked --workspace --no-run
 # build.warnings, which leaves fingerprints alone) would redo every crate.
 # A lint warning warms the base all the same; the Gate judges lints.
 cargo clippy --workspace --all-targets
-# Use the same package list and parsing as the Gate's wasm32 rerun command.
-wasm_packages=$(sed -n -e 's/#.*//' -e 's/^[[:space:]]*\([^[:space:]][^[:space:]]*\).*/-p \1/p' .config/gate/wasm32.txt)
+# The Gate's wasm32 lint over the browser's entry points, each package that builds
+# a cdylib: Clippy lints every workspace member a build compiles, so these reach
+# every package the browser links (.config/gate/README.md, the gate's item 3).
+wasm_packages=$(cargo metadata --locked --no-deps --format-version 1 | python3 -I -c '
+import json, sys
+names = sorted(p["name"] for p in json.load(sys.stdin)["packages"]
+               if any("cdylib" in t["crate_types"] for t in p["targets"]))
+if not names:
+    sys.exit("warm: no package builds a cdylib")
+print(" ".join("-p " + name for name in names))')
 set -f
 cargo clippy --target wasm32-unknown-unknown $wasm_packages
 if [ -n "$from_empty" ]; then
