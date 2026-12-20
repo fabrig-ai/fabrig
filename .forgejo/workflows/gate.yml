@@ -18,10 +18,11 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          # Keep Cargo's executable listing on stdout and capture its rendered diagnostics separately:
-          # one line per diagnostic and no progress lines, so a repair's log tail holds the errors.
+          # Keep Cargo's executable listing on stdout and capture its rendered diagnostics separately,
+          # without progress lines. Cargo's full rendering, as the warm hook builds: a short form
+          # enters every compile's cache key, so the summary step shortens the log instead.
           TEMPER_INTERNAL_BUNDLE=none cargo test --locked --quiet -p 'temper*' --lib --no-run \
-            --message-format=json-diagnostic-short,json-render-diagnostics --color never \
+            --message-format=json-render-diagnostics --color never \
             2>&1 > unit-tests.json | tee gate-build.log >&2 || {
               status=$?
               printf '%s\n' 'gate build' > failed-tests.txt
@@ -58,6 +59,7 @@ jobs:
           path: gate-build.log
       - name: Build failure summary
         if: failure() && steps.build.outcome == 'failure'
-        # Repeat the errors after the uploads' output; the log's last lines when Cargo rendered none.
+        # Repeat each error with its location line after the uploads' output; the log's last lines
+        # when Cargo rendered none.
         run: |
-          grep -m 40 -E '(^|: )error' gate-build.log || tail -n 20 gate-build.log
+          grep -m 40 -A1 -E '^error' gate-build.log || tail -n 20 gate-build.log

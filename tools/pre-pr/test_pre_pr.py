@@ -881,7 +881,7 @@ fi
         calls = [row.removesuffix('\t').split('\t') for row in trace.read_text().splitlines()]
         expected = [[str(checkout.resolve()), *args] for args in [
             ['fetch', '--locked'],
-            ['nextest', 'run', '--workspace', '--no-run'],
+            ['test', '--locked', '--workspace', '--no-run'],
             ['clippy', '--workspace', '--all-targets'],
             ['clippy', '--target', 'wasm32-unknown-unknown', '-p', 'first', '-p', 'second'],
         ]]
