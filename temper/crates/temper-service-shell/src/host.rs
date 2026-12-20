@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use temper_service_core::long_pass::{LONG_PASS, LongPass, Part, Watch};
-use temper_shell::box_connect::{ManagedSource, Publisher, Reason};
+use temper_shell::box_connect::{FallbackBase, ManagedSource, Publisher, Reason};
 use temper_shell::directories::Directories;
 use temper_shell::directories::EnvironmentEntry;
 use temper_shell::link_file;
@@ -30,6 +30,7 @@ pub enum BoxConnect {
 
 struct Handoff {
     runtime: Option<PathBuf>,
+    fallback_base: FallbackBase,
     source: Option<ManagedSource>,
     publisher: Option<Publisher>,
     attempted: bool,
@@ -99,6 +100,7 @@ impl<S> Host<S> {
             let runtime = temper_shell::environment::XDG_RUNTIME_DIR.value(environment).map(super::path);
             self.handoff = Some(Handoff {
                 runtime: runtime.map(Path::to_owned),
+                fallback_base: FallbackBase::default(),
                 source: None,
                 publisher: None,
                 attempted: false,
@@ -136,7 +138,7 @@ impl<S> Host<S> {
             && handoff.source.is_none()
         {
             let data = super::path(&self.directories.data);
-            match ManagedSource::prepare(data, handoff.runtime.as_deref()) {
+            match ManagedSource::prepare_with_fallback_base(data, handoff.runtime.as_deref(), &handoff.fallback_base) {
                 Ok(source) => handoff.source = Some(source),
                 Err(why) => self.link_warning(diagnostics, &why),
             }
@@ -744,15 +746,18 @@ pub(super) mod adapter_tests {
         use temper_shell::box_connect::Lease;
 
         let scratch = skein_scratch::Scratch::new("handoff-temporary");
+        let base = FallbackBase::at(scratch.path());
         let address = ([127, 0, 0, 1], 37004).into();
         let mut host = serving(scratch.path(), false, Some(eligible(address)));
+        host.handoff.as_mut().expect("managed host").fallback_base = base.clone();
         let local = fixture_link(address, 'A');
         host.service.local_links.push(local.clone());
         host.drain_with(&mut io::sink(), Host::keep_link);
-        let lease = Lease::open(&scratch.path().join("data")).expect("Box with no XDG runtime");
+        let lease =
+            Lease::open_with_fallback_base(&scratch.path().join("data"), &base).expect("Box with no XDG runtime");
         let root = host.link_path().expect("fallback path").ancestors().nth(2).expect("runtime root").to_owned();
-        assert!(root.starts_with(Path::new("/tmp").canonicalize().expect("system temporary directory")));
-        assert!(!root.starts_with(scratch.path()));
+        assert_eq!(root.parent(), Some(scratch.path()));
+        assert!(!root.starts_with(lease.data()), "temporary runtime is outside the canonical store");
         assert!(lease.read_link(|_, bytes| Some(bytes == local.as_ref())).expect("private temporary link"));
         host.service.stopped = true;
         host.drain_with(&mut io::sink(), Host::keep_link);

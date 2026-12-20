@@ -20,7 +20,7 @@ use rustix::{
     io::Errno,
 };
 
-pub use source::ManagedSource;
+pub use source::{FallbackBase, ManagedSource};
 
 const LIVE: &str = "live";
 /// `Lease::open` has no usable publication, as distinct from a live refusal reason.
@@ -109,6 +109,11 @@ pub struct Lease {
 
 impl Lease {
     pub fn open(data: &Path) -> Result<Self, String> {
+        Self::open_with_fallback_base(data, &FallbackBase::default())
+    }
+
+    /// Pin a publication, deriving fallback paths from the supplied base.
+    pub fn open_with_fallback_base(data: &Path, base: &FallbackBase) -> Result<Self, String> {
         let user = skein_shell::effective_user();
         let data = fs::canonicalize(data).map_err(|_| UNAVAILABLE)?;
         let parent = publication_parent(&data, user, false).map_err(|_| UNAVAILABLE)?;
@@ -120,7 +125,7 @@ impl Lease {
         match record {
             Record::Ineligible(reason) => Err(reason.words().into()),
             Record::Eligible { data: spelling, deployment, address, choice } => {
-                let source = source::Link::resolve(spelling, &data, choice).ok_or(UNAVAILABLE)?;
+                let source = source::Link::resolve(spelling, &data, choice, base).ok_or(UNAVAILABLE)?;
                 Ok(Self { data, file, deployment, address, source })
             }
         }
