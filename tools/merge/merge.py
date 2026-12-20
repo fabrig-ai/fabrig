@@ -540,8 +540,10 @@ def main():
                     and JOURNEY_WRITTEN.fullmatch(path)
                     and settle_journey(repository, path, request['base'])):
                 settled.add(path)
-            elif path in BASELINES and settle(repository, path, stages):
-                settled.add(path)
+            # The baseline recount is suspended while the old-forms checks are: a
+            # conflicted baseline is left to the resolution.
+            # elif path in BASELINES and settle(repository, path, stages):
+            #     settled.add(path)
             elif path in RECORDINGS and regenerate(repository, path, stages, conflicts):
                 settled.add(path)
             elif (path in codecs
