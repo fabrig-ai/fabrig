@@ -1,13 +1,5 @@
 # Library tests tools/tests/run skips in every executable: one test path per line, matched exactly.
 box_connect::tests::fallback_is_private_fresh_and_removed_on_stop
-connect::tests::an_install_failure_preserves_durable_authorization_for_the_rerun
-connect::tests::setup_checks_skill_conflicts_before_creating_a_binding_or_signing_in
-connect::tests::setup_does_not_replace_a_bearer_on_a_wrong_role
-connect::tests::setup_does_not_report_success_when_the_lease_changes_during_installation
-connect::tests::setup_mints_verifies_keeps_and_installs_then_reuses_the_same_sign_in
-connect::tests::setup_rechecks_lease_after_owner_verification_and_before_publication
-connect::tests::setup_renews_a_signed_out_bearer_only_for_the_bound_party
-connect::tests::setup_with_an_authorization_write_failure_never_installs
 host::adapter_tests::the_private_temporary_source_is_readable_until_stop
 # Fails only where opening / is denied, as in a confined checkout; passes on the gate.
 worker::reach::tests::reach_preparation_keeps_a_broken_program_link_unresolved

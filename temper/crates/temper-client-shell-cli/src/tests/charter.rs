@@ -114,12 +114,15 @@ fn copy_does_not_overwrite_an_existing_name() {
 
 #[test]
 fn copy_does_not_follow_a_linked_directory() {
-    let mut case = Case::new(whole());
-    case.linked_directory = Some(b".temper");
-    let frame = copy(COPY, case);
-    assert_eq!(frame.exit(), Some(Exit::Code(1)));
-    assert_eq!(frame.stored(LEAF), None);
-    assert_eq!(frame.stdout(), b"");
+    let absolute: &[&[u8]] = &[b"charter", b"copy", NAME, b"--into", b"/work"];
+    for (words, linked) in [(COPY, b".temper".as_slice()), (absolute, b"work/.temper")] {
+        let mut case = Case::new(whole());
+        case.linked_directory = Some(linked);
+        let frame = copy(words, case);
+        assert_eq!(frame.exit(), Some(Exit::Code(1)));
+        assert_eq!(frame.stored(LEAF), None);
+        assert_eq!(frame.stdout(), b"");
+    }
 }
 
 #[test]

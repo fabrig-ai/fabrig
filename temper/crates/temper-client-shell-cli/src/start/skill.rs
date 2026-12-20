@@ -67,10 +67,14 @@ impl BoundInstall {
         })
         .map_err(|why| why.to_string())?;
         let seed = skein_shell::seed().map_err(|errno| format!("random seed: errno {errno}"))?;
+        self.publish(&mut kernel, clock, seed)
+    }
+
+    fn publish(self, kernel: &mut skein_shell::Kernel, clock: &Clock, seed: u64) -> Result<(), String> {
         let Prepared { parent, copy, .. } = self.prepared;
         let mut host = bound_install_host(copy, Fd::new(parent.as_raw_fd()), seed)?;
         let _owned_by_host = parent.into_raw_fd();
-        let _exit = skein_shell::drive(&mut kernel, clock, &mut host);
+        let _exit = skein_shell::drive(kernel, clock, &mut host);
         bound_install_result(&mut host)
     }
 
@@ -171,7 +175,7 @@ pub(super) fn prepare(
     bytes: Box<[u8]>,
     policy: Policy<'_>,
 ) -> Result<Option<Prepared>, String> {
-    let Some((parent, target)) = resolve(form, environment, open_root, drop).map_err(|why| diagnostic(&why))? else {
+    let Some((parent, target)) = resolve(form, environment, open_anchor, drop).map_err(|why| diagnostic(&why))? else {
         return Ok(None);
     };
     let anchor = path(target.path())
@@ -179,6 +183,21 @@ pub(super) fn prepare(
         .nth(target.missing_folders().saturating_add(1))
         .expect("an anchor precedes the remaining folders and file");
     let anchor = if anchor.as_os_str().is_empty() { Path::new(".") } else { anchor }.to_owned();
+    // If the walk is already at the skill directory, the copy locks this fd itself.
+    // Reopen the held directory, not its spelling, so the lock is on the checked inode.
+    #[cfg(target_os = "linux")]
+    let parent = if target.complete_parent() {
+        fs::openat(&parent, ".", OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty()).map_err(
+            |error| {
+                diagnostic(&folder_failed(
+                    anchor.as_os_str().as_bytes(),
+                    &format!("{:?}", open_error(error.raw_os_error())),
+                ))
+            },
+        )?
+    } else {
+        parent
+    };
     let copy = checked(target, bytes, || inspect(&parent, policy)).map_err(|why| diagnostic(&why))?;
     Ok(Some(Prepared { parent, copy, anchor }))
 }
@@ -389,8 +408,12 @@ fn required_home(home: Option<&[u8]>) -> Result<&[u8], Box<[u8]>> {
     }
 }
 
-fn open_root(path: &Path) -> Result<OwnedFd, Error> {
-    fs::open(path, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())
+fn open_anchor(path: &Path) -> Result<OwnedFd, Error> {
+    #[cfg(target_os = "linux")]
+    let access = OFlags::PATH;
+    #[cfg(target_os = "macos")]
+    let access = OFlags::RDONLY;
+    fs::open(path, access | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())
         .map_err(|error| open_error(error.raw_os_error()))
 }
 
@@ -406,5 +429,50 @@ fn open_error(errno: i32) -> Error {
         libc::EINVAL => Error::InvalidArgument,
         libc::ENOBUFS | libc::ENOMEM => Error::NoBufferSpace,
         other => Error::Other(other),
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use crate::tests::fixtures::skill::BINDING;
+    use skein_lib::{FixedStart, Wall};
+    use skein_scratch::Scratch;
+    use skein_shell::{Backend, Config, Kernel};
+    use std::{
+        fs,
+        os::unix::fs::{PermissionsExt, symlink},
+    };
+
+    #[test]
+    fn absolute_skill_installs_through_a_search_only_linked_prefix() {
+        let scratch = Scratch::new("skill-anchor");
+        let ancestor = scratch.path().join("search-only");
+        let config = scratch.path().join("claude");
+        let directory = scratch.path().join("ctl");
+        let alias = ancestor.join("config");
+        fs::create_dir(&ancestor).expect("scratch ancestor");
+        fs::create_dir(&config).expect("writable configuration directory");
+        symlink(&config, &alias).expect("linked configuration directory");
+        fs::set_permissions(&ancestor, fs::Permissions::from_mode(0o100)).expect("search-only ancestor");
+        let environment = [(Box::from(b"CLAUDE_CONFIG_DIR".as_slice()), Box::from(alias.as_os_str().as_bytes()))];
+        let clock = Clock::fixed(&FixedStart { wall: Wall::EPOCH, seed: 1 });
+        let mut kernel = Kernel::open_on(
+            Config { operations: crate::host::operations(&crate::limits::native().io) },
+            Backend::Readiness,
+        )
+        .expect("readiness kernel");
+        let leaf = "skills/temper/SKILL.md";
+        for version in ["9.9.8", "9.9.9"] {
+            let install = preflight_bound(b"claude", &environment, version, "abc123", &directory, BINDING, false)
+                .expect("preflight traverses the searchable ancestor");
+            assert_eq!(install.path(), alias.join(leaf));
+            install.prepared.recheck_anchor().expect("the anchor still names the same directory");
+            install.publish(&mut kernel, &clock, 1).expect("install locks and publishes on the real filesystem");
+            let expected = bound_text(version, "abc123", &directory, BINDING).expect("fixture skill text");
+            assert_eq!(fs::read(config.join(leaf)).expect("installed skill"), expected.as_ref());
+        }
+        let root = open_anchor(Path::new("/")).expect("open the root without reading it");
+        assert!(rustix::fs::fcntl_getfl(&root).expect("root descriptor flags").contains(OFlags::PATH));
     }
 }

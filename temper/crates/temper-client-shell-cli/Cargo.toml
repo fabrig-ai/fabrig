@@ -30,6 +30,7 @@ skein-toml.workspace = true
 temper-protocol-ways.workspace = true
 
 [dev-dependencies]
+skein-scratch.workspace = true
 tempfile.workspace = true
 temper-engine-domain-forge-vocabulary.workspace = true
 temper-fixtures.workspace = true
