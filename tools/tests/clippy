@@ -1,0 +1,62 @@
+#!/usr/bin/env -S python3 -I -B
+"""Lint as the gate does: Clippy over every package and target, then for wasm32.
+
+Usage: tools/tests/clippy [--warnings-pass]
+
+The wasm32 pass lints for wasm32-unknown-unknown the browser's entry points, each package
+that builds a cdylib. Clippy lints every workspace member a build compiles, so it reaches
+every package the browser links.
+
+A warning fails a pass, as at the gate; with --warnings-pass only an error does. Both passes
+run, each to the end of what it can compile; exits non-zero when either fails, naming each
+failed pass. Passes no other options, so it reuses what other default builds compiled.
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+
+def entry_points():
+    """The packages that build a cdylib, sorted; exits when there are none."""
+    done = subprocess.run(['cargo', 'metadata', '--locked', '--no-deps', '--format-version', '1'],
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace')
+    if done.returncode:
+        sys.exit(f'cargo metadata failed: {done.stderr.strip()}')
+    names = sorted(package['name'] for package in json.loads(done.stdout)['packages']
+                   if any('cdylib' in target['crate_types'] for target in package['targets']))
+    if not names:
+        sys.exit('no package builds a cdylib')
+    return names
+
+
+def main():
+    match sys.argv[1:]:
+        case []:
+            warnings = 'deny'
+        case ['--warnings-pass']:
+            warnings = 'warn'
+        case _:
+            sys.exit(__doc__.split('\n\n')[1])
+    # Cargo's build.warnings: it leaves every compile's cache key as it was.
+    env = dict(os.environ, CARGO_BUILD_WARNINGS=warnings)
+    passes = [('workspace', ['--workspace', '--all-targets']),
+              ('wasm32', ['--target', 'wasm32-unknown-unknown',
+                          *(arg for name in entry_points() for arg in ('-p', name))])]
+    failed = []
+    for name, args in passes:
+        print(f'clippy: {name}', flush=True)
+        status = subprocess.run(['cargo', 'clippy', '--locked', '--keep-going', *args],
+                                stdin=subprocess.DEVNULL, env=env).returncode
+        if status:
+            failed.append(name)
+    if failed:
+        print(f'clippy: failed: {" ".join(failed)}', flush=True)
+        return 1
+    print('clippy: passed', flush=True)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
