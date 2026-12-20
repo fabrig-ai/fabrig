@@ -1,11 +1,11 @@
 #!/usr/bin/env -S python3 -I -B
-"""Run the unit test executables Cargo listed, one process each, a lane per CPU.
+"""Run the test executables tools/tests/build listed, one process each, a lane per CPU.
 
-Usage: tools/tests/unit LISTING [LIBTEST_ARGS...]
+Usage: tools/tests/run --kind unit [LIBTEST_ARGS...]
 
-LISTING is the JSON that `cargo test --no-run --message-format=json-render-diagnostics`
-printed; LIBTEST_ARGS go to every executable. Prints the counts, each failure's output
-on stderr, and on failure writes failed-tests.txt, a `BINARY TEST` line per failed test.
+Reads KIND-tests.json, the listing tools/tests/build wrote; LIBTEST_ARGS go to every
+executable. Prints the counts, each failure's output on stderr, and on failure writes
+failed-tests.txt, a `BINARY TEST` line per failed test.
 """
 
 import json
@@ -64,7 +64,9 @@ def run(binary, executable, root, args, deadline):
 
 
 def main():
-    listing, args = sys.argv[1], sys.argv[2:]
+    if sys.argv[1:2] != ['--kind'] or sys.argv[2:3] != ['unit']:
+        sys.exit(__doc__.split('\n\n')[1])
+    listing, args = f'{sys.argv[2]}-tests.json', sys.argv[3:]
     binaries = sorted(executables(listing), key=lambda binary: binary[0] != FIRST)
     deadline = time.monotonic() + TIMEOUT_S
     with ThreadPoolExecutor(os.cpu_count() or 1) as pool:

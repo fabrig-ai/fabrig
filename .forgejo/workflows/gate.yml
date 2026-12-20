@@ -1,37 +1,50 @@
 name: Gate
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      # The landing's base, which temper gives each run: the Build step builds the tests
+      # of the trees the candidate changed since it, and every tree without it.
+      temper_base:
+        required: false
+        default: ""
 jobs:
   gate:
     runs-on: dogfood
+    env:
+      TEMPER_INTERNAL_BUNDLE: none
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Fetch base
+        if: inputs.temper_base != ''
+        # Only this step holds the token, through git's environment; the build reads no token.
+        # A failed fetch leaves the base unreadable, and the Build step builds every tree.
+        run: >-
+          git fetch -q --no-tags --depth=1 origin "$BASE" ||
+          echo "cannot fetch $BASE"
+        env:
+          BASE: ${{ inputs.temper_base }}
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: http.extraHeader
+          GIT_CONFIG_VALUE_0: "Authorization: token ${{ secrets.GITHUB_TOKEN }}"
       # temper reads the failed-tests report (.temper/ci.toml) to name a red gate's
       # failed tests in the repair it hands the change; a red run without a readable
       # report holds the landing instead. A run with no failed case (a build that
       # broke, a run that stopped) names a placeholder line so it still asks a repair.
-      # tools/tests/unit writes the report and puts each failure's output in the log last,
-      # where the repair's log tail reads.
+      # tools/tests/run writes the report and puts each failure's output in the log last,
+      # where the repair's log tail reads. tools/tests/build keeps Cargo's diagnostics in
+      # gate-build.log, which the summary step shortens.
       - name: Build
         id: build
-        shell: bash
-        run: |
-          set -o pipefail
-          # Keep Cargo's executable listing on stdout and capture its rendered diagnostics separately,
-          # without progress lines. Cargo's full rendering, as the warm hook builds: a short form
-          # enters every compile's cache key, so the summary step shortens the log instead.
-          TEMPER_INTERNAL_BUNDLE=none cargo test --locked --quiet \
-            -p 'temper*' -p 'skein*' -p 'jig*' -p 'smith*' -p 'hearth*' --lib --no-run \
-            --message-format=json-render-diagnostics --color never \
-            2>&1 > unit-tests.json | tee gate-build.log >&2 || {
-              status=$?
-              printf '%s\n' 'gate build' > failed-tests.txt
-              exit "$status"
-            }
+        run: >-
+          tools/tests/build --kind unit ${BASE:+--base "$BASE"}
+          || { echo 'gate build' > failed-tests.txt; exit 1; }
+        env:
+          BASE: ${{ inputs.temper_base }}
       - name: Test
         run: >-
-          TEMPER_INTERNAL_BUNDLE=none tools/tests/unit unit-tests.json --exact
+          tools/tests/run --kind unit --exact
           --skip box_connect::tests::fallback_is_private_fresh_and_removed_on_stop
           --skip connect::tests::an_install_failure_preserves_durable_authorization_for_the_rerun
           --skip connect::tests::setup_checks_skill_conflicts_before_creating_a_binding_or_signing_in
