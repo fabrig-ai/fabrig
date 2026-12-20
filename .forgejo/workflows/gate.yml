@@ -21,7 +21,8 @@ jobs:
           # Keep Cargo's executable listing on stdout and capture its rendered diagnostics separately,
           # without progress lines. Cargo's full rendering, as the warm hook builds: a short form
           # enters every compile's cache key, so the summary step shortens the log instead.
-          TEMPER_INTERNAL_BUNDLE=none cargo test --locked --quiet -p 'temper*' --lib --no-run \
+          TEMPER_INTERNAL_BUNDLE=none cargo test --locked --quiet \
+            -p 'temper*' -p 'skein*' -p 'jig*' -p 'smith*' -p 'hearth*' --lib --no-run \
             --message-format=json-render-diagnostics --color never \
             2>&1 > unit-tests.json | tee gate-build.log >&2 || {
               status=$?
