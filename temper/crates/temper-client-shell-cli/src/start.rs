@@ -99,14 +99,8 @@ fn start_tool(
         } else {
             (None, None)
         };
-        let file_parent = arguments::file_root(&parsed)
-            .map(|directory| {
-                let root =
-                    skein_shell::open_root(path(&directory)).map_err(|errno| format!("FILE parent: errno {errno}"))?;
-                owned.push(root);
-                Ok::<_, String>(root)
-            })
-            .transpose()?;
+        let file_parent = open_file_parent(&parsed)?;
+        owned.extend(file_parent);
         let mut text_files = Vec::new();
         for (index, directory) in arguments::text_files(&parsed) {
             let root =
@@ -134,6 +128,24 @@ fn start_tool(
     close(owned);
     result
 }
+
+fn open_file_parent(parsed: &Parsed) -> Result<Option<Fd>, String> {
+    use arguments::FileParent;
+    arguments::file_parent(parsed)
+        .map(|parent| match parent {
+            FileParent::File(directory) => skein_shell::open_root(path(&directory)),
+            FileParent::Copy(anchor) => {
+                #[cfg(target_os = "linux")]
+                let open = skein_shell::open_path_root;
+                #[cfg(target_os = "macos")]
+                let open = skein_shell::open_root;
+                open(path(&anchor))
+            }
+        })
+        .transpose()
+        .map_err(|errno| format!("FILE parent: errno {errno}"))
+}
+
 fn start_skill(
     form: Skill<'_>,
     environment: &[EnvironmentEntry],
@@ -258,6 +270,20 @@ fn path(bytes: &[u8]) -> &Path {
 fn close(owned: Vec<Fd>) {
     for fd in owned {
         skein_shell::close_startup_fd(fd);
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn absolute_copy_anchors_do_not_open_root_for_reading() {
+    for tool in [b"charter".as_slice(), b"way"] {
+        let parsed = arguments::parse(&[tool, b"copy", b"example", b"--into", b"/work/project"]).expect("copy call");
+        let fd = open_file_parent(&parsed)
+            .expect("open the copy anchor without directory read access")
+            .expect("copy anchor");
+        let flags = skein_shell::testing::system::status_flags(fd.raw());
+        skein_shell::close_startup_fd(fd);
+        assert_ne!(flags.expect("anchor descriptor flags") & libc::O_PATH, 0, "{tool:?}");
     }
 }
 

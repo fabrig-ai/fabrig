@@ -6595,6 +6595,7 @@ dependencies = [
  "skein-json",
  "skein-lib",
  "skein-mcp",
+ "skein-scratch",
  "skein-shell",
  "skein-toml",
  "smith-transcript",

@@ -128,9 +128,20 @@ fn only_direct_activity_json_selects_thinking() {
 pub(crate) const fn usage_status(why: Usage) -> u8 {
     if matches!(why, Usage::Retired { .. } | Usage::Missing { tool: rows::STOP_AT, argument: 1, .. }) { 2 } else { 1 }
 }
-/// The parent of the FILE this invocation reads, opened separately from DIRECTORY.
+/// The path of the local file parent or copy anchor, opened separately from DIRECTORY.
 #[must_use]
 pub fn file_root(parsed: &Parsed) -> Option<Box<[u8]>> {
+    file_parent(parsed).map(|parent| match parent {
+        FileParent::File(path) | FileParent::Copy(path) => path,
+    })
+}
+
+pub(crate) enum FileParent {
+    File(Box<[u8]>),
+    Copy(Box<[u8]>),
+}
+
+pub(crate) fn file_parent(parsed: &Parsed) -> Option<FileParent> {
     let path = match parsed {
         Parsed::File { file: Source::Path(path), .. } => path.as_ref(),
         Parsed::File { file: Source::Stdin, .. } => return None,
@@ -140,11 +151,12 @@ pub fn file_root(parsed: &Parsed) -> Option<Box<[u8]>> {
             } else {
                 None
             };
-            return crate::directory::copy::Destination::new(into).map(|destination| destination.anchor);
+            return crate::directory::copy::Destination::new(into)
+                .map(|destination| FileParent::Copy(destination.anchor));
         }
         Parsed::Call { call, .. } => {
             if let Some(path) = chat_files::destination(call) {
-                return Some(parent(path).into());
+                return Some(FileParent::File(parent(path).into()));
             }
             if class(call) == Class::Help {
                 return None;
@@ -164,7 +176,7 @@ pub fn file_root(parsed: &Parsed) -> Option<Box<[u8]>> {
     if path == b"-" {
         return None;
     }
-    Some(parent(path).into())
+    Some(FileParent::File(parent(path).into()))
 }
 
 fn parent(path: &[u8]) -> &[u8] {
