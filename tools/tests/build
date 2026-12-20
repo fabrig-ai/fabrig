@@ -1,15 +1,14 @@
 #!/usr/bin/env -S python3 -I -B
 """Build the test executables of the trees a change reaches, for tools/tests/run.
 
-Usage: tools/tests/build --kind unit [--base COMMIT]
+Usage: tools/tests/build --kind unit --base COMMIT
 
 Compares HEAD with COMMIT and builds the tests of each tree the change touches and of
-each tree built on one; every tree without a COMMIT, none when no tree's inputs changed.
-Writes Cargo's executable listing to KIND-tests.json and its rendered diagnostics to
-gate-build.log; prints the trees it chose and the build's outcome.
+each tree built on one; none when no tree's inputs changed. Refuses when git cannot
+compare the two. Writes Cargo's executable listing to KIND-tests.json and its rendered
+diagnostics to gate-build.log; prints the trees it chose and the build's outcome.
 """
 
-import fnmatch
 import json
 import subprocess
 import sys
@@ -20,25 +19,17 @@ BELOW = {'skein': set(), 'smith': {'skein'}, 'jig': {'skein', 'smith'},
          'temper': {'skein', 'smith', 'jig'}, 'hearth': {'skein'}}
 # What every tree's build and run reads: the workspace, its toolchain and settings, the Gate.
 EVERY = ('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/', '.forgejo/workflows/gate.yml', 'tools/tests/')
-# Files tests read under a tree's docs/ or outside the trees; the rest of docs/ is docs.
-READ = '.config/gate/read-by-tests.txt'
 LOG = 'gate-build.log'
 
 
-def read_globs(path=READ):
-    with open(path) as lines:
-        return [line.split()[0] for line in lines if line.strip() and not line.startswith('#')]
-
-
-def touched(paths, read):
-    """The trees whose inputs the changed paths include."""
+def touched(paths):
+    """The trees whose inputs the changed paths include: a tree's files but its docs/."""
     trees = set()
     for path in paths:
         tree, _, rest = path.partition('/')
-        tested = any(fnmatch.fnmatchcase(path, glob) for glob in read)
-        if tree in BELOW and (not rest.startswith('docs/') or tested):
+        if tree in BELOW and not rest.startswith('docs/'):
             trees.add(tree)
-        elif tested or any(path == every or every.endswith('/') and path.startswith(every) for every in EVERY):
+        elif any(path == every or every.endswith('/') and path.startswith(every) for every in EVERY):
             trees.update(BELOW)
     return trees
 
@@ -49,27 +40,23 @@ def reached(trees):
 
 
 def changed(base):
-    """The paths HEAD changed since BASE, or None when git cannot tell."""
+    """The paths HEAD changed since BASE; exits when git cannot tell."""
     done = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z', base, 'HEAD', '--'],
-                          capture_output=True)
-    return {path for path in done.stdout.decode(errors='replace').split('\0') if path} if done.returncode == 0 else None
+                          capture_output=True, text=True, errors='replace')
+    if done.returncode:
+        sys.exit(f'cannot compare HEAD with {base}: {done.stderr.strip()}')
+    return {path for path in done.stdout.split('\0') if path}
 
 
 def main():
     match sys.argv[1:]:
-        case ['--kind', kind] if kind in KINDS:
-            base = ''
-        case ['--kind', kind, '--base', base] if kind in KINDS:
+        case ['--kind', kind, '--base', base] if kind in KINDS and base:
             pass
         case _:
             sys.exit(__doc__.split('\n\n')[1])
-    paths = changed(base) if base else None
-    if paths is None:
-        trees, why = list(BELOW), f'cannot compare with {base}' if base else 'no base'
-    else:
-        trees = reached(touched(paths, read_globs()))
-        why = f'{len(paths)} paths changed since {base[:12]}'
-    print(f'{kind}: {" ".join(trees) or "no tree"} ({why})', flush=True)
+    paths = changed(base)
+    trees = reached(touched(paths))
+    print(f'{kind}: {" ".join(trees) or "no tree"} ({len(paths)} paths changed since {base[:12]})', flush=True)
     listing = f'{kind}-tests.json'
     with open(listing, 'w') as out, open(LOG, 'w') as log:
         if not trees:

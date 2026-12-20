@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       # The landing's base, which temper gives each run: the Build step builds the tests
-      # of the trees the candidate changed since it, and every tree without it.
+      # of the trees the candidate changed since it. A run without it is red.
       temper_base:
         required: false
         default: ""
@@ -17,12 +17,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Fetch base
-        if: inputs.temper_base != ''
         # Only this step holds the token, through git's environment; the build reads no token.
-        # A failed fetch leaves the base unreadable, and the Build step builds every tree.
         run: >-
-          git fetch -q --no-tags --depth=1 origin "$BASE" ||
-          echo "cannot fetch $BASE"
+          test -n "$BASE" || { echo 'no temper_base'; exit 1; };
+          git fetch -q --no-tags --depth=1 origin "$BASE"
         env:
           BASE: ${{ inputs.temper_base }}
           GIT_CONFIG_COUNT: "1"
@@ -38,7 +36,7 @@ jobs:
       - name: Build
         id: build
         run: >-
-          tools/tests/build --kind unit ${BASE:+--base "$BASE"}
+          tools/tests/build --kind unit --base "$BASE"
           || { echo 'gate build' > failed-tests.txt; exit 1; }
         env:
           BASE: ${{ inputs.temper_base }}
