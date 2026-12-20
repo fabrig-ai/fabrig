@@ -14,6 +14,29 @@ use crate::link_file;
 const FALLBACK_BASE: &str = "/tmp";
 const SOURCE: &str = "could not prepare the managed Box local link source";
 
+/// The base from which serve and connect derive a fallback runtime by ID.
+/// Normal callers use the default; a fixture can give both sides its own base.
+#[derive(Clone)]
+pub struct FallbackBase(PathBuf);
+
+impl Default for FallbackBase {
+    fn default() -> Self {
+        Self(FALLBACK_BASE.into())
+    }
+}
+
+impl FallbackBase {
+    #[must_use]
+    pub fn at(path: &Path) -> Self {
+        Self(path.into())
+    }
+
+    fn root(&self, id: u128, data: &Path) -> Option<PathBuf> {
+        let root = canonical(&self.0)?.join(format!("temper-box-connect-{id:032x}"));
+        (!root.starts_with(data)).then_some(root)
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum Choice<'a> {
     Data,
@@ -32,7 +55,7 @@ pub struct ManagedSource {
 enum Native {
     Data,
     Runtime(PathBuf),
-    Fallback { id: u128, root: PathBuf },
+    Fallback { id: u128, base: FallbackBase, root: PathBuf },
 }
 
 impl ManagedSource {
@@ -40,6 +63,15 @@ impl ManagedSource {
     /// setting, if present; a missing or relative Linux setting uses a fresh
     /// private runtime. Call only for a managed serve that can keep a local link.
     pub fn prepare(data: &Path, runtime: Option<&Path>) -> Result<Self, String> {
+        Self::prepare_with_fallback_base(data, runtime, &FallbackBase::default())
+    }
+
+    /// Prepare using an explicitly supplied fallback base instead of the default.
+    pub fn prepare_with_fallback_base(
+        data: &Path,
+        runtime: Option<&Path>,
+        base: &FallbackBase,
+    ) -> Result<Self, String> {
         let canonical = canonical(data).ok_or(SOURCE)?;
         let native = if !cfg!(target_os = "linux") {
             Native::Data
@@ -47,9 +79,9 @@ impl ManagedSource {
             Native::Runtime(runtime.into())
         } else {
             let id = random_id().map_err(|_| SOURCE)?;
-            let root = fallback(id, &canonical).ok_or(SOURCE)?;
+            let root = base.root(id, &canonical).ok_or(SOURCE)?;
             fs::DirBuilder::new().mode(0o700).create(&root).map_err(|_| SOURCE)?;
-            Native::Fallback { id, root }
+            Native::Fallback { id, base: base.clone(), root }
         };
         let runtime = match &native {
             Native::Data => None,
@@ -82,7 +114,7 @@ impl ManagedSource {
         match &self.native {
             Native::Data => Some(Choice::Data),
             Native::Runtime(runtime) => Some(Choice::Runtime(runtime)),
-            Native::Fallback { id, root } if *root == fallback(*id, canonical)? => Some(Choice::Fallback(*id)),
+            Native::Fallback { id, base, root } if *root == base.root(*id, canonical)? => Some(Choice::Fallback(*id)),
             Native::Fallback { .. } => None,
         }
     }
@@ -96,7 +128,7 @@ pub(super) struct Link {
 }
 
 impl Link {
-    pub(super) fn resolve(spelling: &Path, data: &Path, choice: Choice<'_>) -> Option<Self> {
+    pub(super) fn resolve(spelling: &Path, data: &Path, choice: Choice<'_>, base: &FallbackBase) -> Option<Self> {
         if canonical(spelling)?.as_path() != data {
             return None;
         }
@@ -106,7 +138,7 @@ impl Link {
             }
             Choice::Runtime(runtime) if cfg!(target_os = "linux") => (linux_link(spelling, runtime)?, None),
             Choice::Fallback(id) if cfg!(target_os = "linux") => {
-                let root = fallback(id, data)?;
+                let root = base.root(id, data)?;
                 (linux_link(spelling, &root)?, Some(root))
             }
             Choice::Data | Choice::Runtime(_) | Choice::Fallback(_) => return None,
@@ -132,11 +164,43 @@ pub(super) fn canonical(path: &Path) -> Option<PathBuf> {
     if path.is_absolute() { fs::canonicalize(path).ok() } else { None }
 }
 
-fn fallback(id: u128, data: &Path) -> Option<PathBuf> {
-    let root = fs::canonicalize(FALLBACK_BASE).ok()?.join(format!("temper-box-connect-{id:032x}"));
-    (!root.starts_with(data)).then_some(root)
-}
-
 fn linux_link(spelling: &Path, runtime: &Path) -> Option<PathBuf> {
     link_file::path(spelling.as_os_str().as_bytes(), Some(runtime.as_os_str().as_bytes()), true)
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::{FallbackBase, Path};
+
+    #[test]
+    fn production_fallback_ignores_tmpdir() {
+        const CHECKED: &str = "checked the production fallback base";
+        let alternate = std::env::current_dir().expect("package directory");
+        if std::env::temp_dir() == alternate {
+            let expected = Path::new("/tmp").canonicalize().expect("system temporary directory");
+            let root = FallbackBase::default()
+                .root(0, &alternate.join("data"))
+                .expect("derive production fallback root without creating it");
+            assert_eq!(root.parent(), Some(expected.as_path()));
+            println!("{CHECKED}");
+            return;
+        }
+
+        let output = std::process::Command::new(std::env::current_exe().expect("test executable"))
+            .args([
+                "--exact",
+                "--test-threads=1",
+                "--nocapture",
+                "box_connect::source::tests::production_fallback_ignores_tmpdir",
+            ])
+            .env("TMPDIR", alternate)
+            .output()
+            .expect("check the production base in a child with its own TMPDIR");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && stdout.contains(CHECKED),
+            "{stdout}{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 }

@@ -8,6 +8,8 @@ use std::{
 
 use skein_scratch::Scratch;
 
+#[cfg(target_os = "linux")]
+use super::FallbackBase;
 use super::{
     CHANGED, LIVE, Lease, ManagedSource, NO_LINK, Publisher, Reason, UNAVAILABLE, publish, publish_as, record,
 };
@@ -108,13 +110,15 @@ fn serving_spelling_must_resolve_to_the_selected_store() {
 fn fallback_is_private_fresh_and_removed_on_stop() {
     let store = Store::new();
     let (_listener, address) = listen(BOUND_V4);
-    let old = ManagedSource::prepare(&store.spelling, None).expect("first fallback");
+    let scratch = store.data.parent().expect("fixture root");
+    let base = FallbackBase::at(scratch);
+    let old = ManagedSource::prepare_with_fallback_base(&store.spelling, None, &base).expect("first fallback");
     // Leave the old link and runtime present as if the first serve died.
     keep(&old, OTHER_LINK_BYTES);
-    let source = ManagedSource::prepare(&store.spelling, None).expect("successor fallback");
+    let source = ManagedSource::prepare_with_fallback_base(&store.spelling, None, &base).expect("successor fallback");
     keep(&source, LINK_BYTES);
     let publisher = Publisher::eligible(&store.spelling, DEPLOYMENT, address, &source).expect("publish fallback");
-    let lease = store.lease();
+    let lease = Lease::open_with_fallback_base(&store.data, &base).expect("pin fallback publication");
     let found = lease.read_link(|_, bytes| Some(bytes == LINK_BYTES));
     let [old_root, root] =
         [&old, &source].map(|source| source.path().ancestors().nth(2).expect("temporary runtime").to_owned());
@@ -123,15 +127,12 @@ fn fallback_is_private_fresh_and_removed_on_stop() {
     publisher.withdraw().expect("withdraw before cleanup");
     source.finish();
     old.finish();
-    // A counterfactual cleanup failure must not leave the fixture in /tmp.
-    let stopped = !root.exists();
-    let _ = fs::remove_dir_all(&root);
-    let _ = fs::remove_dir_all(old_root);
     assert!(fresh, "successor did not reuse the existing fallback");
-    assert!(!root.starts_with(&store.data), "temporary runtime is outside the store");
+    assert_eq!(root.parent(), Some(scratch));
+    assert!(!root.starts_with(lease.data()), "temporary runtime is outside the canonical store");
     assert_eq!(mode, 0o700);
     assert!(found.expect("fallback link via lease"), "fallback link read from generated identifier");
-    assert!(stopped, "stop removed the temporary runtime");
+    assert!(!root.exists(), "stop removed the temporary runtime");
 }
 
 #[test]
