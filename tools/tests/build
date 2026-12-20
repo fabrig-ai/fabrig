@@ -7,7 +7,8 @@ Usage: tools/tests/build --kind unit --base COMMIT
 With --base, compares HEAD with COMMIT and builds the tests of each tree the change
 touches and of each tree built on one; none when no tree's inputs changed. A change to a
 file every tree's build reads (the workspace manifest and lock, the toolchain pin, Cargo's
-configuration) touches every tree. Refuses when git cannot compare the two.
+configuration) or every tree's run reads (tools/tests/skip.txt) touches every tree.
+Refuses when git cannot compare the two.
 
 With -p, builds the tests of each named package and of every workspace package whose
 tests build on one: through its dependencies, or through a dev-dependency that is or
@@ -28,7 +29,8 @@ BELOW = {'skein': set(), 'smith': {'skein'}, 'jig': {'skein', 'smith'},
 LOG = 'gate-build.log'
 # Files outside the trees that every tree's build reads: a dependency bump, a profile or
 # feature in the workspace manifest, a new toolchain or a Cargo setting can break any tree.
-EVERY_TREE = {'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml'}
+# The skip list, which tools/tests/run reads, changes which tests run in every tree.
+EVERY_TREE = {'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'tools/tests/skip.txt'}
 EVERY_TREE_DIRS = ('.cargo/',)
 
 
