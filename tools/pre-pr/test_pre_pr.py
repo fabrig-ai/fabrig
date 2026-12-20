@@ -858,14 +858,21 @@ class Delivery(unittest.TestCase):
                 fresh.write_text('')
                 when = time.time() - built_hours_ago * 3600
                 os.utime(fresh, (when, when))
-        packages = checkout / '.config/gate/wasm32.txt'
-        packages.parent.mkdir(parents=True, exist_ok=True)
-        packages.write_text('# wasm packages\n\n  first # inline comment\n\tsecond extra words\n')
+        # The workspace's packages as Cargo describes them: the hook lints those building a cdylib.
+        metadata = self.root / 'metadata.json'
+        metadata.write_text(json.dumps({'packages': [
+            {'name': 'second', 'targets': [{'crate_types': ['cdylib', 'rlib']}]},
+            {'name': 'plain', 'targets': [{'crate_types': ['lib']}]},
+            {'name': 'first', 'targets': [{'crate_types': ['cdylib']}]},
+        ]}))
         bin_dir = self.root / 'bin'
         bin_dir.mkdir(exist_ok=True)
         cargo = bin_dir / 'cargo'
         cargo.write_text('''#!/bin/sh
 set -eu
+if [ "$1" = metadata ]; then
+    exec cat "$METADATA"
+fi
 printf '%s\\t' "$PWD" "$@" >> "$TRACE"
 printf '\\n' >> "$TRACE"
 if [ "$(wc -l < "$TRACE")" -eq "$FAIL_STEP" ]; then
@@ -875,7 +882,8 @@ fi
         cargo.chmod(0o755)
         trace = self.root / f'cargo-{fail_step}.log'
         trace.unlink(missing_ok=True)
-        env = {'PATH': str(bin_dir) + os.pathsep + os.defpath, 'TRACE': str(trace), 'FAIL_STEP': str(fail_step)}
+        env = {'PATH': str(bin_dir) + os.pathsep + os.defpath, 'TRACE': str(trace), 'FAIL_STEP': str(fail_step),
+               'METADATA': str(metadata)}
         with mock.patch.object(subprocess, 'Popen', POPEN):
             result = subprocess.run([script, 'warm'], cwd=self.root, env=env, capture_output=True, timeout=10)
         calls = [row.removesuffix('\t').split('\t') for row in trace.read_text().splitlines()]
