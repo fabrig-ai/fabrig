@@ -74,7 +74,11 @@ pub(super) fn prepare(
     configuration::rule_bound(&paths, repositories, &extra, program.is_some())?;
     let outside_path = configuration::outside_path(&paths, &extra, &agent.environment);
     make_private(&worker.join("scratch"), skein_shell::effective_user())?;
-    let machine = skein_shell::open_root(Path::new("/")).map_err(|why| format!("reach: open /: errno {why}"))?;
+    #[cfg(target_os = "linux")]
+    let open_machine = skein_shell::open_path_root;
+    #[cfg(not(target_os = "linux"))]
+    let open_machine = skein_shell::open_root;
+    let machine = open_machine(Path::new("/")).map_err(|why| format!("reach: open /: errno {why}"))?;
     let program = if let Some((configured, directory)) = program {
         let root = match skein_shell::open_root(&directory) {
             Ok(root) => root,
