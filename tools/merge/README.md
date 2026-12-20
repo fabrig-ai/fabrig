@@ -4,7 +4,7 @@
 
 `merge.py` is this repository's merge hook, run by `.temper/hooks/merge` when temper merges a
 base into a change and the merge conflicts. It settles the conflicts this repository's rules
-know, with no model: a counted baseline recounted, a generated file made again, a file only
+know, with no model: a counted baseline recounted (suspended), a generated file made again, a file only
 the journeys' writer writes taken from the base, the one-process world's settled image rebuilt.
 Every other conflict it leaves to the resolution, with a record of what each side did to the
 file. The hook's command line, request and result are [`cli.md`](cli.md).
@@ -15,7 +15,8 @@ file. The hook's command line, request and result are [`cli.md`](cli.md).
   - **Baseline recount:** a tree's `scripts/old-forms.txt`. Each row takes the larger of the two
     sides' counts in the head's layout, then the tree's `scripts/old_forms.py --write` recounts
     it on the merged tree. A `# Raised:` line new on the incoming side, or a recount that fails,
-    leaves the baseline.
+    leaves the baseline. Suspended: `main` leaves this rule commented out, so a conflicted
+    baseline is left to the resolution.
   - **Recording:** a known recording (the playground's whiteboard `arrival.log`) is made again
     by its focused walk test, its generator's source present and unmerged by neither side. The
     file is emptied first so the walk's `include_bytes!` still builds, and only a non-empty
