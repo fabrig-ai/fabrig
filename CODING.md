@@ -25,9 +25,8 @@ Read this if you write, review or plan code or tests. The code's rules are skein
 - **Only library tests run before landing.** Integration tests (`--test BIN`, the worlds under `tests/`) run on main afterwards. Run the ones you write or change: `cargo test -p PKG --test BIN -- --test-threads=1 [FILTER ...]`; one that needs a browser or a live service you don't have, compile with `--no-run`. Don't run the product in a browser, a terminal or a box to check your change.
 - **On a failure,** read its output before rerunning anything; rerun unchanged only once after exit 137. A failure your change can't reach runs once alone (`cargo test -p PKG --lib -- --exact --test-threads=1 NAME`): if it passes it's a flake, so report it; if it fails, ask. Never add a test to `tools/tests/skip.txt`. Fix a failure in the lowest tree that shows it: a skein fault seen downstream is reproduced in skein.
 - **An assertion gets no test of its own:** test the outcomes around it.
-- **A test environment variable** is declared as `skein/docs/foundation/cli.md` says. Add new files to git first: the check, `cli_names::every_name_is_declared` in `fabrig-boundary`, reads tracked paths.
-- **A shared helper that checks many cases** (seeds, sampled commits, mutations) counts each with `skein_checks::count` and lists its file in `tests/boundary/tests/check_counts.txt`.
-- **Test budgets:** the gate checks each layer's budget. Don't edit `tools/tiers/budgets.toml`; if the gate refuses a layer, ask.
+- **A test environment variable** is declared as `skein/docs/foundation/cli.md` says. Add new files to git first, then run the check, which reads tracked paths: `cargo test -p fabrig-boundary --test repository -- --test-threads=1 cli_names`.
+- **A shared helper that checks many cases** (seeds, sampled commits, mutations) counts each with `skein_checks::count` and lists its file in `tests/boundary/tests/check_counts.txt`; run `cargo test -p fabrig-boundary --test repository -- --test-threads=1 check_counts`.
 
 ## Before you push
 
