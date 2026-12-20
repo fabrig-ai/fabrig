@@ -412,6 +412,8 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
             Command::SnapshotMerge { head: dummy(), committed: None }
         }
         [
+            b"-c",
+            b"remote.origin.promisor=true",
             b"fetch",
             b"--quiet",
             b"--prune",

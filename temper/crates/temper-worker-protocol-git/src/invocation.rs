@@ -622,7 +622,9 @@ fn arguments_with_settings(
     if reduced {
         words(&mut out, &[b"-c", b"core.checkStat=minimal", b"-c", b"core.trustctime=false"]);
     }
-    let promisor = if let Command::CheckOut { .. }
+    // The delivery fetch can receive deltas based on blobs absent from the alternate.
+    let promisor = if let Command::SnapshotFetch { .. }
+    | Command::CheckOut { .. }
     | Command::Base(BaseCommand::CheckOut { .. })
     | Command::Copy(crate::copies::Command::Replay { .. } | crate::copies::Command::Abort { .. })
     | Command::Merge { .. }
