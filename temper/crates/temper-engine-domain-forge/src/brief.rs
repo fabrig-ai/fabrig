@@ -1566,8 +1566,43 @@ fn landing_failure(
     let Some(words) = words else {
         return landing_gone(domain, owner, parts, bytes, out);
     };
+    if let Some(kept) = keep_ends(&words, skein_lib::usize_of(bytes)) {
+        return BriefRead::Got { bytes: kept, left: 0 };
+    }
     let kept = crate::text::fit(&words, skein_lib::usize_of(bytes), b"...");
     BriefRead::Got { left: skein_lib::len_u64(words.len().saturating_sub(kept.len())), bytes: kept }
+}
+
+/// A landing failure opens with its gate, run and failed tests, up to its first blank line, and ends
+/// with its jobs' log tails, where a failed step prints last. A cut keeps the opening, within half
+/// the room, and the end, marking the bytes between; None where the room cannot hold the marker.
+pub(crate) fn keep_ends(words: &[u8], room: usize) -> Option<Box<[u8]>> {
+    if words.len() <= room {
+        return Some(Box::from(words));
+    }
+    let space = room.checked_sub(cut_marker(words.len()))?;
+    let mut opening = 0;
+    for (at, pair) in words.windows(2).enumerate() {
+        if pair == b"\n\n" {
+            opening = at.saturating_add(1);
+            break;
+        }
+    }
+    let head = crate::held::edge(words, opening.min(space.checked_div(2)?), false);
+    let rest = words.get(head.len()..)?;
+    let tail = crate::held::edge(rest, space.checked_sub(head.len())?, true);
+    let lost = rest.len().checked_sub(tail.len())?;
+    let mut writer = skein_lib::Writer::new(head.len().checked_add(cut_marker(lost))?.checked_add(tail.len())?);
+    writer.put(head).expect("measured opening");
+    writer.put(b"\n[").expect("measured marker");
+    writer.put(skein_lib::Decimal::of(skein_lib::len_u64(lost)).as_bytes()).expect("measured count");
+    writer.put(b" bytes cut]\n").expect("measured marker");
+    writer.put(tail).expect("measured end");
+    Some(writer.finish())
+}
+
+fn cut_marker(lost: usize) -> usize {
+    b"\n[ bytes cut]\n".len().saturating_add(skein_lib::Decimal::of(skein_lib::len_u64(lost)).as_bytes().len())
 }
 
 fn landing_gone(domain: &mut Domain, owner: Token, parts: u32, bytes: u32, out: &mut Queue<Request>) -> BriefRead {
