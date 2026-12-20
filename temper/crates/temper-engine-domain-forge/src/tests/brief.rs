@@ -1433,9 +1433,13 @@ fn gather_landing_ci(d: &mut Domain, partner: Option<Token>) -> Box<[Request]> {
 }
 
 fn kept_landing_failure(d: &mut Domain) {
+    kept_landing_failure_of(d, br#"{"failure":"kept round's failed step and log\n"}"#);
+}
+
+fn kept_landing_failure_of(d: &mut Domain, failure: &[u8]) {
     use temper_engine_domain_forge_landing as policy;
     let mut round = policy::Round::new(b"temper/1/l61".as_slice().into());
-    round.failure = br#"{"failure":"kept round's failed step and log\n"}"#.as_slice().into();
+    round.failure = failure.into();
     let row = LandingRow {
         direct: false,
         push: None,
@@ -1556,6 +1560,48 @@ fn a_landing_repair_reads_the_kept_round_failure_at_gather() {
     kept_landing_failure(&mut d);
     let out = gather_landing_ci(&mut d, None);
     assert_gathered_landing(&mut d, &out, b"kept round's failed step and log\n");
+}
+
+/// A gate's step prints its failure last: a cut keeps the failure's opening and its log's end.
+#[test]
+fn a_long_landing_failure_keeps_its_opening_and_its_logs_end() {
+    let mut d = landing_repair(change::Repair::Landing { gate: 0 });
+    let progress = [br"Compiling a package\n".as_slice(); 400];
+    let failure = skein_lib::bytes::concat(&[
+        br#"{"failure":"Gate: gate\nFailed test: gate build\n\nFailed job: gate\n"#,
+        &skein_lib::bytes::concat(&progress),
+        br#"error: could not compile\n"}"#,
+    ]);
+    kept_landing_failure_of(&mut d, &failure);
+    gather_landing_ci(&mut d, None);
+    let words = take(&mut d);
+    assert!(words.len() <= usize::try_from(SHIPPED_CI).unwrap());
+    assert!(words.starts_with(b"Gate: gate\nFailed test: gate build\n\n["));
+    assert!(words.ends_with(b"Compiling a package\nerror: could not compile\n"));
+}
+
+#[test]
+fn keep_ends_returns_words_that_fit_whole() {
+    assert_eq!(brief::keep_ends(b"Gate: gate\n\nlog\n", 16).as_deref(), Some(b"Gate: gate\n\nlog\n".as_slice()));
+}
+
+#[test]
+fn keep_ends_counts_the_bytes_it_cuts_between_the_opening_and_the_end() {
+    let words = b"Gate: gate\n\n0123456789abcdefghijklmnopqrstuvwxyz last\n";
+    let kept = brief::keep_ends(words, 40).unwrap();
+    assert_eq!(kept.as_ref(), b"Gate: gate\n\n[30 bytes cut]\ntuvwxyz last\n".as_slice());
+}
+
+#[test]
+fn keep_ends_spends_at_most_half_the_room_on_the_opening() {
+    let words = b"a long opening line\n\nthe log's end\n";
+    let kept = brief::keep_ends(words, 30).unwrap();
+    assert_eq!(kept.as_ref(), b"a long \n[21 bytes cut]\n's end\n".as_slice());
+}
+
+#[test]
+fn keep_ends_leaves_a_room_smaller_than_its_marker_to_the_plain_cut() {
+    assert_eq!(brief::keep_ends(b"Gate: gate\n\nlog\n", 8), None);
 }
 
 #[test]
