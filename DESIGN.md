@@ -8,7 +8,7 @@ Read this if you write or review a tree's `docs/design/`. Design here is kept as
 - **Contracts:** the few documents whose exact words something outside the code reads.
 - **`unbuilt.md`:** beside a map, the work that was asked for and isn't built yet.
 
-Nothing else lands. A plan, a spec or a draft lives with the work that needs it, in a goal's notes or a chat's documents, and is never committed. Write no design document ahead of its code.
+Nothing else lands. Plans, specs and drafts are working material: they stay with the work in progress, outside the repository. A design document lands with the code it describes, never ahead of it.
 
 ## Maps
 
@@ -37,5 +37,5 @@ Nothing else lands. A plan, a spec or a draft lives with the work that needs it,
 
 ## `unbuilt.md`
 
-- **One line per item:** what was asked for and isn't built, in words that stand alone. A decision still waiting on the person starts with `Question:`.
+- **One line per item:** what was asked for and isn't built, in words that stand alone. A decision still to be made starts with `Question:`.
 - **The work that builds an item deletes its line,** and the file goes once it's empty. Nothing else changes it.
