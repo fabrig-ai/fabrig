@@ -11,7 +11,7 @@ jobs:
         run: TEMPER_INTERNAL_BUNDLE=none cargo test --locked -p 'temper*' --lib --no-run
       - name: Test
         run: >-
-          TEMPER_INTERNAL_BUNDLE=none tools/tiers/one-process default --locked -p 'temper*' --lib
+          TEMPER_INTERNAL_BUNDLE=none tools/tiers/one-process --out gate-tests default --locked -p 'temper*' --lib
           --ignore-default-filter -E 'not (
           test(=box_connect::tests::fallback_is_private_fresh_and_removed_on_stop)
           | test(=connect::tests::an_install_failure_preserves_durable_authorization_for_the_rerun)
@@ -28,3 +28,37 @@ jobs:
           | test(=tests::figures::startup_pins_composed_default_file_and_fallback_figures)
           | test(=worker::reach::tests::reach_preparation_keeps_a_broken_program_link_unresolved)
           )'
+      # temper reads the failed-tests report (.temper/ci.toml) to name a red gate's
+      # failed tests in the repair it hands the change; a red run without a readable
+      # report holds the landing instead. A run with no failed case (a build that
+      # broke, a run that stopped) names a placeholder line so it still asks a repair.
+      # Each failure's output goes to the log last, where the repair's log tail reads.
+      - name: Failed tests
+        if: failure()
+        run: |
+          python3 -I - gate-tests/junit.xml > failed-tests.txt <<'EOF'
+          import sys
+          import xml.etree.ElementTree as ET
+          try:
+              cases = list(ET.parse(sys.argv[1]).getroot().iter('testcase'))
+          except (OSError, ET.ParseError):
+              print('gate build')
+              sys.exit()
+          failed = [(case, bad) for case in cases for bad in case if bad.tag in ('failure', 'error')]
+          if not failed:
+              print('gate run')
+          room = 6000
+          for case, bad in failed:
+              print(case.get('classname'), case.get('name'))
+              output = (case.findtext('system-out') or bad.get('message') or '')[-1500:]
+              words = f"FAILED {case.get('classname')} {case.get('name')}\n{output}\n"
+              if len(words) <= room:
+                  sys.stderr.write(words)
+                  room -= len(words)
+          EOF
+          cat failed-tests.txt
+      - uses: actions/upload-artifact@v3
+        if: failure()
+        with:
+          name: failed-tests
+          path: failed-tests.txt
