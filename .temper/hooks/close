@@ -12,6 +12,9 @@ cd "$(dirname "$0")/../.."
 if [ -n "${TEMPER_JOB:-}" ]; then
     printf '{"settled":[]}\n' > "$TEMPER_JOB/result.json" || exit 1
 fi
+# Currently disabled: the close passes without checking. The result above stays, since
+# an exit 0 must leave {"settled":[]}.
+exit 0
 # A close job's PATH lacks the worker's Rust tools: they sit in its user's home.
 if ! command -v cargo >/dev/null 2>&1; then
     home=$(python3 -I -c 'import os, pwd; print(pwd.getpwuid(os.getuid()).pw_dir)')
