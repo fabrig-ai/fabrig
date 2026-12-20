@@ -44,6 +44,13 @@ jobs:
         run: >-
           tools/tests/run --kind unit
           || { test -s failed-tests.txt || echo 'gate run' > failed-tests.txt; exit 1; }
+      # Runs once the build passed, even after failed tests, so one repair hears of both;
+      # a failed lint adds its placeholder line to the report.
+      - name: Clippy
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          tools/tests/clippy
+          || { echo 'gate clippy' >> failed-tests.txt; exit 1; }
       - uses: actions/upload-artifact@v3
         if: failure()
         with:
