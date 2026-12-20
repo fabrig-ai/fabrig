@@ -1,10 +1,12 @@
 //! The kept-process walk against Linux's pidfds.
 
 use core::time::Duration as Sleep;
+use std::path::Path;
+
 use skein_io::kernel::{Fd, Signal, Spawn, Target};
 use skein_lib::Duration;
+use skein_scratch::Scratch;
 use skein_shell::{Clock, keeper};
-use std::path::Path;
 
 use super::KeptProcesses;
 
@@ -17,10 +19,10 @@ struct Family {
 }
 
 impl Family {
-    fn start() -> Self {
+    fn start(root: &Path) -> Self {
         let subreaper = keeper::subreaper().expect("read subreaper setting");
         keeper::make_subreaper().expect("adopt only to reap the test fixture");
-        let root = skein_shell::open_root(Path::new("/tmp")).expect("fixture directory");
+        let root = skein_shell::open_root(root).expect("fixture directory");
         let mut spawn = Spawn {
             root,
             reach: None,
@@ -79,7 +81,8 @@ fn reap(handle: Fd) {
 }
 
 pub(in crate::tree) fn check_kept_family() {
-    let mut family = Family::start();
+    let scratch = Scratch::new("kept-process-family");
+    let mut family = Family::start(scratch.path());
     let (leader, handle) = family.leader;
     let mut walk = KeptProcesses::new();
     let child = family.find_child(leader);

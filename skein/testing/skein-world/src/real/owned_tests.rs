@@ -2,10 +2,13 @@
 
 #![cfg(target_os = "linux")]
 
+use std::path::Path;
+
 use super::World;
 use crate::{Controls, Deadline, Expired, Referee, Starved};
 use skein_io::kernel::{Complete, Done, Exit, Fd, Op, Spawn, Submit};
 use skein_lib::{Duration, Queue, Time, Token, Wall};
+use skein_scratch::Scratch;
 use skein_shell::{Clock, Host};
 
 const BOUND: Duration = Duration::from_millis(60);
@@ -124,7 +127,7 @@ fn reaped_starved_child_story() {
         controls.owned.test_wait(WAITED);
         Judge { controls, deadline: None, reaped: false, starved: None }
     });
-    let root = skein_shell::open_root(std::path::Path::new("/")).expect("fixture root");
+    let root = skein_shell::open_root(Path::new(".")).expect("fixture root");
     world.spawn_with_fds(vec![root], || {
         let mut output = Queue::with_capacity(2);
         output.push(spawn(root));
@@ -136,12 +139,15 @@ fn reaped_starved_child_story() {
 
 #[test]
 fn a_reaped_starved_child_passes_the_real_referee_deadline() {
+    // The story exits directly on its starved verdict, so the launcher owns the directory.
+    let scratch = Scratch::new("owned-child-story");
     let mut command = std::process::Command::new(std::env::current_exe().expect("test binary"));
     if cfg!(panic = "abort") {
         // The verdict exits the subprocess directly, without returning to libtest.
         command.args(["-Z", "unstable-options", "--force-run-in-process"]);
     }
     let result = command
+        .current_dir(scratch.path())
         .args([
             "--exact",
             "--ignored",
