@@ -18,9 +18,10 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          # Keep Cargo's executable listing on stdout and capture its rendered diagnostics separately.
-          TEMPER_INTERNAL_BUNDLE=none cargo test --locked -p 'temper*' --lib --no-run \
-            --message-format=json-render-diagnostics --color never \
+          # Keep Cargo's executable listing on stdout and capture its rendered diagnostics separately:
+          # one line per diagnostic and no progress lines, so a repair's log tail holds the errors.
+          TEMPER_INTERNAL_BUNDLE=none cargo test --locked --quiet -p 'temper*' --lib --no-run \
+            --message-format=json-diagnostic-short,json-render-diagnostics --color never \
             2>&1 > unit-tests.json | tee gate-build.log >&2 || {
               status=$?
               printf '%s\n' 'gate build' > failed-tests.txt
@@ -57,4 +58,6 @@ jobs:
           path: gate-build.log
       - name: Build failure summary
         if: failure() && steps.build.outcome == 'failure'
-        run: python3 -I -B .forgejo/scripts/gate_log.py --build-summary gate-build.log
+        # Repeat the errors after the uploads' output; the log's last lines when Cargo rendered none.
+        run: |
+          grep -m 40 -E '(^|: )error' gate-build.log || tail -n 20 gate-build.log
