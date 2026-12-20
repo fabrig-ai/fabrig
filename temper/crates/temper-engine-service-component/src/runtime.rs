@@ -236,6 +236,7 @@ impl engine::Engine {
     /// The shell supplies the immutable hold before starting the loop.
     pub fn hold_landings(&mut self, held: bool) {
         self.domain.hold_landings(held);
+        self.invalidate_root_deadline();
     }
     pub fn build_name(&mut self, name: &'static str) {
         self.store.build_name(name);
@@ -574,6 +575,8 @@ impl engine::Engine {
     /// The observed live-text position for a numbered party in a world.
     #[must_use]
     pub fn live_text_revision(&mut self, party: u64, task: u64) -> Option<(u64, u64)> {
+        // The in-process read runs a jig step outside the stamped root entrance.
+        self.invalidate_root_deadline();
         self.domain.live_text_revision(&self.env, party, task)
     }
     pub fn shutdown(&mut self) {

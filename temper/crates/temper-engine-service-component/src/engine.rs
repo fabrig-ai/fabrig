@@ -59,12 +59,24 @@ pub struct Engine {
     pub(crate) credentials: List<u32>,
     pub(crate) ready: bool,
     settled_revision: Option<u64>,
+    // The shell reads readiness and deadlines through shared references. Only
+    // this derived value is memoized; looking it up never advances the engine.
+    #[expect(clippy::disallowed_types, reason = "one owned, copy-only deadline memo for read-only loop queries")]
+    root_deadline_memo: core::cell::Cell<Option<RootDeadline>>,
     aborted: Option<()>,
     #[cfg(test)]
     pub(crate) release_trace: Option<ReleaseTrace>,
     #[cfg(test)]
-    #[expect(clippy::disallowed_types, reason = "tests count reads of the deadline without changing readiness")]
+    #[expect(clippy::disallowed_types, reason = "tests count root deadline derivations without changing readiness")]
     pub(crate) deadline_reads: core::cell::Cell<u32>,
+}
+
+#[derive(Clone, Copy)]
+struct RootDeadline {
+    revision: u64,
+    now: Time,
+    wall: Wall,
+    at: Option<Time>,
 }
 
 /// Test observations of the release/dispatch order (skein/docs/foundation/programming-model.md, 7.2).
@@ -203,6 +215,8 @@ impl Engine {
             settings_brought_noted: false,
             ready: true,
             settled_revision: None,
+            #[expect(clippy::disallowed_types, reason = "initialize the deadline memo without deriving a deadline")]
+            root_deadline_memo: core::cell::Cell::new(None),
             aborted: None,
             #[cfg(test)]
             release_trace: None,
@@ -555,11 +569,9 @@ impl Engine {
     }
     #[must_use]
     pub fn next_deadline(&self) -> Option<Time> {
-        #[cfg(test)]
-        self.deadline_reads.set(self.deadline_reads.get().saturating_add(1));
         let mut next = skein_lib::earliest(self.store.host.next_deadline(), self.workers.host.next_deadline());
         if self.end.is_none() {
-            next = skein_lib::earliest(next, self.domain.next_deadline(&self.env));
+            next = skein_lib::earliest(next, self.root_deadline());
             next = skein_lib::earliest(next, self.values.accounts.next_expiry());
         }
         next = skein_lib::earliest(next, self.setup.next_deadline());
@@ -573,10 +585,29 @@ impl Engine {
             },
         )
     }
-    fn root_due(&self) -> bool {
+    fn root_deadline(&self) -> Option<Time> {
+        let revision = self.domain.revision();
+        let now = self.env.now;
+        let wall = self.env.wall;
+        if let Some(kept) = self.root_deadline_memo.get()
+            && kept.revision == revision
+            && kept.now == now
+            && kept.wall == wall
+        {
+            return kept.at;
+        }
         #[cfg(test)]
         self.deadline_reads.set(self.deadline_reads.get().saturating_add(1));
-        match self.domain.next_deadline(&self.env) {
+        let at = self.domain.next_deadline(&self.env);
+        self.root_deadline_memo.set(Some(RootDeadline { revision, now, wall, at }));
+        at
+    }
+    // Inputs outside the root's stamped step/release/reclaim path clear the memo directly.
+    pub(crate) fn invalidate_root_deadline(&mut self) {
+        self.root_deadline_memo.set(None);
+    }
+    fn root_due(&self) -> bool {
+        match self.root_deadline() {
             Some(deadline) => deadline <= self.env.now,
             None => false,
         }
@@ -768,14 +799,14 @@ pub(crate) fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
     if stop::marked(engine) && !engine.forge_records.done() && !stop::requested(engine) {
         return;
     }
-    let quiet_revision = input_pass(engine);
+    input_pass(engine);
     if engine.blocked
         && let Some(event) = engine.pending.as_deref()
         && party_input(event)
     {
         engine.observe_party(false);
     }
-    release_after_input(engine, quiet_revision);
+    release_after_input(engine);
     if crate::upgrade::advance(engine) {
         engine.abort_if_ended();
         return;
@@ -812,14 +843,12 @@ fn client_gate(engine: &mut Engine, open: bool) {
     }
 }
 
-// If the idle input pass read the clock fence, release can reuse that read
-// while the root is still at the same revision and the clocks haven't changed.
-fn input_pass(engine: &mut Engine) -> Option<u64> {
+fn input_pass(engine: &mut Engine) {
     if engine.drain.is_some() && !stop::requested(engine) {
-        return None;
+        return;
     }
     if engine.begin && stop::requested(engine) {
-        return None;
+        return;
     }
     if engine.begin {
         engine.begin = false;
@@ -857,15 +886,10 @@ fn input_pass(engine: &mut Engine) -> Option<u64> {
     } else if !engine.blocked && !engine.events.is_empty() {
         let event = engine.events.pop().expect("ready input");
         engine.step(event);
-    } else if !engine.blocked {
-        if engine.root_due() {
-            root::fire(&mut engine.domain, &engine.env);
-            engine.drain_notes();
-        } else {
-            return Some(engine.domain.revision());
-        }
+    } else if !engine.blocked && engine.root_due() {
+        root::fire(&mut engine.domain, &engine.env);
+        engine.drain_notes();
     }
-    None
 }
 
 fn completes_pending(engine: &Engine) -> Option<bool> {
@@ -887,17 +911,15 @@ fn clients_pass(engine: &mut Engine) {
 }
 #[cfg(test)]
 pub(crate) fn release(engine: &mut Engine) {
-    release_after_input(engine, None);
+    release_after_input(engine);
 }
 
-fn release_after_input(engine: &mut Engine, quiet_revision: Option<u64>) {
+fn release_after_input(engine: &mut Engine) {
     if engine.end.is_none() && engine.room() && !dispatch(engine) {
         return;
     }
-    // Clocks are inputs too: Resume can observe a due timer even when normal
-    // input admission is blocked. An idle input pass at the same revision has
-    // already used this pass's wall-to-monotonic mapping.
-    if !engine.release_pending() && (quiet_revision == Some(engine.domain.revision()) || !engine.root_due()) {
+    // Resume can observe a due timer even when normal input admission is blocked.
+    if !engine.release_pending() && !engine.root_due() {
         // No root mutation since its last reclaim means no newly retired slots.
         // Child IO may still have closed, so shutdown must advance on this pass.
         stop::advance(engine);
@@ -1414,6 +1436,22 @@ impl Engine {
 #[cfg(test)]
 mod release_tests {
     use super::*;
+
+    // Give the isolated input/release pair a new clock after the fixture's
+    // earlier turns. The input must leave the root at the sampled revision.
+    fn input_pass(engine: &mut Engine) -> u64 {
+        let now = engine.env.now.saturating_add(skein_lib::Duration::from_nanos(1));
+        let wall = engine.env.wall;
+        clock(engine, now, wall);
+        let revision = engine.domain.revision();
+        super::input_pass(engine);
+        revision
+    }
+
+    fn release_after_input(engine: &mut Engine, revision: u64) {
+        assert_eq!(engine.domain.revision(), revision, "the sampled input was idle");
+        super::release_after_input(engine);
+    }
 
     #[test]
     fn an_empty_release_stays_settled_until_the_root_changes() {
