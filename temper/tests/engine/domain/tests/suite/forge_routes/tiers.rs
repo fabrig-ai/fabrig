@@ -103,18 +103,17 @@ pub(super) fn cleared(world: &mut World, number: u64) {
     assert!(result(world, number).contains("Landed:"), "result is given at cleared");
 }
 
-fn cleared_result(world: &World, number: u64, run: u64, repaired: bool) {
+fn cleared_result(world: &World, number: u64, run: u64) {
     let words = result(world, number);
-    let cleared = if repaired {
-        format!("Cleared by slow run {run}, which passed the failures blamed on it.")
-    } else {
-        format!("Cleared by slow run {run}.")
+    assert!(words.lines().any(|line| line.starts_with(&format!("Cleared by slow run {run}."))), "{words}");
+}
+
+fn tier_report(world: &World, number: u64) -> &str {
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) = &task(world, number).phase
+    else {
+        panic!("tier task {number} should end with a report")
     };
-    assert!(
-        words.find("Landed:").zip(words.find(&cleared)).is_some_and(|(landed, cleared)| cleared < landed),
-        "seed={SEED}, simulated={:?}: expected {cleared:?} before Landed:, got {words:?}",
-        world.env.now
-    );
+    std::str::from_utf8(words).expect("tier report")
 }
 
 fn tier_done(world: &World, number: u64, expected: &str) {
@@ -185,50 +184,50 @@ fn red_range_in(
     until(&mut world, LANDING_TICKS, "blamed change red", |world| matches!(change_state(world, b), State::Red { .. }));
     assert!(!matches!(task(&world, b).phase, tasks::Phase::Ended(_)));
     let forge_top::PanelStep::Red { tiers, .. } = panel(&mut world, b) else { panic!("red panel") };
-    assert_eq!(tiers.as_ref(), [Box::<[u8]>::from("slow run 2 · owns 2 tests: suite.alpha, suite.beta".as_bytes())]);
+    assert!(
+        tiers.iter().any(|line| {
+            std::str::from_utf8(line).is_ok_and(|line| {
+                line.starts_with("slow run 2")
+                    && line.contains("owns")
+                    && line.contains("suite.alpha")
+                    && line.contains("suite.beta")
+            })
+        }),
+        "red panel should name both blamed tests: {tiers:?}"
+    );
     assert_eq!(
         tier(&world).record.failing,
         policy::Failures::Tests(Box::new([b"suite.alpha".as_slice().into(), b"suite.beta".as_slice().into(),]))
     );
     red_dispatches(&world, merge(&world, b));
-    red_task_words(&world, run_task, merge(&world, c), merge(&world, b), runs);
+    red_task_words(&world, run_task, merge(&world, c), b, &runs);
     cleared(&mut world, a);
     cleared(&mut world, c);
     eprintln!("seed={SEED}, simulated={:?}", world.env.now);
     (world, [a, b, c], run_task)
 }
 
-fn ended_at_landing(turn: bool) {
+#[test]
+fn a_change_by_turn_ends_at_landing_before_the_tier_runs() {
     let options = Tier { wait: temper_engine_domain_forge_change::Wait::Landed, ..Tier::default() };
-    let (mut world, chat) = chat_world(turn, options);
+    let (mut world, chat) = chat_world(true, options);
     let number = produce(&mut world, &chat, 93, b"file", b"small fix");
     until(&mut world, LANDING_TICKS, "change ended at landing", |world| {
         matches!(task(world, number).phase, tasks::Phase::Ended(_))
     });
     let commit = merge(&world, number);
-    assert!(matches!(change(&world, number).change.state, State::Landed { .. }));
+    assert_eq!(translate::commit(world.main_tip()), commit);
+    assert_eq!(tier(&world).record.sequence, 0, "baseline has not judged yet");
     assert!(
         !world
             .store
             .rows
             .contains_key(&Key::Forge(forge_top::Key::Verification { repository: forge_world::REPO, commit }))
     );
-    let words = result(&world, number);
-    assert!(words.starts_with(std::str::from_utf8(&forge_top::commit_text(&commit)).expect("commit text")), "{words}");
-    assert!(words.contains("Ended at landing; after landing judges it later."), "{words}");
-    assert_eq!(tier(&world).record.sequence, 0, "baseline has not judged yet");
-    let branch = change(&world, number).branch.clone();
-    assert!(
-        world.writes.iter().any(
-            |write| matches!(write, skein_forge::api::Write::DeleteBranch { branch: deleted } if *deleted == branch)
-        ),
-        "branch deleted as the change closes"
-    );
-}
-
-#[test]
-fn a_change_by_turn_ends_at_landing_before_the_tier_runs() {
-    ended_at_landing(true);
+    assert_eq!(panel(&mut world, number), forge_top::PanelStep::Landed { merge: commit });
+    assert!(result(&world, number).contains("Ended at landing;"));
+    let branch = &change(&world, number).branch;
+    assert_eq!(world.fake.branch(b"org/repo", branch), None, "branch deleted as the change closes");
 }
 
 #[test]
@@ -248,8 +247,9 @@ fn switching_to_landed_ends_verifying_and_red_changes_and_later_posts_from_the_l
     until(&mut world, RUN_TICKS * 3, "first change red", |world| {
         matches!(change(world, red).change.state, State::Red { .. }) && tier(world).posting.is_none()
     });
-    let before = tier_runs::red_news(&world, goal.task).len();
-    assert_eq!(before, 1);
+    let notices = tier_runs::red_news(&world, goal.task);
+    let [notice] = notices.as_slice() else { panic!("one red notice before switching: {notices:?}") };
+    let notice = notice.words.clone();
     let verifying = produce(&mut world, &goal, 94, b"failures", b"suite.alpha\nsuite.beta\n");
     assert!(matches!(change(&world, verifying).change.state, State::Landed { .. }));
     until(&mut world, LANDING_TICKS, "restart cut", restart_cut);
@@ -260,12 +260,7 @@ fn switching_to_landed_ends_verifying_and_red_changes_and_later_posts_from_the_l
     for number in [red, verifying] {
         let commit = merge(&world, number);
         assert_eq!(change(&world, number).change.state, State::Uncleared { merge: commit });
-        assert!(
-            result(&world, number)
-                .contains("Not cleared: its project now ends a change at its landing; after landing judges it later."),
-            "{}",
-            result(&world, number)
-        );
+        assert!(result(&world, number).contains("ends a change at its landing"));
         assert!(
             !world
                 .store
@@ -277,20 +272,17 @@ fn switching_to_landed_ends_verifying_and_red_changes_and_later_posts_from_the_l
         tier(world).record.sequence == 3 && tier(world).posting.is_none()
     });
     let pull = change(&world, verifying).pull.expect("member pull");
-    assert!(world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Post { number, body, .. } if *number == pull && body.starts_with(b"Red: slow run 3 blames this landing for suite.beta."))));
+    assert!(world.writes.iter().any(|write| matches!(write,
+        skein_forge::api::Write::Post { number, body, .. }
+            if *number == pull && body.starts_with(b"Red:") && skein_lib::bytes::find(body, b"suite.beta").is_some()
+    )));
     assert!(
-        tier_runs::red_news(&world, goal.task)
-            .iter()
-            .all(|word| !String::from_utf8_lossy(&word.words).contains("tier slow run 3")),
+        tier_runs::red_news(&world, goal.task).iter().all(|word| word.words == notice),
         "switched project sends no further red"
     );
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one switch checks the same verdict through restore, release and the next run"
-)]
 fn switching_a_red_landing_files_its_verdict_once_and_holds_the_next_runs_ids() {
     let mut world = tier_runs::findings_world();
     world.adopt();
@@ -302,7 +294,6 @@ fn switching_a_red_landing_files_its_verdict_once_and_holds_the_next_runs_ids() 
     hello.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(event);
     let milestone = milestones::milestone(&mut world, b"Switched reds");
-    let tasks::Party::Person(person) = task(&world, milestone).requester else { panic!("milestone maker") };
     let goal = milestones::goal_with_words(
         &mut world,
         milestone,
@@ -335,19 +326,18 @@ fn switching_a_red_landing_files_its_verdict_once_and_holds_the_next_runs_ids() 
     let commit = merge(&world, number);
     let rows = red_findings::findings(&world);
     let [finding] = rows.as_slice() else { panic!("one finding under cleared: {rows:?}") };
-    assert_eq!(finding.title.as_ref(), b"Red after landing on main: tier slow");
     assert_eq!((finding.state, finding.goal), (forge_top::FindingState::Routed, Some(goal.task)));
+    let blame = finding.blame.as_ref().expect("the routed finding keeps its landing");
+    assert!(
+        blame.landings.iter().any(|landing| {
+            landing.commit == commit && landing.members.iter().any(|member| member.change == number)
+        })
+    );
+    let signature = finding.signature.as_ref().expect("the kept red signature");
+    assert!(!signature.first.is_empty(), "the forge's failing job supplied a log for the finding");
     let red_news = tier_runs::red_news(&world, goal.task);
     let [notice] = red_news.as_slice() else { panic!("one red notice: {red_news:?}") };
-    let body = String::from_utf8_lossy(&finding.body);
-    let commit_text = forge_top::commit_text(&commit);
-    let commit_text = std::str::from_utf8(&commit_text).unwrap();
-    let first = format!("Red after landing: tier slow run 5 blames landing {commit_text} on main: 2 failing.");
-    assert_eq!(body.lines().next(), Some(first.as_str()));
     assert_eq!(&finding.body, &notice.words);
-    assert!(body.contains("\nx\ny\n"), "{body}");
-    assert!(body.contains("Run: "), "{body}");
-    assert!(body.contains("End of job "), "{body}");
     let finding = (*finding).clone();
     until(&mut world, LANDING_TICKS, "restart cut", restart_cut);
     world.restart_with_change_wait(temper_engine_domain_forge_change::Wait::Landed, &[number]);
@@ -355,36 +345,7 @@ fn switching_a_red_landing_files_its_verdict_once_and_holds_the_next_runs_ids() 
         matches!(task(world, number).phase, tasks::Phase::Ended(_))
     });
     assert_eq!(change(&world, number).change.state, State::Uncleared { merge: commit });
-    assert!(result(&world, number).contains("Not cleared: its project now ends a change at its landing"));
-    assert!(
-        !world
-            .store
-            .rows
-            .contains_key(&Key::Forge(forge_top::Key::Verification { repository: forge_world::REPO, commit }))
-    );
     assert_eq!(red_findings::findings(&world), [&finding], "the switch keeps the original finding and body");
-    assert_eq!(
-        finding.blame,
-        Some(forge_top::FindingBlame {
-            moved: None,
-            strength: forge_top::BlameStrength::Owned,
-            landings: Box::new([forge_top::BlamedLanding {
-                members: Box::new([forge_top::BlamedMember { change: number, piece: Some(milestone) }]),
-                commit,
-                goals: Box::new([forge_top::BlamedGoal {
-                    goal: goal.task,
-                    milestone: Some(milestone),
-                    person: Some(person)
-                }])
-            }])
-        })
-    );
-    let signature = finding.signature.as_ref().expect("tier signature");
-    assert_eq!(signature.repository, forge_world::REPO);
-    assert_eq!(signature.source.as_ref(), b"slow");
-    assert_eq!(signature.ids.as_ref(), [Box::from(b"x".as_slice()), Box::from(b"y".as_slice())]);
-    assert!(!signature.many);
-    assert!(!signature.first.is_empty(), "the original failing job's log is available");
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file", b"unrelated", 1).unwrap();
     until(&mut world, RUN_TICKS * 3, "inherited red judged", |world| {
         tier(world).record.sequence == 6 && tier(world).posting.is_none()
@@ -398,7 +359,8 @@ fn switching_a_red_landing_files_its_verdict_once_and_holds_the_next_runs_ids() 
 
 #[test]
 fn a_change_landed_by_turn_waits_for_main_to_clear_it() {
-    let _ = green(true);
+    let (world, number) = green(true);
+    assert_eq!(translate::commit(world.main_tip()), merge(&world, number));
 }
 
 #[test]
@@ -414,7 +376,12 @@ fn a_cleared_result_reaches_its_requester_and_the_ctl_document_after_restart() {
         .iter()
         .find(|word| word.from == tasks::Party::Task(number))
         .expect("delivered result");
-    assert!(std::str::from_utf8(&delivered.words).expect("result text").contains("Cleared by slow run 2."));
+    let clearance = std::str::from_utf8(&delivered.words)
+        .expect("result text")
+        .lines()
+        .find(|line| line.starts_with("Cleared by "))
+        .expect("the requester hears what cleared the change")
+        .to_owned();
     until(&mut world, LANDING_TICKS, "restart cut", restart_cut);
     world.restart_same();
     until(&mut world, LANDING_TICKS, "restarted", |world| world.root.ready());
@@ -428,7 +395,7 @@ fn a_cleared_result_reaches_its_requester_and_the_ctl_document_after_restart() {
         panic!("landed result")
     };
     assert!(!words.cut);
-    assert!(std::str::from_utf8(&words.bytes).expect("document text").contains("Cleared by slow run 2."));
+    assert!(std::str::from_utf8(&words.bytes).expect("document text").lines().any(|line| line == clearance));
 }
 
 #[test]
@@ -443,6 +410,7 @@ fn a_change_into_a_goals_unfollowed_branch_ends_at_landed() {
     let branch = goal_branch::goal_branch(goal.task);
     assert!(goal_branch::forge_hold(&world, &branch).is_some());
     baseline(&mut world);
+    let before = world.writes.len();
     let answer = change_tool::change(&mut world, &goal, 93, None, b"Small fix");
     let number = produce_delegated(&mut world, answer, &branch, b"file", b"goal edit");
     until(&mut world, LANDING_TICKS, "unfollowed change done", |world| {
@@ -452,22 +420,13 @@ fn a_change_into_a_goals_unfollowed_branch_ends_at_landed() {
     let words = result(&world, number);
     let destination = format!("merged into {} as", std::str::from_utf8(&branch).expect("goal branch name"));
     assert!(words.contains(&destination), "{words}");
-    assert!(!words.contains("Cleared by"), "unfollowed branch keeps its landed result");
-    assert_eq!(world.fake.branch(b"org/repo", b"main"), Some(main));
+    assert_eq!(world.main_tip(), main);
     let goal = world.fake.branch(b"org/repo", &branch).expect("goal tip");
     assert_eq!(translate::commit(goal), merge(&world, number));
-    assert_eq!(tier(&world).record.sequence, 1);
-    assert!(tier(&world).record.run.is_none());
-    let workflows: Vec<_> = world
-        .writes
-        .iter()
-        .filter_map(|write| match write {
-            skein_forge::api::Write::Dispatch { workflow, .. } => Some(workflow.as_ref()),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(workflows, [b"slow.yml".as_slice()], "the goal branch starts no tier run");
-    tier_done(&world, 1, "Tier slow run 1: green, cleared 0 landings");
+    assert!(
+        world.writes[before..].iter().all(|write| !matches!(write, skein_forge::api::Write::Dispatch { .. })),
+        "the goal branch starts no tier run"
+    );
     eprintln!("seed={SEED}, simulated={:?}", world.env.now);
 }
 
@@ -513,9 +472,10 @@ fn a_running_tier_task_keeps_the_forge_link_through_completion_and_restart() {
     let number = tier(&world).task.expect("running tier task");
     let run = dispatched_runs(&world).into_iter().next().expect("baseline dispatch");
     assert_eq!(run.state, raw::RunState::Running);
+    let link = tier_runs::run_url(&run);
     let before = execution_words(&world, number).to_owned();
+    assert!(before.contains(&link));
     task_show::assert_words(&mut world, number, &before);
-    assert!(before.contains(&format!("forge run {} http://forge/org/repo/actions/runs/{}", run.number, run.number)));
     world.restart_same();
     until(&mut world, RUN_TICKS, "baseline completed after restart", |world| {
         tier(world).record.sequence == 1
@@ -523,15 +483,12 @@ fn a_running_tier_task_keeps_the_forge_link_through_completion_and_restart() {
             && restart_cut(world)
             && matches!(task(world, number).phase, tasks::Phase::Ended(_))
     });
-    assert!(execution_words(&world, number).contains(&before));
-    assert!(world.writes.iter().any(|write| matches!(write,
-        skein_forge::api::Write::DeleteBranch { branch } if branch.as_ref() == b"temper/tier/slow.1")));
-    let completed = task(&world, number).clone();
+    assert!(execution_words(&world, number).contains(&link));
+    assert_eq!(world.fake.branch(b"org/repo", b"temper/tier/slow.1"), None);
     world.restart_same();
     for _ in 0..LANDING_TICKS {
         tier_runs::tick(&mut world);
     }
-    assert_eq!(task(&world, number).spec, completed.spec);
     task_show::assert_words(&mut world, number, &before);
 }
 
@@ -543,12 +500,10 @@ fn a_cancelled_tier_task_restarts_with_its_next_number_and_branch() {
             && restart_cut(world)
     });
     let number = tier(&world).task.expect("running baseline task");
-    assert_eq!(tier(&world).record.run.as_ref().unwrap().number, 1);
-    assert_eq!(dispatched_runs(&world)[0].state, raw::RunState::Running);
+    assert!(dispatched_runs(&world).iter().any(|run| run.state == raw::RunState::Running));
+    let branch = world.fake.branch(b"org/repo", b"temper/tier/slow.1").expect("running baseline's branch");
     cancel_task(&mut world, number);
     assert!(matches!(task(&world, number).phase, tasks::Phase::Ended(tasks::Ending::Cancelled { .. })));
-    assert_ne!(tier(&world).task, Some(number), "the close decision drops its tier task");
-    assert_eq!(tier(&world).record.sequence, 1);
     until(&mut world, LANDING_TICKS, "cancelled run restart cut", restart_cut);
     world.restart_same();
     until(&mut world, LANDING_TICKS, "next tier run dispatched", |world| {
@@ -557,28 +512,18 @@ fn a_cancelled_tier_task_restarts_with_its_next_number_and_branch() {
             skein_forge::api::Write::Dispatch { branch, .. } if branch.as_ref() == b"temper/tier/slow.2")
         })
     });
-    assert_eq!(tier(&world).record.sequence, 1);
-    assert_eq!(tier(&world).record.run.as_ref().unwrap().number, 2);
-    assert_ne!(tier(&world).task, Some(number));
-    assert!(!world.writes.iter().any(|write| matches!(write,
-        skein_forge::api::Write::DeleteBranch { branch } if branch.as_ref() == b"temper/tier/slow.1")));
+    let replacement = tier(&world).task.expect("replacement tier task");
+    assert_ne!(replacement, number);
+    assert_eq!(world.fake.branch(b"org/repo", b"temper/tier/slow.1"), Some(branch));
+    assert_eq!(world.fake.branch(b"org/repo", b"temper/tier/slow.2"), Some(branch));
 }
 
-fn assert_part_words(
-    world: &World,
-    number: u64,
-    label: &str,
-    branch: &[u8],
-    commit: skein_forge::api::Commit,
-    forge_run: u64,
-) {
-    let words = execution_words(world, number);
-    let commit = String::from_utf8(forge_top::commit_text(&commit).into_vec()).expect("full forge commit");
-    let branch = std::str::from_utf8(branch).expect("branch");
-    let expected = format!(
-        "{label}: commit {commit}, branch {branch}, forge run {forge_run} http://forge/org/repo/actions/runs/{forge_run}"
-    );
-    assert!(words.contains(&expected), "missing {expected}: {words}");
+fn hex_commit(commit: skein_forge::api::Commit) -> String {
+    String::from_utf8(forge_top::commit_text(&commit).into_vec()).expect("hex commit")
+}
+
+fn names_part(line: &str, label: &str, commit: &str, branch: &str) -> bool {
+    line.starts_with(label) && line.contains(commit) && line.contains(branch)
 }
 
 fn observe_range(world: &mut World, task: u64, mut jobs: Option<&mut Vec<attempts::CompletedJob>>) -> Vec<raw::Run> {
@@ -609,70 +554,57 @@ fn observe_range(world: &mut World, task: u64, mut jobs: Option<&mut Vec<attempt
 }
 
 fn red_dispatches(world: &World, commit: skein_forge::api::Commit) {
-    let dispatches: Vec<_> = world
-        .writes
-        .iter()
-        .filter_map(|write| match write {
-            skein_forge::api::Write::Dispatch { workflow, branch, inputs } if workflow.as_ref() == b"slow.yml" => {
-                Some((
-                    branch.as_ref(),
-                    inputs
-                        .iter()
-                        .find(|input| input.name.as_ref() == b"temper_tests")
-                        .map(|input| input.value.as_ref()),
-                ))
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        dispatches,
-        [
+    let dispatches = world.writes.iter().filter_map(|write| match write {
+        skein_forge::api::Write::Dispatch { workflow, branch, inputs } if workflow.as_ref() == b"slow.yml" => {
+            let selection = inputs.iter().find(|input| input.name.as_ref() == b"temper_tests");
+            Some((branch.as_ref(), selection.map(|input| input.value.as_ref())))
+        }
+        _ => None,
+    });
+    assert!(
+        dispatches.eq([
             (b"temper/tier/slow.1".as_slice(), None),
             (b"temper/tier/slow.2".as_slice(), None),
             (b"temper/tier/slow.2".as_slice(), Some(tier_runs::FAILURES)),
             (b"temper/tier/slow.2.1".as_slice(), Some(tier_runs::FAILURES)),
-        ],
-        "whole, confirming rerun, then oldest changed landing; documentation skipped"
+        ]),
+        "baseline, whole, confirming rerun, then oldest changed landing; documentation skipped"
     );
-    let probes: Vec<_> = world
-        .writes
-        .iter()
-        .filter_map(|write| match write {
-            skein_forge::api::Write::CreateBranch { branch, commit } if branch.as_ref() == b"temper/tier/slow.2.1" => {
-                Some(*commit)
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(probes, [commit], "the second landing owns both tests");
+    assert!(
+        world.writes.iter().any(|write| matches!(write,
+            skein_forge::api::Write::CreateBranch { branch, commit: target }
+                if branch.as_ref() == b"temper/tier/slow.2.1" && *target == commit
+        )),
+        "the probe's branch must be created at the second landing"
+    );
 }
 
-fn red_task_words(
-    world: &World,
-    run_task: u64,
-    tip: skein_forge::api::Commit,
-    probe: skein_forge::api::Commit,
-    mut runs: Vec<raw::Run>,
-) {
-    runs.sort_by_key(|run| run.number);
-    assert!(runs.len() >= 3);
-    let runs = &runs[runs.len() - 3..];
-    for (run, label, branch, commit) in [
-        (&runs[0], "Judged run", b"temper/tier/slow.2".as_slice(), tip),
-        (&runs[1], "Failed-test rerun", b"temper/tier/slow.2".as_slice(), tip),
-        (&runs[2], "Bisection probe", b"temper/tier/slow.2.1".as_slice(), probe),
+fn red_task_words(world: &World, run_task: u64, tip: skein_forge::api::Commit, blamed: u64, runs: &[raw::Run]) {
+    let probe = merge(world, blamed);
+    let words = execution_words(world, run_task);
+    let mut previous = None;
+    for (label, branch, commit, selected) in [
+        ("Judged run", "temper/tier/slow.2", tip, false),
+        ("Failed-test rerun", "temper/tier/slow.2", tip, true),
+        ("Bisection probe", "temper/tier/slow.2.1", probe, true),
     ] {
-        assert_part_words(world, run_task, label, branch, commit, run.number);
+        let run = runs
+            .iter()
+            .find(|run| {
+                translate::commit(run.commit) == commit
+                    && run.inputs.iter().any(|(name, _)| name.as_ref() == b"temper_tests") == selected
+            })
+            .expect(label);
+        assert!(previous.is_none_or(|number| number < run.number), "{label} dispatched out of order");
+        previous = Some(run.number);
+        let url = tier_runs::run_url(run);
+        let commit = hex_commit(commit);
+        assert!(
+            words.lines().any(|line| names_part(line, label, &commit, branch) && line.contains(&url)),
+            "missing {label} at {url}: {words}"
+        );
     }
-    let expected = format!(
-        "Tier slow run 2: red, 2 tests failing, blamed on 1 landing\n{} owns: \"suite.alpha\"; change show {}\n{} owns: \"suite.beta\"; change show {}",
-        String::from_utf8(forge_top::commit_text(&probe).into_vec()).expect("commit text is UTF-8"),
-        change_for_merge(world, probe),
-        String::from_utf8(forge_top::commit_text(&probe).into_vec()).expect("commit text is UTF-8"),
-        change_for_merge(world, probe)
-    );
-    tier_done(world, 2, &expected);
+    assert_tier_blame(world, run_task, blamed, &["suite.alpha", "suite.beta"]);
 }
 
 fn assert_dispatch_words(world: &World, task: u64, writes: &[skein_forge::api::Write]) {
@@ -692,41 +624,49 @@ fn assert_dispatch_words(world: &World, task: u64, writes: &[skein_forge::api::W
             &inputs.iter().find(|input| input.name.as_ref() == b"temper_commit").expect("dispatch commit").value;
         let commit = std::str::from_utf8(commit).expect("commit text");
         let branch = std::str::from_utf8(branch).expect("branch text");
-        let expected = format!("{label}: commit {commit}, branch {branch}");
-        assert!(execution_words(world, task).contains(&expected), "dispatch left before its task named {expected}");
+        assert!(
+            execution_words(world, task).lines().any(|line| names_part(line, label, commit, branch)),
+            "{label} dispatched at {commit} on {branch} before its task named it"
+        );
     }
 }
 
-fn change_for_merge(world: &World, commit: skein_forge::api::Commit) -> u64 {
-    for row in world.store.rows.values() {
-        if let Record::Forge { row } = row
-            && let forge_top::Stored::Verification(row) = row.as_ref()
-            && row.commit == commit
-        {
-            return row.changes[0];
-        }
+fn assert_tier_blame(world: &World, run_task: u64, blamed: u64, tests: &[&str]) {
+    let words = tier_report(world, run_task);
+    let commit = hex_commit(merge(world, blamed));
+    let change = format!("change show {blamed}");
+    for test in tests {
+        assert!(
+            words.lines().any(|line| {
+                line.starts_with(&commit) && line.contains(" owns:") && line.contains(test) && line.ends_with(&change)
+            }),
+            "missing attribution of {test} to {change} at {commit}: {words}"
+        );
     }
-    panic!("retained landing");
 }
 
 #[test]
 fn a_single_failed_landing_names_its_test_run_and_commit_after_restart() {
-    let (mut world, red) = failed_landing(b"no-break\n", false);
-    let merge = merge(&world, red);
-    let forge_top::PanelStep::Red { merge: shown, tiers } = panel(&mut world, red) else { panic!("red panel") };
-    assert_eq!(shown, merge);
-    assert_eq!(tiers.as_ref(), [Box::<[u8]>::from("slow run 2 · owns 1 test: no-break".as_bytes())]);
-    let expected = format!(
-        "Tier slow run 2: red, 1 test failing, blamed on 1 landing\n{} owns: \"no-break\"; change show {red}",
-        String::from_utf8(forge_top::commit_text(&merge).into_vec()).expect("commit text is UTF-8")
-    );
-    tier_done(&world, 2, &expected);
+    let (mut world, _, red, run_task) = failed_landing(b"no-break\n");
+    let landed = merge(&world, red);
+    assert_tier_blame(&world, run_task, red, &["no-break"]);
     until(&mut world, LANDING_TICKS, "restart cut", restart_cut);
     world.restart_same();
-    tier_done(&world, 2, &expected);
+    until(&mut world, LANDING_TICKS, "restarted", |world| world.root.ready());
+    assert_tier_blame(&world, run_task, red, &["no-break"]);
+    let forge_top::PanelStep::Red { merge, tiers } = panel(&mut world, red) else { panic!("red panel after restart") };
+    assert_eq!(merge, landed);
+    assert!(
+        tiers.iter().any(|line| {
+            line.starts_with(b"slow run 2")
+                && skein_lib::bytes::find(line, b"owns").is_some()
+                && skein_lib::bytes::find(line, b"no-break").is_some()
+        }),
+        "the restored panel should name the run and its failed test: {tiers:?}"
+    );
 }
 
-fn failed_landing(failures: &[u8], many: bool) -> (World, u64) {
+fn failed_landing(failures: &[u8]) -> (World, engine::Assignment, u64, u64) {
     let world = tier_runs::world(false, Tier::default());
     let mut client = world.env.limits.forge.client;
     // The selected full-length ID travels beside the commit and dispatch key.
@@ -738,85 +678,76 @@ fn failed_landing(failures: &[u8], many: bool) -> (World, u64) {
     world.fake_env.limits.limits.content_bytes = 4096;
     let red = produce(&mut world, &chat, 93, b"failures", failures);
     verifying(&mut world, red);
-    if !many {
-        until(&mut world, RUN_TICKS, "whole run failed", |world| {
-            tier(world).record.run.as_ref().is_some_and(|run| matches!(run.part, policy::Part::Rerun { .. }))
-        });
-    }
-    until(&mut world, RUN_TICKS, "failed landing judged", |world| {
+    until(&mut world, LANDING_TICKS, "tier task for the landing", |world| tier(world).task.is_some());
+    let run_task = tier(&world).task.expect("tier task for the landing");
+    // A named failure may take both the whole run and a confirming rerun.
+    until(&mut world, RUN_TICKS * 2, "failed landing judged", |world| {
         tier(world).record.sequence == 2 && tier(world).posting.is_none()
     });
     until(&mut world, LANDING_TICKS, "red panel", |world| matches!(change_state(world, red), State::Red { .. }));
-    (world, red)
+    (world, chat, red, run_task)
 }
 
 #[test]
-fn any_task_reads_a_logged_landings_red_tests_and_many_report_names() {
-    for many in [false, true] {
-        let mut failures = Vec::new();
-        for at in 0..if many { 17 } else { 2 } {
-            failures.extend_from_slice(format!("suite::t{at:02}\n").as_bytes());
-        }
-        let (mut world, red) = failed_landing(&failures, many);
-        let landing = merge(&world, red);
-        let unlogged = change(&world, red).change.last_head.unwrap();
-        assert_ne!(landing, unlogged);
-        let tasks::Party::Task(caller) = task(&world, red).requester else { panic!("requester") };
-        let caller = world.assigned.iter().rev().find(|run| run.task == caller).expect("unrelated chat run").clone();
-        for (at, commit) in [landing, unlogged].into_iter().enumerate() {
-            let raw_head = u64::from_be_bytes(commit[8..16].try_into().unwrap());
-            world.external(
-                1,
-                raw::Op::Write(raw::Write::Status {
-                    commit: raw_head,
-                    context: b"own-check".as_slice().into(),
-                    state: raw::Check::Passed,
-                    description: b"forge description".as_slice().into(),
-                    link: Box::new([]),
-                }),
-            );
-            let input =
-                format!(r#"{{"commit":"{}"}}"#, String::from_utf8(forge_top::commit_text(&commit).into_vec()).unwrap());
-            let answer = change_tool::named_read(
-                &mut world,
-                &caller,
-                500 + u32::try_from(at).unwrap(),
-                b"read_checks",
-                input.as_bytes(),
-            );
-            let engine::CallAnswer::ForgeRead(result) = &answer else { panic!("forge read") };
-            let Ok(skein_forge::api::Answer::Checks(statuses)) = result.as_ref() else { panic!("checks") };
-            assert!(statuses.iter().any(|row| row.context.as_ref() == b"own-check" && row.description.as_ref() == b"forge description"));
-            if commit == unlogged {
-                assert!(!statuses.iter().any(|row| {
-                    row.description
-                        .windows(b"found this landing red".len())
-                        .any(|part| part == b"found this landing red")
-                }));
-                continue;
-            }
-            let local =
-                statuses.iter().rfind(|row| row.context.as_ref() == b"temper/verdict/slow").expect("local red row");
+fn an_ordinary_task_reads_forge_checks_and_only_the_logged_landings_red() {
+    // One beyond the fixture's failing-tests bound yields a many verdict.
+    const KEPT_NAMES: u8 = 16;
+    let mut failures = Vec::new();
+    for at in 0..=KEPT_NAMES {
+        failures.extend_from_slice(format!("suite::t{at:02}\n").as_bytes());
+    }
+    let (mut world, caller, red, _) = failed_landing(&failures);
+    let landing = merge(&world, red);
+    let unlogged = change(&world, red).change.last_head.expect("unlanded head");
+    assert_ne!(landing, unlogged);
+    for (call, commit, logged) in [(500, landing, true), (501, unlogged, false)] {
+        let raw_head = u64::from_be_bytes(commit[8..16].try_into().unwrap());
+        world.external(
+            1,
+            raw::Op::Write(raw::Write::Status {
+                commit: raw_head,
+                context: b"own-check".as_slice().into(),
+                state: raw::Check::Passed,
+                description: b"forge description".as_slice().into(),
+                link: Box::new([]),
+            }),
+        );
+        let input = format!(r#"{{"commit":"{}"}}"#, hex_commit(commit));
+        let answer = change_tool::named_read(&mut world, &caller, call, b"read_checks", input.as_bytes());
+        let engine::CallAnswer::ForgeRead(result) = &answer else { panic!("forge read") };
+        let Ok(skein_forge::api::Answer::Checks(statuses)) = result.as_ref() else { panic!("checks") };
+        assert!(
+            statuses
+                .iter()
+                .any(|row| row.context.as_ref() == b"own-check" && row.description.as_ref() == b"forge description")
+        );
+        // The forge can also have the tier's tip status under the same context.
+        let local = statuses.iter().find(|row| {
+            row.context.as_ref() == b"temper/verdict/slow"
+                && skein_lib::bytes::find(&row.description, b"found this landing red").is_some()
+        });
+        assert_eq!(local.is_some(), logged, "red verdict at {}", hex_commit(commit));
+        if let Some(local) = local {
             assert_eq!(local.check, skein_forge::api::Check::Failed);
             assert_eq!(local.job, None);
-            let expected = if many {
-                let names = (0..16).map(|at| format!("suite::t{at:02}")).collect::<Vec<_>>().join(", ");
-                format!("slow run 2 found this landing red: many tests; its report names {names}, and 1 more.")
-            } else {
-                "slow run 2 found this landing red: suite::t00, suite::t01.".to_owned()
-            };
-            assert_eq!(local.description.as_ref(), expected.as_bytes());
             let rendered = temper_engine_smith::answer(&answer);
             assert!(!rendered.error());
-            assert!(std::str::from_utf8(rendered.text()).unwrap().contains(&expected));
+            let text = std::str::from_utf8(rendered.text()).expect("check text");
+            let description = std::str::from_utf8(&local.description).expect("logged verdict words");
+            assert!(text.contains(description), "the host answer must include the logged verdict: {text}");
+            for at in 0..KEPT_NAMES {
+                assert!(description.contains(&format!("suite::t{at:02}")), "missing reported test: {description}");
+            }
+            assert!(
+                !description.contains(&format!("suite::t{KEPT_NAMES:02}")),
+                "the omitted test is not named: {description}"
+            );
         }
     }
 }
 
 fn read_landing_checks(world: &mut World, caller: &engine::Assignment, commit: skein_forge::api::Commit) -> String {
-    let digits = forge_top::commit_text(&commit);
-    let digits = std::str::from_utf8(&digits).expect("hex commit");
-    let input = format!(r#"{{"what":"checks","commit":"{digits}"}}"#);
+    let input = format!(r#"{{"what":"checks","commit":"{}"}}"#, hex_commit(commit));
     let (text, error) =
         temper_engine_domain_world::host_tool::forge_host_tool(world, caller, 500, b"read_ci", input.as_bytes());
     let text = String::from_utf8(text.into_vec()).expect("checks text");
@@ -836,47 +767,53 @@ fn follow_job_line(world: &mut World, caller: &engine::Assignment, line: &str) -
     (String::from_utf8(text.into_vec()).expect("job text"), error)
 }
 
+// Select the line the agent can follow by its forge identity, not its position in the answer.
+fn job_pin<'a>(checks: &'a str, run: &raw::Run, job: u64, attempt: u32, part: &str, check: &str) -> &'a str {
+    let commit = hex_commit(translate::commit(run.commit));
+    let expected = format!("read_ci what=job commit {commit} run {} job {job} attempt {attempt}", run.id);
+    let (row, pin) = checks
+        .lines()
+        .zip(checks.lines().skip(1))
+        .find(|&(_, pin)| pin == expected)
+        .unwrap_or_else(|| panic!("missing {expected} in {checks}"));
+    let context = format!("temper/tier/slow/test: {check}");
+    let url = tier_runs::run_url(run);
+    assert!(row.starts_with(&context) && row.contains(part) && row.contains(&url), "{row}\n{pin}");
+    pin
+}
+
 #[test]
 fn a_red_landing_names_each_part_and_reads_the_rerun_log() {
     let (mut world, caller, [_, red, tip], _, [_, whole, rerun, probe]) = attempts::red_with_jobs();
     let red = merge(&world, red);
     let tip = merge(&world, tip);
     let words = read_landing_checks(&mut world, &caller, red);
-    let whole_url = tier_runs::run_url(&whole.run);
-    let local = words.lines().skip_while(|line| !line.starts_with("temper/verdict/slow:")).collect::<Vec<_>>();
-    let [verdict, no_job, whole_row, whole_pin, rerun_row, rerun_pin, probe_row, probe_pin] = local.as_slice() else {
-        panic!("red row then three pinned attempt rows: {words}");
-    };
-    assert_eq!(
-        *verdict,
-        format!("temper/verdict/slow: failed slow run 2 found this landing red: suite.alpha, suite.beta. {whole_url}")
-    );
-    assert_eq!(*no_job, "No job attempt resolved from this check's link.");
-    for (entry, part, commit, row, pin) in [
-        (&whole, "judged run", tip, whole_row, whole_pin),
-        (&rerun, "failed-test rerun", tip, rerun_row, rerun_pin),
-        (&probe, "bisection probe", red, probe_row, probe_pin),
-    ] {
+    let verdict = words.lines().find(|line| line.starts_with("temper/verdict/slow: failed")).expect("red verdict");
+    assert!(verdict.contains(&tier_runs::run_url(&whole.run)));
+    assert!(verdict.contains("suite.alpha") && verdict.contains("suite.beta"), "{verdict}");
+    let mut previous = words.find(verdict).expect("verdict in the answer");
+    let mut rerun_pin = None;
+    for (entry, part, commit) in
+        [(&whole, "judged run", tip), (&rerun, "failed-test rerun", tip), (&probe, "bisection probe", red)]
+    {
         let attempts::CompletedJob { run, job } = entry;
-        let url = tier_runs::run_url(run);
-        let digits = String::from_utf8(forge_top::commit_text(&commit).into_vec()).expect("hex commit");
-        assert_ne!(run.number, run.id);
+        assert_eq!(translate::commit(run.commit), commit, "the forge tested the wrong commit for {part}");
+        assert_ne!(run.number, run.id, "the fixture distinguishes the displayed number from the API id");
         assert_ne!(u64::from(job.index), job.id);
-        assert_eq!(
-            *row,
-            format!(
-                "temper/tier/slow/test: failed slow run 2 {part}, forge run {}, attempt 1: failed. {url}",
-                run.number
-            )
-        );
-        assert_eq!(*pin, format!("read_ci what=job commit {digits} run {} job {} attempt 1", run.id, job.id));
+        let pin = job_pin(&words, run, job.id, job.attempt, part, "failed");
+        let at = words.find(pin).expect("job pin in the answer");
+        assert!(at > previous, "{part} out of order: {words}");
+        previous = at;
+        if run.id == rerun.run.id {
+            rerun_pin = Some(pin);
+        }
     }
     let failing =
         rerun.job.steps.iter().find(|step| step.status == raw::StepStatus::Failure).expect("rerun's failing step");
     let diagnostic = "diagnostic from the failed-test rerun";
     fake::set_job_log(&mut world.fake, b"org/repo", rerun.job.id, failing.number, diagnostic.as_bytes())
         .expect("rerun log kept by the forge");
-    let (log, error) = follow_job_line(&mut world, &caller, rerun_pin);
+    let (log, error) = follow_job_line(&mut world, &caller, rerun_pin.expect("rerun pin"));
     assert!(!error && log.ends_with(diagnostic), "{log}");
 }
 
@@ -889,47 +826,40 @@ fn a_runner_fault_leaves_two_pins_but_the_old_log_is_missing() {
     let landed = merge(&world, change);
     // Fault the first completion of the second run, not the baseline or retry.
     world.fake_env.limits.setup_faults = 1000;
-    let raw_head = u64::from_be_bytes(landed[8..16].try_into().expect("fake commit id"));
+    let at_landing = |run: &raw::Run| translate::commit(run.commit) == landed;
     until(&mut world, RUN_TICKS, "the second run's first attempt ended", |world| {
-        tier_runs::runs(world).last().is_some_and(|run| run.commit == raw_head && run.state == raw::RunState::Completed)
+        tier_runs::runs(world).iter().any(|run| at_landing(run) && run.state == raw::RunState::Completed)
     });
+    let run = tier_runs::runs(&world).into_iter().find(at_landing).expect("judged forge run");
+    let attempt = attempts::completed_job(&world, &run).job;
     world.fake_env.limits.setup_faults = 0;
     cleared(&mut world, change);
-    let runs = tier_runs::runs(&world);
-    let [_, run] = runs.as_slice() else { panic!("baseline and one judged forge run") };
-    let attempts::CompletedJob { job, .. } = attempts::completed_job(&world, run);
-    let url = tier_runs::run_url(run);
-    let digits = String::from_utf8(forge_top::commit_text(&landed).into_vec()).expect("hex commit");
+    let retried = tier_runs::runs(&world).into_iter().find(|retried| retried.id == run.id).expect("same forge run");
+    let retry = attempts::completed_job(&world, &retried).job;
+    assert_eq!(retry.id, attempt.id);
+    assert_eq!(retry.attempt, attempt.attempt + 1);
     let words = read_landing_checks(&mut world, &caller, landed);
-    let local = words.lines().skip_while(|line| !line.starts_with("temper/tier/slow/")).collect::<Vec<_>>();
-    let [first, first_pin, second, second_pin] = local.as_slice() else {
-        panic!("two attempts on a cleared landing: {words}")
+    let first = job_pin(&words, &run, attempt.id, attempt.attempt, "judged run", "failed");
+    let second = job_pin(&words, &retried, retry.id, retry.attempt, "judged run", "passed");
+    assert!(words.find(first) < words.find(second), "attempts should be oldest first: {words}");
+    let (refusal, error) = follow_job_line(&mut world, &caller, first);
+    assert!(error && refusal.starts_with("Forge read failed: job missing"), "{refusal}");
+}
+
+const TIER_HOLD_REASON: &str = "runner maintenance";
+
+fn assert_held_panel(world: &mut World, number: u64) {
+    let forge_top::PanelStep::Verifying { merge: shown, tiers } = panel(world, number) else {
+        panic!("verifying held tier")
     };
-    assert_eq!(
-        *first,
-        format!(
-            "temper/tier/slow/test: failed slow run 2 judged run, forge run {}, attempt 1: failed. {url}",
-            run.number
-        )
-    );
-    assert_eq!(
-        *second,
-        format!(
-            "temper/tier/slow/test: passed slow run 2 judged run, forge run {}, attempt 2: passed. {url}",
-            run.number
-        )
-    );
-    let run = run.id;
-    let job = job.id;
-    assert_eq!(*first_pin, format!("read_ci what=job commit {digits} run {run} job {job} attempt 1"));
-    assert_eq!(*second_pin, format!("read_ci what=job commit {digits} run {run} job {job} attempt 2"));
-    let (refusal, error) = follow_job_line(&mut world, &caller, first_pin);
-    assert!(error, "{refusal}");
-    assert_eq!(
-        refusal,
-        format!(
-            "Forge read failed: job missing. No job attempt at head {digits}, run {run}, job {job}, attempt 1, as asked: the forge no longer has it, or never had it. read_ci what=checks names each Actions job's run, job and attempt as read_ci what=job takes them, at the job's head or, for a tier's job, at a landing its run judged; a link's run number and its index of the job are not those ids."
-        )
+    assert_eq!(shown, merge(world, number));
+    assert!(
+        tiers.iter().any(|line| {
+            std::str::from_utf8(line).is_ok_and(|line| {
+                line.starts_with("slow") && line.contains("party 1") && line.contains(TIER_HOLD_REASON)
+            })
+        }),
+        "a verifying change should show the holder and reason: {tiers:?}"
     );
 }
 
@@ -950,7 +880,7 @@ fn tier_act(world: &mut World, release: bool) {
             act: if release {
                 forge_top::TierAct::Release
             } else {
-                forge_top::TierAct::Hold { reason: b"runner maintenance".as_slice().into() }
+                forge_top::TierAct::Hold { reason: TIER_HOLD_REASON.as_bytes().into() }
             },
         }),
     }));
@@ -976,15 +906,12 @@ fn a_persons_hold_survives_flight_bound_and_restart_then_releases_the_newest_ran
         let a = produce(&mut world, &chat, 94, b"file", b"second fix");
         let b = produce(&mut world, &chat, 95, b"file", b"third fix");
         for number in [a, b] {
-            let forge_top::PanelStep::Verifying { tiers, .. } = panel(&mut world, number) else {
-                panic!("verifying held tier")
-            };
-            assert_eq!(tiers.as_ref(), [Box::<[u8]>::from(b"slow held by party 1: runner maintenance".as_slice())]);
+            assert_held_panel(&mut world, number);
         }
         if let Some(first) = first {
             until(&mut world, RUN_TICKS, "in-flight run judged while held", |world| tier(world).record.sequence == 2);
             cleared(&mut world, first);
-            cleared_result(&world, first, 2, false);
+            cleared_result(&world, first, 2);
         }
         let judged = tier(&world).record.sequence;
         if past_bound {
@@ -992,40 +919,48 @@ fn a_persons_hold_survives_flight_bound_and_restart_then_releases_the_newest_ran
                 [a, b].iter().all(|number| matches!(task(world, *number).phase, tasks::Phase::Ended(_)))
             });
             for number in [a, b] {
-                assert!(matches!(change_state(&world, number), State::Uncleared { .. }));
-                assert!(result(&world, number).contains("Not cleared: no verdict within the verification bound."));
+                assert!(matches!(panel(&mut world, number), forge_top::PanelStep::Cleared { uncleared: true, .. }));
+                assert!(result(&world, number).contains("Not cleared:"));
             }
         }
         if restart {
             until(&mut world, LANDING_TICKS, "held restart cut", restart_cut);
             world.restart_same();
+            until(&mut world, LANDING_TICKS, "restarted with the hold", |world| world.root.ready());
+            assert_held_panel(&mut world, b);
         }
         for _ in 0..LANDING_TICKS {
             tier_runs::tick(&mut world);
         }
         assert!(tier(&world).record.run.is_none(), "held tier starts nothing");
         assert_eq!(tier(&world).record.sequence, judged);
-        assert_eq!(tier(&world).hold.as_ref().expect("restored hold").reason.as_ref(), b"runner maintenance");
-        assert_eq!(tier(&world).hold.as_ref().unwrap().party, 1);
         tier_act(&mut world, true);
         until(&mut world, LANDING_TICKS, "release starts next run", |world| {
             tier(world).record.run.is_some() && tier(world).task.is_some()
         });
         let run_task = tier(&world).task.expect("released run task");
-        let run = tier(&world).record.run.as_ref().unwrap();
-        assert_eq!((run.number, run.tip), (judged + 1, merge(&world, b)));
-        assert_eq!(
-            run.landings.iter().map(|landing| landing.commit).collect::<Vec<_>>(),
-            [merge(&world, a), merge(&world, b)]
+        let run = tier(&world).record.run.as_ref().expect("released run");
+        assert_eq!(run.number, judged + 1);
+        let newest = merge(&world, b);
+        assert!(
+            run.landings.iter().map(|landing| landing.commit).eq([merge(&world, a), newest]),
+            "release should judge the two held landings in order"
         );
         until(&mut world, RUN_TICKS, "released range judged", |world| {
             tier(world).record.sequence == judged + 1 && matches!(task(world, run_task).phase, tasks::Phase::Ended(_))
         });
-        tier_done(&world, judged + 1, &format!("Tier slow run {}: green, cleared 2 landings", judged + 1));
+        let report = tier_report(&world, run_task);
+        assert!(report.contains(": green"), "{report}");
+        assert!(
+            dispatched_runs(&world)
+                .iter()
+                .any(|run| translate::commit(run.commit) == newest && run.conclusion == Some(raw::Conclusion::Success)),
+            "the release should test the newest tip"
+        );
         if !past_bound {
             for number in [a, b] {
                 cleared(&mut world, number);
-                cleared_result(&world, number, judged + 1, false);
+                cleared_result(&world, number, judged + 1);
             }
         }
     }

@@ -81,3 +81,59 @@ fn finish(domain: &mut Domain, right: Token, answer: Answer) {
     let room = flight.read_room(&domain.limits);
     host_route::read(domain, ReplyTo::new(right), CallAnswer::ReadNamedTests { answer: Box::new(answer), room });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::route::host_route::Flight;
+    use crate::tests::{owned_repository, resume_fixture};
+    use crate::{Delivery, HostDelivery, Request, WorkerRequest};
+    use skein_lib::{Env, Queue, Time, Wall};
+    use temper_engine_domain_forge as forge;
+
+    #[test]
+    fn named_outcomes_refuse_test_ids_past_the_configured_byte_limit() {
+        const LIMIT: u32 = 5; // The UTF-8 bytes in "café"; adding "s" goes one byte over.
+        const NOT_LOGGED: Commit = [0x93; 32];
+        const RIGHT: Token = Token::new(1);
+        const KEY: CallKey = CallKey { task: 1, attempt: 1, completion: 1, position: 1 };
+
+        let mut limits = resume_fixture::limits();
+        limits.forge.tiers.test_id_bytes = LIMIT;
+        limits.authority.segments = 4; // The fixture's forge/host/owner/repository read name.
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        let mut domain = Domain::new(resume_fixture::config(7), &limits).unwrap();
+        let adopted = owned_repository(1);
+        let (repository, project) = (adopted.provider, adopted.project);
+        domain.forge.restore_begin(env.wall);
+        forge::step(
+            &mut domain.forge,
+            &env.with(limits.forge),
+            forge::Event::Restore { record: forge::Stored::Repository(adopted) },
+            &mut Queue::uncapped(),
+        );
+
+        let rows = [("café", Answer::NoLanding(NOT_LOGGED)), ("cafés", Answer::IdTooLong { limit: LIMIT })];
+        for (id, expected) in rows {
+            let mut flight =
+                Flight::new(KEY, b"call".as_slice().into(), b"read_ci".as_slice().into(), FlightRender::Plain);
+            flight.project = Some(project);
+            domain.host_calls.begin_render(RIGHT, flight).unwrap();
+            let tests = Box::new([b"unit".as_slice().into(), id.as_bytes().into()]);
+            start(&mut domain, &limits, RIGHT, KEY, repository, NOT_LOGGED, tests);
+
+            let mut out = Queue::uncapped();
+            crate::release(&mut domain, &env, &mut out);
+            let mut observed = None;
+            while let Some(request) = out.pop() {
+                if let Request::Worker(WorkerRequest::Deliver(Delivery::Host(host))) = request
+                    && let HostDelivery::Render { answer: CallAnswer::ReadNamedTests { answer, .. }, .. } = *host
+                {
+                    observed = Some(*answer);
+                }
+            }
+            assert_eq!(observed, Some(expected), "{id}: named outcomes should answer without an artifact read");
+            domain.host_calls.take_render(&RIGHT);
+        }
+    }
+}

@@ -145,6 +145,43 @@ fn finding_show_names_the_unpinned_trials_count() {
 }
 
 #[test]
+fn finding_show_renders_pinned_trial_progress_and_its_log() {
+    const PIN: [u8; 32] = [0x12; 32];
+    const COUNT: u32 = 13;
+    for (passed, cpu_ms, log, expected) in [
+        (0, 0, None, "\ntrials: 0 of 13 passed at 121212121212, CPU 0 s\n"),
+        (
+            1,
+            75,
+            Some(b"seed 17 disagreed\nsecond line".as_slice()),
+            "\ntrials: 1 of 13 passed at 121212121212, CPU 0.075 s\n  seed 17 disagreed\n  second line\n",
+        ),
+    ] {
+        use crate::jig::render::Text;
+        use temper_client_tools_attention::finding_read::show_text;
+
+        let mut detail = detail();
+        detail.row.kind = w::FindingKind::Flake;
+        detail.trials = Some(w::FlakeTrialsRow {
+            claim: 1,
+            pinned: Some(PIN),
+            count: COUNT,
+            passed,
+            cpu_ms,
+            waited: false,
+            log: log.map(Box::from),
+        });
+        let mut measure = Text::measure();
+        show_text(3, &detail, &mut measure);
+        let mut out = Text::writing_exact(measure);
+        show_text(3, &detail, &mut out);
+        let printed = out.finish();
+        let text = core::str::from_utf8(&printed).expect("UTF-8 finding show");
+        assert!(text.contains(expected), "{text}");
+    }
+}
+
+#[test]
 fn finding_acts_send_their_fields_and_print_the_committed_holder() {
     let mut root = root();
     let mut call = f::call(&[

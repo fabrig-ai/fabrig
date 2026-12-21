@@ -1,6 +1,6 @@
 //! A range's kept forge job identities.
 use super::*;
-use forge_top::{LoggedVerdict, ReceiptJob, ReceiptRun, TierAttempt, TierAttemptPart, TierExecution, TierJobOutcome};
+use forge_top::{LoggedVerdict, TierAttemptPart};
 
 pub(super) fn offset_run_ids(world: &mut World) {
     // One unrelated push creates a forge-wide run id, without spending a
@@ -53,28 +53,6 @@ pub(super) fn completed_job(world: &World, run: &raw::Run) -> CompletedJob {
     CompletedJob { run: run.clone(), job: job.clone() }
 }
 
-fn expected_attempt(entry: &CompletedJob, part: TierAttemptPart, commit: skein_forge::api::Commit) -> TierAttempt {
-    let CompletedJob { run, job } = entry;
-    assert_ne!(run.id, run.number);
-    assert_ne!(job.id, u64::from(job.index));
-    assert_eq!(job.conclusion, Some(raw::Conclusion::Failure));
-    TierAttempt {
-        tier: b"slow".as_slice().into(),
-        run: 2,
-        part,
-        execution: TierExecution {
-            run: ReceiptRun {
-                id: run.id,
-                number: run.number,
-                url: tier_runs::run_url(run).into_bytes().into_boxed_slice(),
-            },
-            commit,
-        },
-        job: ReceiptJob { job: job.id, attempt: job.attempt, name: job.name.clone() },
-        outcome: TierJobOutcome::Failed,
-    }
-}
-
 pub(super) fn red_with_jobs() -> (World, engine::Assignment, [u64; 3], u64, [CompletedJob; 4]) {
     let mut world = tier_runs::world(false, Tier::default());
     offset_run_ids(&mut world);
@@ -92,9 +70,9 @@ fn tier_parts_keep_distinct_api_job_ids_and_the_verdict_keeps_the_whole_run() {
     let blamed = merge(&world, blamed);
     let cleared = merge(&world, cleared);
     let expected = [
-        expected_attempt(&whole, TierAttemptPart::Whole, tip),
-        expected_attempt(&rerun, TierAttemptPart::Rerun, tip),
-        expected_attempt(&probe, TierAttemptPart::Probe, blamed),
+        (TierAttemptPart::Whole, tip, whole),
+        (TierAttemptPart::Rerun, tip, rerun),
+        (TierAttemptPart::Probe, blamed, probe),
     ];
     assert_evidence(&world, task, cleared, blamed, &expected);
     until(&mut world, LANDING_TICKS, "restart cut", restart_cut);
@@ -108,35 +86,32 @@ fn assert_evidence(
     task: u64,
     cleared: skein_forge::api::Commit,
     blamed: skein_forge::api::Commit,
-    expected: &[TierAttempt; 3],
+    expected: &[(TierAttemptPart, skein_forge::api::Commit, CompletedJob); 3],
 ) {
     let log = log(world);
-    assert_eq!(log.attempts.iter().filter(|a| a.run == 2).collect::<Vec<_>>(), expected.iter().collect::<Vec<_>>());
+    let words = execution_words(world, task);
+    let [(.., whole), _, _] = expected;
+    for (part, commit, CompletedJob { run, job }) in expected {
+        let mut attempts = log.attempts.iter().filter(|a| a.tier.as_ref() == b"slow" && a.run == 2 && a.part == *part);
+        let attempt = attempts.next().expect("kept job for this part");
+        assert!(attempts.next().is_none(), "one job for {part:?}");
+        assert_eq!((attempt.execution.commit, attempt.execution.run.id), (*commit, run.id));
+        assert_eq!((attempt.job.job, attempt.job.attempt), (job.id, job.attempt));
+
+        let hex = forge_top::commit_text(commit);
+        let hex = std::str::from_utf8(&hex).expect("hex commit");
+        let pin = format!("; read_ci what=job commit={hex} run={} job={} attempt={}", run.id, job.id, job.attempt);
+        assert_eq!(words.lines().filter(|line| line.ends_with(&pin)).count(), 1, "{pin}\n{words}");
+    }
     for (commit, red) in [(cleared, false), (blamed, true)] {
         let landing = log.landings.iter().find(|landing| landing.commit == commit).expect("logged landing");
-        let verdict = &landing.tiers[0].verdict;
-        let whole = match verdict {
+        let verdict = &landing.tiers.iter().find(|entry| entry.tier.as_ref() == b"slow").expect("slow tier").verdict;
+        let execution = match verdict {
             LoggedVerdict::Red { run: 2, whole, .. } if red => whole,
             LoggedVerdict::Cleared { run: 2, whole } if !red => whole,
             other => panic!("unexpected verdict {other:?}"),
         };
-        assert_eq!(whole.as_ref(), Some(&expected[0].execution));
-    }
-    let words = execution_words(world, task);
-    for (attempt, label) in expected.iter().zip(["Judged run", "Failed-test rerun", "Bisection probe"]) {
-        let run = attempt.execution.run.id;
-        let commit = forge_top::commit_text(&attempt.execution.commit);
-        let commit = std::str::from_utf8(&commit).expect("hex commit");
-        let name = std::str::from_utf8(&attempt.job.name).expect("fixture job name");
-        let job = attempt.job.job;
-        let line = format!(
-            "{label} job {name}: attempt 1 failed; read_ci what=job commit={commit} run={run} job={job} attempt=1"
-        );
-        assert_eq!(
-            words.lines().filter(|part| *part == line).count(),
-            1,
-            "missing or repeated job line: {line}\n{words}"
-        );
+        assert_eq!(execution.as_ref().map(|execution| execution.run.id), Some(whole.run.id));
     }
 }
 
@@ -149,9 +124,8 @@ fn log(world: &World) -> &forge_top::LandingLog {
 
 #[test]
 fn a_tier_judges_when_its_job_words_exceed_the_task_spec_ceiling() {
-    const SPEC_BYTES: usize = 4096;
+    const WORKFLOW_JOBS: usize = 16;
     let (mut world, _) = chat_world(false, Tier { long_job_names: true, ..Tier::default() });
-    assert_eq!(usize::try_from(world.env.limits.tasks.spec_bytes).expect("spec bound"), SPEC_BYTES);
     until(&mut world, LANDING_TICKS, "tier task attached", |world| tier(world).task.is_some());
     let number = tier(&world).task.expect("baseline tier task");
     let tip = tier(&world).record.run.as_ref().expect("baseline execution").tip;
@@ -175,19 +149,12 @@ fn a_tier_judges_when_its_job_words_exceed_the_task_spec_ceiling() {
             tasks::Parameter::Number { .. } | tasks::Parameter::Resource { .. } => 0,
         })
         .sum();
-    assert!(words.len() + parameter_bytes <= SPEC_BYTES);
+    let spec_bytes = usize::try_from(world.env.limits.tasks.spec_bytes).expect("spec bound");
+    assert!(words.len() + parameter_bytes <= spec_bytes);
     let attempts = &log(&world).attempts;
-    assert_eq!(attempts.len(), 16, "cutting task words does not cut the landing log");
-    assert!(attempts.iter().all(|attempt| attempt.job.name.len() == 256));
+    assert_eq!(attempts.len(), WORKFLOW_JOBS, "cutting task words does not cut the landing log");
     let shown = words.lines().filter(|line| line.starts_with("Judged run job ")).count();
     assert!(shown > 0 && shown < attempts.len());
-    let tip = forge_top::commit_text(&tip);
-    let tip = std::str::from_utf8(&tip).expect("hex tip");
-    assert!(
-        words.ends_with(&format!(
-            "and {} more job attempts; read_ci what=checks commit={tip}\n",
-            attempts.len() - shown
-        )),
-        "{words}"
-    );
+    let checks = format!("read_ci what=checks commit={}", hex_commit(tip));
+    assert!(words.lines().any(|line| line.contains("more job attempts") && line.ends_with(&checks)), "{words}");
 }

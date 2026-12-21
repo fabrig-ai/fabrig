@@ -440,14 +440,26 @@ mod tests {
 
     #[test]
     fn logged_red_checks_keep_whole_ids_and_remainders() {
+        // This report was limited to the first sixteen of seventeen failures.
+        const KEPT_NAMES: u32 = 16;
         let tests: Box<[TestId]> = Box::new([b"suite::a".as_slice().into(), b"suite::b".as_slice().into()]);
         let names = ManyTests {
             tests: Box::new([b"suite::t00".as_slice().into(), b"suite::t01".as_slice().into()]),
             more: 21,
             cut: false,
         };
+        let mut kept = List::with_capacity(KEPT_NAMES);
+        for at in 0..KEPT_NAMES {
+            kept.push(Box::from(format!("suite::t{at:02}").as_bytes())).unwrap();
+        }
+        let many_with_one_more = ManyTests { tests: kept.into_boxed(), more: 1, cut: false };
         for (entry, bound, expected) in [
             (red(tests.clone(), Some(2), None), 1024, "main run 7 found this landing red: suite::a, suite::b."),
+            (
+                red(Box::new([]), None, Some(many_with_one_more)),
+                1024,
+                "main run 7 found this landing red: many tests; its report names suite::t00, suite::t01, suite::t02, suite::t03, suite::t04, suite::t05, suite::t06, suite::t07, suite::t08, suite::t09, suite::t10, suite::t11, suite::t12, suite::t13, suite::t14, suite::t15, and 1 more.",
+            ),
             (red(tests.clone(), Some(70), None), 60, "main run 7 found this landing red: suite::a, and 69 more."),
             (red(Box::new([]), None, None), 1024, "main run 7 found this landing red: many tests."),
             (
@@ -484,6 +496,23 @@ mod tests {
         let mut statuses: Box<[api::Status]> = Box::new([]);
         append_tier_checks(&mut statuses, &[red(names.into_boxed(), Some(70), None)], &[], None, 8, 4096, 65_536);
         assert!(statuses[0].description.ends_with(b"suite::t63, and 6 more."));
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the test selects the verdict row by context")]
+    fn a_logged_red_links_the_whole_execution_without_a_job_pin() {
+        const WHOLE_URL: &[u8] = b"https://forge.example/run/71";
+        let mut entry = red(Box::new([b"suite.alpha".as_slice().into()]), Some(1), None);
+        let LoggedVerdict::Red { whole, .. } = &mut entry.verdict else { panic!("red fixture") };
+        *whole = Some(crate::TierExecution {
+            run: crate::ReceiptRun { id: 76, number: 71, url: WHOLE_URL.into() },
+            commit: [7; 32],
+        });
+        let mut statuses: Box<[api::Status]> = Box::new([]);
+        append_tier_checks(&mut statuses, &[entry], &[], None, 8, 1024, 65_536);
+        let row = statuses.iter().find(|row| row.context.as_ref() == b"temper/verdict/main").expect("red row");
+        assert_eq!(row.url.as_ref(), WHOLE_URL);
+        assert_eq!(row.job, None);
     }
 
     fn forge_and_gate() -> (api::Status, LandingFailure) {
@@ -572,44 +601,77 @@ mod tests {
 
     #[test]
     fn tier_job_rows_use_api_ids_and_outcome_states() {
-        for (part, outcome, check, description) in [
+        const TIP: [u8; 32] = [7; 32];
+        const PROBED: [u8; 32] = [6; 32];
+        const FIRST_ATTEMPT: u32 = 1;
+        const RETRY: u32 = 2;
+        for (part, outcome, commit, number, check, description) in [
             (
                 TierAttemptPart::Rerun,
                 TierJobOutcome::Failed,
+                TIP,
+                FIRST_ATTEMPT,
                 api::Check::Failed,
                 "after run 12 failed-test rerun, forge run 345, attempt 1: failed.",
             ),
             (
                 TierAttemptPart::Whole,
+                TierJobOutcome::Failed,
+                TIP,
+                FIRST_ATTEMPT,
+                api::Check::Failed,
+                "after run 12 judged run, forge run 345, attempt 1: failed.",
+            ),
+            (
+                TierAttemptPart::Whole,
                 TierJobOutcome::Passed,
+                TIP,
+                RETRY,
                 api::Check::Passed,
-                "after run 12 judged run, forge run 345, attempt 1: passed.",
+                "after run 12 judged run, forge run 345, attempt 2: passed.",
+            ),
+            (
+                TierAttemptPart::Probe,
+                TierJobOutcome::Failed,
+                PROBED,
+                FIRST_ATTEMPT,
+                api::Check::Failed,
+                "after run 12 bisection probe, forge run 345, attempt 1: failed.",
             ),
             (
                 TierAttemptPart::Probe,
                 TierJobOutcome::Cancelled,
+                PROBED,
+                FIRST_ATTEMPT,
                 api::Check::Failed,
                 "after run 12 bisection probe, forge run 345, attempt 1: cancelled.",
             ),
             (
                 TierAttemptPart::Whole,
                 TierJobOutcome::Skipped,
+                TIP,
+                FIRST_ATTEMPT,
                 api::Check::Passed,
                 "after run 12 judged run, forge run 345, attempt 1: skipped.",
             ),
             (
                 TierAttemptPart::Whole,
                 TierJobOutcome::Unfinished,
+                TIP,
+                FIRST_ATTEMPT,
                 api::Check::Pending,
                 "after run 12 judged run, forge run 345, attempt 1: unfinished.",
             ),
         ] {
-            let row = attempt_check(attempt(part, outcome));
+            let mut observed = attempt(part, outcome);
+            observed.execution.commit = commit;
+            observed.job.attempt = number;
+            let row = attempt_check(observed);
             assert_eq!(row.context.as_ref(), b"temper/tier/after/tier");
             assert_eq!(row.check, check);
             assert_eq!(row.description.as_ref(), description.as_bytes());
             assert_eq!(row.url.as_ref(), b"run-345");
-            assert_eq!(row.job, Some(api::JobAttempt { head: [0; 32], run: 9876, job: 55, attempt: 1 }));
+            assert_eq!(row.job, Some(api::JobAttempt { head: commit, run: 9876, job: 55, attempt: number }));
         }
     }
 

@@ -628,6 +628,38 @@ fn a_filed_red_is_not_filed_again_in_a_later_run() {
 }
 
 #[test]
+fn a_landing_red_filing_takes_its_provenance_from_the_landing_log() {
+    use crate::findings::BlamedGoal;
+    const PIECE: u64 = 81;
+    const PERSON: u64 = 44;
+    let mut d = one();
+    let mut member = fixtures::opening_row();
+    member.base = b"main".as_slice().into();
+    member.work =
+        Some(WorkLanding { piece: ChangeFrom { task: PIECE, title: b"Fix".as_slice().into() }, inside: None });
+    member.goal = Some(GOAL);
+    member.milestone = Some(PIECE);
+    member.person = Some(PERSON);
+    d.changes.insert(CHANGE, member).unwrap();
+    landing_log::landed(&mut d, env().wall, NEXT_TIP, CHANGE, Box::new([]), &mut Queue::uncapped());
+    // The change row may no longer be present when the tier reads the log.
+    d.changes.remove(&CHANGE);
+
+    let out = finish_with_logs(&mut d);
+    let calls = filings(&out);
+    let [(_, filing)] = calls.as_slice() else { panic!("one red filing") };
+    let blame = filing.blame.as_ref().expect("blamed landing");
+    assert_eq!(
+        blame.landings.as_ref(),
+        [BlamedLanding {
+            commit: NEXT_TIP,
+            members: Box::new([BlamedMember { change: CHANGE, piece: Some(PIECE) }]),
+            goals: Box::new([BlamedGoal { goal: GOAL, milestone: Some(PIECE), person: Some(PERSON) }]),
+        }]
+    );
+}
+
+#[test]
 fn a_landing_red_files_to_the_lowest_goal_told() {
     for (second, lowest, told) in [(None, GOAL, 1), (Some(LOWER_GOAL), LOWER_GOAL, 2)] {
         let mut d = one();

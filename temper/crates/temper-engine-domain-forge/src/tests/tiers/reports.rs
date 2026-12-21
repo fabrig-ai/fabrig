@@ -337,10 +337,25 @@ fn inherited_failures_clear_the_new_range() {
     assert_eq!(judgement(&d).landings.as_ref(), &[p::Blame::Cleared]);
     assert_eq!(judgement(&d).failing, failures());
 }
+fn red_execution(d: &mut Domain, id: u64, number: u64, url: &[u8]) {
+    let mut run = workflow(d, api::Conclusion::Failure, Some(1));
+    run.id = id;
+    run.number = number;
+    run.url = url.into();
+    answer(d, api::Answer::Runs { runs: Box::new([run.clone()]), more: false });
+    answer(d, api::Answer::Run(run));
+    report(d, FAILURES, false);
+}
+
 #[test]
 fn probes_skip_unchanged_keys_and_blame_the_first_failure() {
+    const WHOLE_URL: &[u8] = b"https://forge.example/run/71";
     let mut d = three();
-    confirmed(&mut d);
+    post::logged_member(&mut d, HEAD, 41, &[]);
+    post::logged_member(&mut d, NEXT_TIP, 42, &[]);
+    red_execution(&mut d, RUN, 3, WHOLE_URL);
+    send(&mut d, DISPATCH + 1);
+    red_execution(&mut d, RUN + 1, 4, b"https://forge.example/run/72");
     assert_eq!(
         send(&mut d, PROBE_OPEN),
         api::Write::CreateBranch { branch: b"temper/tier/browser.1.1".as_slice().into(), commit: NEXT_TIP }
@@ -352,7 +367,7 @@ fn probes_skip_unchanged_keys_and_blame_the_first_failure() {
     };
     assert_eq!(inputs[2].value.as_ref(), FAILURES);
     made(&mut d, PROBE_DISPATCH, skein_forge_client::Made::Set);
-    red(&mut d);
+    red_execution(&mut d, RUN + 2, 5, b"https://forge.example/run/73");
     assert_eq!(judgement(&d).landings.as_ref(), &[p::Blame::Cleared, p::Blame::Owns(failures()), p::Blame::Cleared]);
     assert_eq!(judgement(&d).tip, LAST_TIP);
     assert_eq!(
@@ -370,6 +385,17 @@ fn probes_skip_unchanged_keys_and_blame_the_first_failure() {
     assert!(row(&d).record.run.is_none());
     assert_eq!(row(&d).record.failing, failures());
     assert_eq!(d.landing.receipts.len(), 1);
+    for (commit, red) in [(HEAD, false), (NEXT_TIP, true)] {
+        let verdict = &d.logged_tiers(REPO, commit).iter().find(|entry| entry.tier.as_ref() == TIER).unwrap().verdict;
+        let whole = match verdict {
+            LoggedVerdict::Red { run: 1, whole, .. } if red => whole,
+            LoggedVerdict::Cleared { run: 1, whole } if !red => whole,
+            other => panic!("unexpected verdict: {other:?}"),
+        };
+        let whole = whole.as_ref().expect("verdict keeps the whole execution");
+        assert_eq!((whole.run.id, whole.run.number, whole.commit), (RUN, 3, LAST_TIP));
+        assert_eq!(whole.run.url.as_ref(), WHOLE_URL);
+    }
 }
 #[test]
 fn a_whole_run_dispatches_without_a_test_selection() {

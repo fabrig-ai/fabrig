@@ -458,6 +458,23 @@ fn red(d: &mut Domain) {
 }
 
 #[test]
+fn ends_at_landing_names_a_later_verdict_only_on_a_followed_branch() {
+    let mut d = configured_tiers(domain(), &[(TIER, None), (b"release", Some(b"release"))]);
+    let mut row = opening_row();
+    for (branch, wait, expected) in [
+        (b"main".as_slice(), change::Wait::Landed, true),
+        (b"release", change::Wait::Landed, true),
+        (b"temper/goal", change::Wait::Landed, false),
+        (b"main", change::Wait::Cleared, false),
+    ] {
+        row.base = branch.into();
+        row.landing_wait = Some(wait);
+        d.changes.insert(row.task, row.clone()).expect("fixture change");
+        assert_eq!(d.change_ends_at_landing(row.task), expected, "{branch:?}, {wait:?}");
+    }
+}
+
+#[test]
 fn a_project_ending_at_landing_makes_no_verification_and_finishes_in_its_merge_step() {
     let mut d = configured_domain(&[(TIER, None)]);
     d.landing.projects.get_mut(&PROJECT).unwrap().2.wait = change::Wait::Landed;

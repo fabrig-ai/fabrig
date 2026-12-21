@@ -341,6 +341,31 @@ mod job_words_tests {
     }
 
     #[test]
+    fn byte_parameters_reduce_the_room_for_job_lines() {
+        use temper_engine_step_kit::{goal_hold, start::limits};
+
+        let config = forge::Config { push: None, namespace: b"test".as_slice().into(), writers: Box::new([]) };
+        let mut forge = forge::Domain::new(&limits().forge, 7, config, &[], &[], false).expect("forge fixture");
+        let existing = b"Tier slow run 1\n";
+        let projection = projection(job_lines(1));
+        let whole = [existing.as_slice(), &projection.jobs].concat();
+        let spec_bytes = u32::try_from(whole.len().saturating_add(b"on".len())).expect("fixture bound");
+        let omitted =
+            format!("Tier slow run 1\nand 1 more job attempts; read_ci what=checks commit={}\n", "cd".repeat(32));
+        for (parameter, expected) in [(b"on".as_slice(), whole.as_slice()), (b"off", omitted.as_bytes())] {
+            let mut context = goal_hold::holder(Box::new([]));
+            context.spec.words = existing.as_slice().into();
+            context.spec.parameters = Box::new([
+                tasks::Parameter::Number { name: 1, value: 42 },
+                tasks::Parameter::Bytes { name: 2, value: parameter.into() },
+            ]);
+            forge.keep_procedure_context(Box::new(context));
+            let words = projected_words(&forge, goal_hold::HOLDER, &projection, spec_bytes).expect("projected words");
+            assert_eq!(words.as_ref(), expected, "byte parameter: {parameter:?}");
+        }
+    }
+
+    #[test]
     fn job_lines_that_all_fit_leave_no_remainder_and_a_second_projection_adds_nothing() {
         let projection = projection(job_lines(3));
         let words = compose(b"Tier slow run 1\n", &projection, ROOM).expect("bounded words");

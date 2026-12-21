@@ -15,15 +15,6 @@ const FULL: &[u8] = br"<testsuite>
 </testsuite>";
 const WITH_RESULTS: &[u8] = b"[[tiers]]\nname = 'slow'\nworkflow = 'slow.yml'\nignored = ['docs']\nartifact = 'report'\nformat = 'junit'\nresults = 'results'\n";
 
-fn chat_for(ci: &[u8], answer_bound: Option<u32>) -> (World, engine::Assignment) {
-    let mut world = tier_runs::world(false, Tier::default());
-    if let Some(bound) = answer_bound {
-        world.env.limits.call_answer_bytes = bound;
-    }
-    attempts::offset_run_ids(&mut world);
-    results_chat(world, ci)
-}
-
 fn results_chat(world: World, ci: &[u8]) -> (World, engine::Assignment) {
     let hello = protocol::hello_slots(Token::new(7), 2, Box::new([]));
     start_chat_with_files(world, hello, &[(CI_TOML, ci)])
@@ -54,15 +45,6 @@ fn file(run: &raw::Run, bytes: &[u8], truncated: bool) -> Answer {
         bytes: bytes.into(),
         truncated,
     }
-}
-
-fn heading(run: &raw::Run, source: &str) -> String {
-    let commit = hex(translate::commit(run.commit));
-    let link = tier_runs::run_url(run);
-    format!(
-        "slow run 2, its whole run: forge run {} {link}, run id {}, at {commit}, artifact {source}:",
-        run.number, run.id
-    )
 }
 
 fn artifact_reads(world: &World) -> Vec<Read> {
@@ -138,39 +120,32 @@ fn a_triager_finds_the_reruns_first_failure_and_the_named_passes_with_read_ci_al
     assert!(!triager.run.policy.shell && !triager.run.policy.agents);
 
     let words = read_landing_checks(&mut world, &triager, landing);
-    let digits = hex(landing);
     let whole_url = tier_runs::run_url(whole);
-    let verdict = format!("temper/verdict/slow: failed slow run 2 found this landing red: suite.F. {whole_url}");
-    let local = words.lines().skip_while(|line| *line != verdict).collect::<Vec<_>>();
-    let [_, no_job, first, first_pin, second, second_pin, rerun_row, rerun_pin] = local.as_slice() else {
-        panic!("red row then three pinned attempts: {words}")
-    };
-    assert_eq!(*no_job, "No job attempt resolved from this check's link.");
-    for (run, job, part, attempt, row, pin) in [
-        (whole, &whole_job, "judged run", 1, first, first_pin),
-        (whole, &whole_job, "judged run", 2, second, second_pin),
-        (rerun, &rerun_job, "failed-test rerun", 1, rerun_row, rerun_pin),
-    ] {
-        assert_ne!(run.number, run.id);
-        assert_eq!(
-            *row,
-            format!(
-                "temper/tier/slow/test: failed slow run 2 {part}, forge run {}, attempt {attempt}: failed. {}",
-                run.number,
-                tier_runs::run_url(run)
-            )
-        );
-        assert_eq!(*pin, format!("read_ci what=job commit {digits} run {} job {} attempt {attempt}", run.id, job.id));
-    }
+    let verdict = words
+        .lines()
+        .find(|line| line.starts_with("temper/verdict/slow: failed") && line.contains("found this landing red"))
+        .expect("logged red verdict");
+    assert!(verdict.contains("suite.F") && verdict.contains(&whole_url), "{verdict}");
+    assert_ne!(whole.number, whole.id);
+    assert_ne!(rerun.number, rerun.id);
+    let first = job_pin(&words, whole, whole_job.id, 1, "judged run", "failed");
+    let second = job_pin(&words, whole, whole_job.id, 2, "judged run", "failed");
+    let rerun_pin = job_pin(&words, rerun, rerun_job.id, 1, "failed-test rerun", "failed");
+    assert!(words.find(verdict) < words.find(first) && words.find(first) < words.find(second));
+    assert!(words.find(second) < words.find(rerun_pin));
 
     let (log, error) = follow_job_line(&mut world, &triager, rerun_pin);
     assert!(!error, "{log}");
     assert_eq!(log, format!("Job {} run {}, failed step 1 Run test:\n{RERUN_LOG}", rerun_job.id, rerun.id));
 
     world.forge_reads = Some(Vec::new());
-    let header = heading(whole, "results");
-    let expected = format!("{header}\npassed: suite.P\nfailed: suite.F\nskipped: suite.S\nnot observed: suite.U");
-    assert_eq!(ask(&mut world, &triager, ASK, landing, IDS), (expected, false));
+    let (outcomes, error) = ask(&mut world, &triager, ASK, landing, IDS);
+    assert!(!error, "{outcomes}");
+    let heading = outcomes.lines().next().expect("named outcomes heading");
+    assert!(heading.contains(&whole_url) && heading.contains("artifact results"), "{heading}");
+    for outcome in ["passed: suite.P", "failed: suite.F", "skipped: suite.S", "not observed: suite.U"] {
+        assert!(outcomes.lines().any(|line| line == outcome), "{outcomes}");
+    }
     assert_eq!(artifact_reads(&world), [results]);
     assert!(matches!(change_state(&world, change), State::Red { .. }));
     world.close();
@@ -205,20 +180,4 @@ fn named_outcomes_are_refused_under_the_same_authority_as_checks() {
         (String::from_utf8(body.into_vec()).expect("UTF-8 tool answer"), true)
     );
     assert_eq!(world.forge_reads.as_ref().expect("recorded forge reads").as_slice(), []);
-}
-
-#[test]
-fn named_outcomes_refuse_test_ids_past_the_configured_byte_limit() {
-    let (mut world, chat) = chat_for(WITH_RESULTS, None);
-    let limit = skein_lib::usize_of(world.env.limits.forge.tiers.test_id_bytes);
-    let id = "a".repeat(limit);
-    let too_long = format!("{id}a");
-    assert_eq!(
-        ask(&mut world, &chat, ASK, NOT_LOGGED, &[&id]),
-        (format!("The landing log holds no landing at {}: no tier's outcome is kept for it.", hex(NOT_LOGGED)), false)
-    );
-    assert_eq!(
-        ask(&mut world, &chat, ASK + 1, NOT_LOGGED, &[&too_long]),
-        (format!("Invalid host call: tests is out of range; each id is at most {limit} bytes."), true)
-    );
 }

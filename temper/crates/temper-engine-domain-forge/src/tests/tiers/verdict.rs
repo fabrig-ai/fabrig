@@ -10,8 +10,48 @@ fn singular_verdicts_name_one_test_and_one_landing() {
     let failures = p::Failures::Tests(Box::new([Box::from(b"no-break".as_slice())]));
     let red = verdict(Box::new([p::Blame::Owns(failures.clone())]), failures);
     assert_eq!(verdict_summary(b"slow", &red).as_ref(), b"Tier slow run 3: red, 1 test failing, blamed on 1 landing");
-    let green = verdict(Box::new([p::Blame::Cleared]), p::Failures::Tests(Box::new([])));
-    assert_eq!(verdict_summary(b"slow", &green).as_ref(), b"Tier slow run 3: green, cleared 1 landing");
+}
+
+#[test]
+fn green_verdicts_count_the_cleared_landings() {
+    for (count, expected) in [
+        (0, b"Tier slow run 3: green, cleared 0 landings".as_slice()),
+        (1, b"Tier slow run 3: green, cleared 1 landing"),
+        (2, b"Tier slow run 3: green, cleared 2 landings"),
+    ] {
+        let mut landings = List::with_capacity(count);
+        for _ in 0..count {
+            landings.push(p::Blame::Cleared).unwrap();
+        }
+        let green = verdict(landings.into_boxed(), p::Failures::Tests(Box::new([])));
+        assert_eq!(verdict_summary(b"slow", &green).as_ref(), expected);
+    }
+}
+
+#[test]
+fn owned_verdicts_name_each_test_its_commit_and_change() {
+    const COMMIT: [u8; 32] = [9; 32];
+    const MEMBER: u64 = 8;
+    for (ids, expected) in [
+        (
+            &[b"no-break".as_slice()][..],
+            b"Tier slow run 3: red, 1 test failing, blamed on 1 landing\n0909090909090909090909090909090909090909090909090909090909090909 owns: \"no-break\"; change show 8".as_slice(),
+        ),
+        (
+            &[b"suite.alpha".as_slice(), b"suite.beta"][..],
+            b"Tier slow run 3: red, 2 tests failing, blamed on 1 landing\n0909090909090909090909090909090909090909090909090909090909090909 owns: \"suite.alpha\"; change show 8\n0909090909090909090909090909090909090909090909090909090909090909 owns: \"suite.beta\"; change show 8".as_slice(),
+        ),
+    ] {
+        let mut tests = List::with_capacity(u32::try_from(ids.len()).unwrap());
+        for id in ids {
+            tests.push(Box::from(*id)).unwrap();
+        }
+        let failures = p::Failures::Tests(tests.into_boxed());
+        let blame = p::Blame::Owns(failures.clone());
+        let red = verdict(Box::new([blame.clone()]), failures);
+        let landing = crate::TierPostedLanding { commit: COMMIT, blame, change: Some(MEMBER) };
+        assert_eq!(posted_words(b"slow", &red, &[landing], None).as_ref(), expected);
+    }
 }
 
 #[test]

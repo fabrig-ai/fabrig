@@ -136,7 +136,7 @@ fn attempt_retention_keeps_sixteen_jobs_and_evicts_the_oldest_at_128() {
     assert!(d.logged_attempts(REPO, b"earlier", 1).is_empty());
     assert_eq!(d.landing_log(REPO).unwrap().attempts.len(), 128);
     assert_eq!(d.landing_log(REPO).unwrap().attempts[0].run, 2);
-    assert_eq!(kept[0].job.name.len(), 256);
+    assert!(kept.iter().all(|attempt| attempt.job.name.len() == 256));
     let name = format!("Judged run job ?{}: attempt 1 passed;", "x".repeat(255));
     assert!(skein_lib::bytes::find(&d.tier_execution_words(TIER_TASK).unwrap(), name.as_bytes()).is_some());
 }
