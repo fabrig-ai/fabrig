@@ -25,6 +25,7 @@ use crate::fell::{Fault, Fell};
 use crate::git::{self, Object};
 use crate::hooks::{self, Delivery, Hook};
 use crate::limits::{self, Limits};
+use crate::neutral;
 use crate::observe::{self, Observation, Observations, Operation};
 use crate::store::Repository;
 use crate::{ci, issues, pulls, reads, wiki};
@@ -313,13 +314,20 @@ pub(crate) struct Call {
 pub(crate) enum State {
     /// The answer is decided, and goes out when the call's timer fires; then
     /// the call lands, if it is to land late.
-    Waiting { reply_to: ReplyTo, result: Result<Answer, Error>, landing: Option<Landing> },
+    Waiting { reply: Reply, result: Result<Answer, Error>, landing: Option<Landing> },
     /// Already answered: it is made when the call's timer fires again.
     Landing(Landing),
     /// The destination exists empty until this call's alarm.
-    Copying { reply_to: ReplyTo, source: Id<Repository>, destination: Id<Repository>, result: Result<Answer, Error> },
+    Copying { reply: Reply, source: Id<Repository>, destination: Id<Repository>, result: Result<Answer, Error> },
     /// Terminal: holds nothing.
     Closed,
+}
+
+/// Where the terminal goes, and how its result is projected.
+#[derive(Debug)]
+pub(crate) struct Reply {
+    to: ReplyTo,
+    projection: Option<neutral::Projection>,
 }
 
 /// A call to be made late: who made it, on which repository, and what.
@@ -591,7 +599,7 @@ impl Domain {
         *self.names.get(repository).expect("a repository of the forge")
     }
 
-    fn read_clock(&mut self, env: &Env<Config>) {
+    pub(crate) fn read_clock(&mut self, env: &Env<Config>) {
         if self.timers_unanchored {
             self.timers_unanchored = false;
             if env.now != Time::ZERO {
@@ -624,25 +632,33 @@ pub fn step_admitted(domain: &mut Domain, env: &Env<Config>, event: Event, out: 
 
 fn receive(domain: &mut Domain, env: &Env<Config>, event: Event, admitted: bool, out: &mut Queue<Request>) {
     domain.read_clock(env);
-    match event {
+    let busy = match event {
         Event::Call { reply_to, user, repository, op } => {
-            call(domain, env, reply_to, user, &repository, op, admitted, None, out);
+            let mode = Mode::Raw { admitted, update_delay: None };
+            call(domain, env, reply_to, user, &repository, op, mode)
         }
         Event::UpdateAfter { reply_to, user, repository, number, after } => {
             let op = Op::Write(Write::Update { number, style: crate::api::UpdateStyle::Merge });
-            call(domain, env, reply_to, user, &repository, op, admitted, Some(after), out);
+            let mode = Mode::Raw { admitted, update_delay: Some(after) };
+            call(domain, env, reply_to, user, &repository, op, mode)
         }
+    };
+    if let Some(to) = busy {
+        out.push(Request::Reply { to, result: Err(Error::Unavailable) });
     }
 }
 
-/// Fires the earliest timer due at `env.now`, emitting its call answer or webhook.
+/// Fires the earliest timer due at `env.now`, emitting its raw call answer or webhook.
+/// Use [`neutral::fire`] while neutral calls are pending.
 pub fn fire(domain: &mut Domain, env: &Env<Config>, out: &mut Queue<Request>) {
+    let neutral = fire_alarm(domain, env, out);
+    assert!(neutral.is_none(), "neutral calls use neutral::fire");
+}
+
+pub(crate) fn fire_alarm(domain: &mut Domain, env: &Env<Config>, out: &mut Queue<Request>) -> Option<neutral::Request> {
     domain.read_clock(env);
-    let Some(alarm) = domain.timers.expire(env.now) else {
-        return;
-    };
-    match alarm {
-        Alarm::Call(id) => answer(domain, env, id, out),
+    match domain.timers.expire(env.now)? {
+        Alarm::Call(id) => return answer(domain, env, id, out),
         Alarm::Check { repository, commit, context } => {
             if !domain.repositories.get(repository).expect("retained alarm slot").gone {
                 ci::report(domain, env, repository, commit, context);
@@ -665,24 +681,28 @@ pub fn fire(domain: &mut Domain, env: &Env<Config>, out: &mut Queue<Request>) {
             }
         }
     }
+    None
 }
 
-#[expect(clippy::too_many_arguments, reason = "one call carries its reply right, actor, operation and admission state")]
+pub(crate) enum Mode {
+    Raw { admitted: bool, update_delay: Option<Duration> },
+    Neutral(neutral::Projection),
+}
+
+/// Begins a call; returns its reply right only when the call slab refused it.
 #[expect(
     clippy::too_many_lines,
     reason = "admission lists every write, including run cancellation, before retaining a late write"
 )]
-fn call(
+pub(crate) fn call(
     domain: &mut Domain,
     env: &Env<Config>,
     reply_to: ReplyTo,
     user: u64,
     repository: &[u8],
     op: Op,
-    admitted: bool,
-    update_delay: Option<Duration>,
-    out: &mut Queue<Request>,
-) {
+    mode: Mode,
+) -> Option<ReplyTo> {
     let token = reply_to.into_token();
     let reply_to = ReplyTo::new(token);
     let subject = Fell::call(env.now, user, &op, token);
@@ -690,9 +710,13 @@ fn call(
         domain.call_fell(&subject, Some(repository), Fault::Busy, None);
         domain.tally.busy = domain.tally.busy.saturating_add(1);
         domain.tally.answered = domain.tally.answered.saturating_add(1);
-        out.push(Request::Reply { to: reply_to, result: Err(Error::Unavailable) });
-        return;
+        return Some(reply_to);
     }
+    let (admitted, update_delay, projection) = match mode {
+        Mode::Raw { admitted, update_delay } => (admitted, update_delay, None),
+        Mode::Neutral(projection) => (false, None, Some(projection)),
+    };
+    let reply = Reply { to: reply_to, projection };
     // A delayed write retains only admitted names and payloads.
     // Oversized input takes the ordinary refusal path instead.
     let can_land = match &op {
@@ -757,7 +781,7 @@ fn call(
     };
     let mut extra = Duration::ZERO;
     let state = match admission {
-        Err(error) => State::Waiting { reply_to, result: Err(error), landing: None },
+        Err(error) => State::Waiting { reply, result: Err(error), landing: None },
         Ok(()) => match op {
             Op::Write(Write::Copy { owner, name, fill }) => {
                 match crate::creation::copy::start(domain, env, repository, user, &owner, &name) {
@@ -773,14 +797,14 @@ fn call(
                                 result = Err(Error::Timeout);
                             }
                         }
-                        State::Copying { reply_to, source, destination, result }
+                        State::Copying { reply, source, destination, result }
                     }
                     Err(error) => {
                         if error == Error::Full {
                             domain.tally.full = domain.tally.full.saturating_add(1);
                         }
                         let result = faults::finish(domain, env, Err(error), &subject, repository);
-                        State::Waiting { reply_to, result, landing: None }
+                        State::Waiting { reply, result, landing: None }
                     }
                 }
             }
@@ -834,7 +858,7 @@ fn call(
                     let result = make(domain, env, user, repository, op, Some(token));
                     (faults::finish(domain, env, result, &subject, repository), None)
                 };
-                State::Waiting { reply_to, result, landing }
+                State::Waiting { reply, result, landing }
             }
         },
     };
@@ -842,6 +866,7 @@ fn call(
     let call = Call { state };
     let id = domain.calls.insert(call).expect("checked for room above");
     domain.timers.arm(Alarm::Call(id), at).expect("a timer per call fits");
+    None
 }
 
 /// Makes the call as `user` and handles any refusal.
@@ -1035,14 +1060,15 @@ fn refused(
 
 /// A call's timer: its answer goes out, and it is retired, or waits to land;
 /// or it lands.
-fn answer(domain: &mut Domain, env: &Env<Config>, id: Id<Call>, out: &mut Queue<Request>) {
+fn answer(domain: &mut Domain, env: &Env<Config>, id: Id<Call>, out: &mut Queue<Request>) -> Option<neutral::Request> {
     let call = domain.calls.get_mut(id).expect("a call lives until its timer fires");
     let state = mem::replace(&mut call.state, State::Closed);
     match state {
-        State::Waiting { reply_to, result, landing } => {
-            let token = reply_to.into_token();
-            let reply_to = ReplyTo::new(token);
-            out.push(Request::Reply { to: reply_to, result });
+        State::Waiting { reply, result, landing } => {
+            let Reply { to, projection } = reply;
+            let token = to.into_token();
+            let reply = Reply { to: ReplyTo::new(token), projection };
+            let neutral = emit(reply, domain, &env.limits, result, out);
             domain.tally.answered = domain.tally.answered.saturating_add(1);
             match landing {
                 Some(landing) => {
@@ -1061,24 +1087,47 @@ fn answer(domain: &mut Domain, env: &Env<Config>, id: Id<Call>, out: &mut Queue<
                 }
                 None => domain.calls.retire(id),
             }
+            neutral
         }
         State::Landing(Landing { token, user, repository, op, .. }) => {
             domain.calls.retire(id);
             domain.tally.landed = domain.tally.landed.saturating_add(1);
             // What it answered went out long ago.
             let _made = make(domain, env, user, &repository, op, token);
+            None
         }
-        State::Copying { reply_to, source, destination, mut result } => {
+        State::Copying { reply, source, destination, mut result } => {
             domain.calls.retire(id);
             if domain.repositories.get(destination).expect("retained copy slot").gone {
                 result = Err(Error::Missing(What::Repository));
             } else if result.is_ok() {
                 result = crate::creation::copy::fill(domain, source, destination);
             }
-            out.push(Request::Reply { to: reply_to, result });
+            let neutral = emit(reply, domain, &env.limits, result, out);
             domain.tally.answered = domain.tally.answered.saturating_add(1);
+            neutral
         }
         State::Closed => unreachable!("a closed call has no timer"),
+    }
+}
+
+fn emit(
+    reply: Reply,
+    domain: &Domain,
+    config: &Config,
+    result: Result<Answer, Error>,
+    out: &mut Queue<Request>,
+) -> Option<neutral::Request> {
+    let Reply { to, projection } = reply;
+    match projection {
+        Some(projection) => {
+            let result = projection.answer(domain, config, result);
+            Some(neutral::Request::Reply { to, result })
+        }
+        None => {
+            out.push(Request::Reply { to, result });
+            None
+        }
     }
 }
 

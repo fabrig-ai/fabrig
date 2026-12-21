@@ -35,10 +35,10 @@
 //! what the forge did and refused, and [`Domain::room`] says what room is
 //! left, so a world can tell a forge that filled up from one that works.
 //!
-//! Its vocabulary ([`api`]) is its own: it shares nothing with the engine's
-//! domain, the worker's, or the git a working tree keeps. Between them sits a
-//! protocol layer on each side, or a world translating. It follows the
-//! programming model as any other step crate does, bounded by its [`Limits`].
+//! Its raw vocabulary ([`api`]) serves the protocol layers and scenario tools.
+//! Domain worlds can call the same forge through its [`neutral`] face using
+//! the forge kit's vocabulary. Both faces share the store, call slots and
+//! deadlines, bounded by [`Limits`].
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -63,6 +63,7 @@ mod issues;
 mod lag;
 pub mod lay;
 mod limits;
+pub mod neutral;
 mod next;
 mod object;
 mod observe;

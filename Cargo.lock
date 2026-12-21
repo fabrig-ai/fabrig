@@ -3472,6 +3472,7 @@ dependencies = [
 name = "skein-fake-forge-domain"
 version = "0.1.1"
 dependencies = [
+ "skein-forge",
  "skein-lib",
  "skein-rows",
 ]
