@@ -17,6 +17,7 @@ skein-forge.workspace = true
 skein-forge-client.workspace = true
 skein-lib.workspace = true
 temper-client-protocol-wire.workspace = true
+temper-domain-parts.workspace = true
 temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-forge-closer.workspace = true
 temper-engine-domain-forge-issues.workspace = true

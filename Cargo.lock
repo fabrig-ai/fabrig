@@ -7252,6 +7252,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "temper-domain-parts"
+version = "0.1.1"
+
+[[package]]
 name = "temper-engine"
 version = "0.1.1"
 dependencies = [
@@ -7481,6 +7485,7 @@ dependencies = [
  "skein-lib",
  "skein-scratch",
  "temper-client-protocol-wire",
+ "temper-domain-parts",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-closer",
  "temper-engine-domain-forge-issues",
@@ -9654,6 +9659,7 @@ dependencies = [
  "smith-domain-run",
  "smith-domain-session",
  "smith-host-domain",
+ "temper-domain-parts",
  "temper-engine-domain-forge-vocabulary",
  "temper-worker-domain-checkout",
  "temper-worker-domain-tooling",
@@ -9665,6 +9671,7 @@ name = "temper-worker-domain-checkout"
 version = "0.1.1"
 dependencies = [
  "skein-lib",
+ "temper-domain-parts",
  "temper-protocol-member-message",
  "temper-protocol-ways",
 ]
