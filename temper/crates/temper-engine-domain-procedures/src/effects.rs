@@ -10,6 +10,10 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_limits::Limits;
 use temper_engine_domain_store::{CallAnswer, CallKey};
+
+#[cfg(test)]
+mod review_tests;
+
 /// Connector-owned effect data while the core chooses its requirements.
 #[derive(Hash, Debug)]
 pub enum EffectFlight {

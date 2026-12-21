@@ -393,6 +393,27 @@ fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
         merged(&done, BASE, expected);
         assert!(d.steps.is_empty());
     }
+    // A source edit is uncovered even if both endpoints have unchanged hooks.
+    for hooks in [false, true] {
+        let mut d = fixture(first(), Way::Queue, b"main");
+        gather(&mut d, BASE, Status::Passed);
+        let done = if hooks {
+            for tip in [HEAD, BASE] {
+                directory(&mut d, tip, b".temper", b"hooks", EntryKind::Directory);
+            }
+            let mut trees = Trees::new();
+            let temper = nest(&mut trees, HOOK, 1);
+            let source = nest(&mut trees, b"src/main.rs", 2);
+            trees.put(BASE, Box::new([temper.clone()]));
+            trees.put(HEAD, Box::new([temper, source]));
+            tree_reads(&mut d, BASE, &trees, true).0
+        } else {
+            file_read(&mut d, HEAD, b".temper", Err(Error::Missing));
+            file_read(&mut d, BASE, b".temper", Err(Error::Missing))
+        };
+        merged(&done, BASE, TemperDirCheck::Uncovered);
+        assert!(d.steps.is_empty());
+    }
     let mut d = fixture(first(), Way::Queue, b"goal");
     let done = gather(&mut d, BASE, Status::Passed);
     merged(&done, BASE, TemperDirCheck::Uncovered);
@@ -627,6 +648,7 @@ fn temper_dir_landing_repairs_a_charter_with_unknown_settings() {
 
 #[test]
 fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() {
+    const MISSING_WAY: &[u8] = b".temper/ways.toml:1: `offer` names `pair`, and `.temper/ways/pair.toml` is missing";
     let mut d = fixture(gating(), Way::Turn, b"main");
     gather(&mut d, BASE, Status::Failed);
     let pending = file_read(&mut d, HEAD, b".temper", Err(Error::Forbidden));
@@ -638,24 +660,30 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     let requests = good_tree(&mut d);
     assert_eq!(decision(&ready_after_owner_signed(&mut d, &requests, HEAD)).0, Decision::Ready);
 
-    for (way, state) in [(Way::Turn, gating()), (Way::Queue, first())] {
+    for (way, state, method, diagnostic) in [
+        (Way::Turn, gating(), CLEAN_OFFERS, MISSING_WAY),
+        (Way::Queue, first(), CLEAN_OFFERS, MISSING_WAY),
+        (Way::Queue, first(), b"format = 99\noffer = [\"pair\"]\n", b".temper/ways.toml:1: format 99"),
+    ] {
         let mut d = fixture(state, way, b"main");
         gather(&mut d, BASE, Status::Passed);
         directory(&mut d, HEAD, b".temper", b"ways.toml", EntryKind::File);
         file_read(&mut d, BASE, b".temper", Err(Error::Missing));
         walk_change(&mut d, BASE, WAYS, true);
-        let fault = offers(&mut d, b"offer = [\"pair\"]\n");
+        let fault = offers(&mut d, method);
         let why = Repair::TemperDir { head: HEAD };
         assert_eq!(decision(&fault).0, Decision::Delegate(Delegate::Repair(why.clone())));
         let row = d.change(CHANGE).expect("repairing change");
+        assert!(matches!(&row.change.state, policy::State::Repairing { why: stored, .. } if *stored == why));
         assert_eq!(row.change.repairs, 1);
+        let stored = row.temper_dir_fault.as_deref().expect("retained fault");
+        let expected =
+            skein_lib::bytes::concat(&[b"temper's check of .temper/ at ", &commit_text(&HEAD), b":\n", diagnostic]);
+        assert!(stored.starts_with(&expected), "{}", String::from_utf8_lossy(stored));
         let words = change_words::repair_words(row, &why, None, &[], 4096).expect("repair spec words");
-        let expected = skein_lib::bytes::concat(&[
-            b"temper's check of .temper/ at ",
-            &commit_text(&HEAD),
-            b":\n.temper/ways.toml:1: `offer` names `pair`, and `.temper/ways/pair.toml` is missing\n",
-        ]);
-        assert!(words.starts_with(&expected), "{words:?}");
+        assert!(
+            words.strip_prefix(stored).expect("repair carries the fault words").starts_with(b"\nRepair these faults.")
+        );
     }
 
     let mut bounded = fixture(first(), Way::Queue, b"main");

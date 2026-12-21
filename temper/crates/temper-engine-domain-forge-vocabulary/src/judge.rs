@@ -379,6 +379,47 @@ mod tests {
     }
 
     #[test]
+    fn temper_dir_counts_only_owners_at_the_head_or_a_clean_predecessor() {
+        use super::{OWNER, temper_dir_approval};
+        use crate::SignOff;
+        use jig_domain_core_vocabulary::people::Role;
+        use skein_lib::Wall;
+
+        let head = [1; 32];
+        let clean = [2; 32];
+        let other = [3; 32];
+        let at = Wall::EPOCH;
+        let review = |role, head, verdict| Reviewer { person: 7, role, head, verdict, at };
+        let approve = api::Verdict::Approve;
+        let request = api::Verdict::RequestChanges;
+        let owner = review(OWNER, head, approve);
+        let signed = SignOff { person: 7, head, at };
+        let wait = (Verdict::Wait, None);
+        let met = (Verdict::Met, None);
+        let cases = [
+            ("no review", &[][..], None, true, wait),
+            ("incomplete reviews", &[owner][..], None, false, wait),
+            ("member", &[review(Role::Member.number(), head, approve)][..], None, true, wait),
+            ("own head", &[owner][..], None, true, met),
+            ("in temper, without a forge review", &[][..], Some(signed), true, met),
+            ("clean predecessor", &[review(OWNER, clean, approve)][..], None, true, met),
+            ("unclean predecessor", &[review(OWNER, other, approve)][..], None, true, wait),
+            ("request on the head", &[review(OWNER, head, request)][..], None, true, (Verdict::Refuse, Some(head))),
+            (
+                "request on a clean predecessor",
+                &[review(OWNER, clean, request)][..],
+                None,
+                true,
+                (Verdict::Refuse, Some(clean)),
+            ),
+            ("request on an unclean predecessor", &[review(OWNER, other, request)][..], None, true, wait),
+        ];
+        for (case, reviews, signed, complete, expected) in cases {
+            assert_eq!(temper_dir_approval(head, &[clean], (reviews, signed), complete), expected, "{case}");
+        }
+    }
+
+    #[test]
     fn sign_offs_keep_exactly_the_counted_people_and_the_earliest_eight() {
         use super::{Criterion, sign_offs};
         use crate::SignOff;
