@@ -392,8 +392,6 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
             }
         }
         root::Delivery::Assigned { channel, assignment } => {
-            // Take the restored deployment id, as the forge binds it at restore.
-            engine.workers.encoding.deployment = engine.domain.deployment().id;
             engine.workers.assignment(engine.env.now, channel, *assignment, &engine.values, &mut engine.worker_inputs);
         }
         root::Delivery::ModelGiven { channel, given } => {

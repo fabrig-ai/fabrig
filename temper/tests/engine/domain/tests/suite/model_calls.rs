@@ -99,7 +99,6 @@ fn encoding() -> assignment::Encoding {
             dialect: 3,
             name: b"scripted-endpoint".as_slice().into(),
         }]))),
-        deployment: [31; 16],
         charter_bytes: assignment::WORKER_CHARTER_BYTES,
         message_bytes: usize::MAX,
         reply_bytes: 4096,

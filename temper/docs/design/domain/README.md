@@ -25,9 +25,11 @@ outputs; through it, it serves people, their agents and their forges.
   speaks jig's hub link to workers, which share the engine's process
   when standalone.
 - **Outputs put together by their owners:** an assignment is the core's
-  part with the forge's workspace and brief sections. The engine domain
-  builds smith's typed charter and the host's starting inbox from it.
-  A call's answer is the core's part with the forge's.
+  part with the forge's workspace and brief sections. The root names its
+  run from the stored deployment, task and conversation, not its attempt.
+  The engine domain builds smith's typed charter and the host's starting
+  inbox from the assignment. A call's answer is the core's part with the
+  forge's.
 - **Shared worker parts:** the engine's boundary chooses checkout starts,
   access and save destinations from its forge workspace. The service
   resolves forge references to build the shared workspace. The boundary

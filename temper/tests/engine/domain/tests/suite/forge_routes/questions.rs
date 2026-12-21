@@ -479,13 +479,16 @@ fn encode_resolution_assignment(run: &engine::Assignment) {
         context_routes: assignment::ContextRoutes::configured(&[]),
         limits: temper_protocol_worker_wire::v1::CEILINGS,
         endpoints: smith_protocol_channel::Endpoints::new(entries),
-        deployment: [0; 16],
         charter_bytes: 65_536,
         message_bytes: usize::MAX,
         reply_bytes: 1_048_576,
         forge_reads: temper_engine_smith::ForgeReadBounds::STOCK,
     };
-    assignment::down(run.clone(), &forges, &encoding, &Values::new(0, 0), CHANNEL, Time::ZERO)
+    let input = engine::Assignment {
+        identity: jig_protocol_charter::run_identity(&[0; 16], run.task, run.conversation),
+        ..run.clone()
+    };
+    assignment::down(input, &forges, &encoding, &Values::new(0, 0), CHANNEL, Time::ZERO)
         .expect("production resolution assignment encodes");
 }
 

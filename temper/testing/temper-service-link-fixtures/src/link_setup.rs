@@ -313,6 +313,7 @@ pub fn assignment_with_settings(
         task: 7,
         attempt: 2,
         conversation: 2,
+        identity: jig_protocol_charter::run_identity(&[7; 16], 7, 2),
         live: jig_domain_host::LiveAsk::NONE,
         run: Box::new(temper_engine_domain::RunCharter {
             carried_models: temper_engine_domain::CarriedModels::All,
@@ -364,7 +365,6 @@ pub fn encoding(settings: &settings::Engine) -> crate::assignment::Encoding {
         limits: wire_limits(),
         endpoints: smith_protocol_channel::Endpoints::new(entries),
         context_routes: crate::assignment::ContextRoutes::configured(&settings.jig.llm.endpoints),
-        deployment: [7; 16],
         reply_bytes: settings.jig.limits.core.call_answer_bytes,
         message_bytes: usize::try_from(
             u64::from(settings.jig.limits.core.tasks.message_bytes).min(settings.jig.limits.hub.event_bytes),

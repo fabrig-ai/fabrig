@@ -36,7 +36,7 @@ fn admitted_review(assignment: temper_engine_domain::Assignment, bound: u64) -> 
     let mut settings = fixtures::engine();
     settings.jig.limits.hub.charter_bytes = bound;
     settings.files = fixtures::worker_digests(&settings);
-    let mut workers = crate::workers::Workers::configured(&mut settings, [7; 16]).unwrap();
+    let mut workers = crate::workers::Workers::configured(&mut settings).unwrap();
     workers.configured_forges(fixtures::forge_table(&fixtures::forges()));
     assert_eq!(workers.encoding().charter_bytes, bound.min(crate::assignment::WORKER_CHARTER_BYTES));
     let event = workers

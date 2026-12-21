@@ -70,7 +70,8 @@ fn assigned(out: &Delivery, task: u64) -> bool {
     matches!(out, Delivery::Assigned { assignment, .. } if assignment.task == task)
 }
 
-fn encoded_items(run: engine::Assignment) -> Option<v1::Items> {
+fn encoded_items(mut run: engine::Assignment) -> Option<v1::Items> {
+    run.identity = jig_protocol_charter::run_identity(&[0; 16], run.task, run.conversation);
     let endpoints =
         smith_protocol_translate::Endpoints::new(List::from_boxed(Box::new([smith_protocol_translate::Endpoint {
             number: run.run.policy.model.endpoint,
@@ -81,7 +82,6 @@ fn encoded_items(run: engine::Assignment) -> Option<v1::Items> {
         context_routes: assignment::ContextRoutes::configured(&[]),
         limits: v1::CEILINGS,
         endpoints,
-        deployment: [0; 16],
         charter_bytes: assignment::WORKER_CHARTER_BYTES,
         message_bytes: usize::MAX,
         reply_bytes: 4096,

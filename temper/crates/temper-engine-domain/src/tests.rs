@@ -564,6 +564,48 @@ fn confinement_uses_the_claims_project_even_for_a_delegate() {
 }
 
 #[test]
+fn a_restored_conversation_keeps_its_run_identity_on_a_later_attempt() {
+    use core::engine::host::{Assembled, Channel, Down};
+
+    let (mut store, env) = resume::restored_start_store();
+    resume::stored_deployment(&mut store).id = [3; 16];
+    let mut config = resume_fixture::config(7);
+    config.core.deployment = [9; 16];
+    let mut domain = Domain::new(config, &env.limits).unwrap();
+    crate::step(&mut domain, &env, crate::Event::Restart { pending: false });
+    store.run(&mut domain, &env, false);
+    assert!(domain.ready());
+
+    let channel = Token::new(8);
+    for attempt in [29, 31] {
+        let mut prepared = agent_assignment(attempt);
+        prepared.task = 17;
+        prepared.conversation = 29;
+        let claim = agent_claim(prepared, Box::new([]), Box::new([]));
+        let Assembled::Run { assignment, .. } = crate::assemble::assemble(&mut domain, claim) else {
+            panic!("a prepared run")
+        };
+        let mut requests = Queue::uncapped();
+        requests.push(core::Request::Held(core::engine::Peer::Host(Channel(channel), Down::Assign(assignment))));
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        route_requests_for_test(&mut domain, &env, &mut decision, requests);
+        accept_step(&mut domain, &env, decision);
+        let delivered = step_start_fixture::settle(&mut domain, &env);
+        let [crate::Request::Worker(crate::WorkerRequest::Deliver(Delivery::Assigned { channel: to, assignment }))] =
+            delivered.as_ref()
+        else {
+            panic!("one assignment reaches the worker: {delivered:?}")
+        };
+        assert_eq!((*to, assignment.task, assignment.attempt, assignment.conversation), (channel, 17, attempt, 29));
+        assert_eq!(
+            assignment.identity,
+            [252, 129, 193, 120, 217, 168, 14, 238, 123, 174, 89, 65, 38, 144, 139, 54],
+            "attempt {attempt} keeps the stored deployment and first attempt in its identity",
+        );
+    }
+}
+
+#[test]
 fn a_conversations_prepared_text_ask_reaches_its_assignment() {
     let (mut domain, env) = resume_fixture::root();
     let mut assignment = agent_assignment(1);

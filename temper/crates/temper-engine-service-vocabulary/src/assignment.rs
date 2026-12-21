@@ -24,13 +24,12 @@ pub fn charter_bound(hub: u64, agent: Option<u64>) -> u64 {
     hub.min(agent.unwrap_or(WORKER_CHARTER_BYTES))
 }
 
-/// The checked channel limits, endpoint names and deployment identity.
+/// The checked channel limits and endpoint names.
 #[derive(Debug)]
 pub struct Encoding {
     pub limits: wire::v1::Limits,
     pub endpoints: smith_protocol_translate::Endpoints,
     pub context_routes: ContextRoutes,
-    pub deployment: [u8; 16],
     pub charter_bytes: u64,
     /// Total room for a message and its sender before Smith adds its separator.
     pub message_bytes: usize,
@@ -85,7 +84,6 @@ pub fn down(
         llm.context_reference = encoding.context_routes.reference(llm, &assignment.grants);
     }
     let charter = fitted_charter(charter, encoding)?;
-    let identity = jig_protocol_charter::run_identity(&encoding.deployment, assignment.task, assignment.conversation);
     let grants = grants(&assignment.grants);
     let filled = values.grants(&grants, now);
     let answered = recovered_answers(&assignment, encoding);
@@ -97,7 +95,7 @@ pub fn down(
                 tell_parts: false,
                 messages,
                 assignment: host::RunAssignment {
-                    identity,
+                    identity: assignment.identity,
                     live: assignment.live,
                     run: Token::new(assignment.task),
                     attempt: Token::new(assignment.attempt),
@@ -821,14 +819,13 @@ mod tests {
     }
 
     #[test]
-    fn a_run_identity_keeps_its_bytes() {
+    fn assignment_encoding_carries_the_domains_identity_verbatim() {
         use crate::tests::fixtures;
 
-        let mut encoding = fixtures::encoding(&fixtures::engine());
-        encoding.deployment = [3; 16];
+        let encoding = fixtures::encoding(&fixtures::engine());
         let mut assignment = fixtures::assignment_with(fixtures::repository(7, b"acme", b"shop"));
-        assignment.task = 17;
-        assignment.conversation = 29;
+        let identity = [42; 16];
+        assignment.identity = identity;
         let event = down(
             assignment,
             &fixtures::forge_table(&fixtures::forges()),
@@ -841,10 +838,7 @@ mod tests {
         let kit::Event::Down { down: host::LinkDown::Assign { assignment }, .. } = event else {
             panic!("assignment event")
         };
-        assert_eq!(
-            assignment.assignment.identity,
-            [252, 129, 193, 120, 217, 168, 14, 238, 123, 174, 89, 65, 38, 144, 139, 54]
-        );
+        assert_eq!(assignment.assignment.identity, identity);
     }
 
     #[test]

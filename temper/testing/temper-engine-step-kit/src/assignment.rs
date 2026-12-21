@@ -15,6 +15,7 @@ pub fn held_assignment() -> Assignment {
         task: 1,
         attempt: 1,
         conversation: 1,
+        identity: [0; 16],
         live: jig_domain_host::LiveAsk::NONE,
         charter: 1,
         run: Box::new(RunCharter {

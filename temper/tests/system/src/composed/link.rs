@@ -28,7 +28,6 @@ fn encoding(limits: &v1::Limits) -> Encoding {
         limits: *limits,
         endpoints: worker_protocol::endpoints_with_dialect(3),
         context_routes: temper_engine_service_vocabulary::assignment::ContextRoutes::configured(&[]),
-        deployment: [0; 16],
         charter_bytes: 65_536,
         message_bytes: usize::MAX,
         reply_bytes: 1_048_576,
@@ -40,8 +39,13 @@ fn encoding(limits: &v1::Limits) -> Encoding {
 #[must_use]
 pub fn assignment(assignment: &engine::Assignment, forge: settings::Forge) -> (host::Assignment, wire::Workspace) {
     let forges = forges(forge);
+    // This fake link uses a fixed deployment for run names, independent of the world's store.
+    let input = engine::Assignment {
+        identity: jig_protocol_charter::run_identity(&[0; 16], assignment.task, assignment.conversation),
+        ..assignment.clone()
+    };
     let event = temper_engine_service_vocabulary::assignment::down(
-        assignment.clone(),
+        input,
         &forges,
         &encoding(&v1::CEILINGS),
         &temper_engine_service_vocabulary::values::Values::new(0, 0),
