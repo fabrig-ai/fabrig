@@ -109,6 +109,7 @@ impl engine::Engine {
         core.jobs.clone_from(&workers.jobs);
         let places = crate::places::Places::new(&settings);
         let config = temper_engine_domain::Config {
+            charter_bindings: settings::charter_bindings(&settings.jig),
             host_part: settings.host_part,
             kinds_stock: temper_engine_service_stock::stock::with_welcome(
                 settings.kinds_stock,

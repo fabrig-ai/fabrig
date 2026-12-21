@@ -65,10 +65,7 @@ pub fn down(
     };
     let mut charter = root::charter::build(&assignment);
     let messages = root::charter::messages(assignment.task, &assignment.messages, limits.message_bytes);
-    charter.llm.context_reference = encoding.context_routes.reference(&charter.llm, &assignment.grants);
-    for llm in &mut charter.models {
-        llm.context_reference = encoding.context_routes.reference(llm, &assignment.grants);
-    }
+    bind_context(&mut charter, &encoding.context_routes, &assignment.grants);
     let charter = fitted_charter(charter, encoding, limits.charter_bytes)?;
     let grants = grants(&assignment.grants);
     let filled = values.grants(&grants, now);
@@ -149,6 +146,13 @@ pub fn job_down(
         parts,
         values,
     })
+}
+
+fn bind_context(charter: &mut smith_domain_run::Charter, routes: &ContextRoutes, grants: &[Grant]) {
+    charter.llm.context_reference = routes.reference(&charter.llm, grants);
+    for llm in &mut charter.models {
+        llm.context_reference = routes.reference(llm, grants);
+    }
 }
 
 // The wire's section framing is two u32 lengths; a decoded Section owns two
@@ -322,6 +326,9 @@ fn answered(calls: &[core::Settled]) -> Box<[host::AnsweredCall]> {
     }
     answered.into_boxed()
 }
+
+#[cfg(test)]
+mod fit_tests;
 
 #[cfg(test)]
 mod tests {

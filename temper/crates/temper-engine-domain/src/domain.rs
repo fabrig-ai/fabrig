@@ -62,6 +62,7 @@ pub(crate) struct AdoptionRestore {
 pub struct Domain {
     /// Keep the measured table out of line so moving the root carries only its handle.
     pub(crate) host_part: Box<crate::room::HostPart>,
+    pub(crate) charter_bindings: crate::charter_fit::Bindings,
     pub(crate) stock_model_limits: crate::room::ModelLimits,
     revision: u64,
     held_bytes: u64,
@@ -626,6 +627,12 @@ impl Domain {
         rehearsal.take_later_changes()
     }
 
+    /// The checked size facts available before binding an assignment.
+    #[must_use]
+    pub const fn charter_bindings(&self) -> &crate::charter_fit::Bindings {
+        &self.charter_bindings
+    }
+
     /// Allocate the root and fixed child room from shell-supplied configuration and validated
     /// cross-child limits. Checks bounded authority/bootstrap configuration; issues no request.
     /// Startup pages/account setup begin only on `Event::Restart`.
@@ -638,6 +645,7 @@ impl Domain {
             forge,
             root_config,
             host_part,
+            charter_bindings,
             period_span,
             playground_policy,
             playground_endpoint,
@@ -651,6 +659,7 @@ impl Domain {
         Ok(Domain {
             rehearsal: None,
             host_part: Box::new(host_part),
+            charter_bindings,
             stock_model_limits: crate::room::ModelLimits {
                 alternatives: limits.settings.alternatives,
                 run_bytes: limits.journal.run_bytes,

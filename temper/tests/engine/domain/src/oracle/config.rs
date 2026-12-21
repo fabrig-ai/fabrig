@@ -16,6 +16,7 @@ pub fn copy(config: &engine::Config) -> engine::Config {
     let c = &config.core;
     let s = &c.settings;
     engine::Config {
+        charter_bindings: config.charter_bindings.clone(),
         host_part: config.host_part,
         kinds_stock: config.kinds_stock.clone(),
         period_span: config.period_span,

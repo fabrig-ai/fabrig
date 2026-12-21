@@ -263,7 +263,13 @@ macro_rules! start_fixture {
             }
 
             pub fn config_with_project_room(seed: u64, projects: u32) -> engine::Config {
+                use engine::charter_fit::{Bindings, ContextRoutes, EndpointSize};
+
                 engine::Config {
+                    charter_bindings: Bindings {
+                        endpoints: Box::new([EndpointSize { number: 1, dialect: 3, name_bytes: 8 }]),
+                        context_routes: ContextRoutes::NONE,
+                    },
                     host_part: engine::room::HostPart { allowance: u64::MAX, ..engine::room::HostPart::EMPTY },
                     kinds_stock: engine::landing_stock(&[], &skein_lib::Map::with_capacity(0), 1, 4),
                     period_span: Duration::from_secs(7 * 24 * 60 * 60),

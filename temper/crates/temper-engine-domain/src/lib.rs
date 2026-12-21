@@ -10,6 +10,7 @@ mod admission;
 mod archive;
 mod assemble;
 mod boundary;
+pub mod charter_fit;
 use temper_engine_domain_boundary::budget;
 mod changes_from;
 pub mod charter;

@@ -15,6 +15,7 @@ use temper_engine_service_vocabulary::assignment;
 const CHANNEL: Token = Token::new(7);
 const NAME: &[u8] = b"research";
 const CALL: &[u8] = b"start-research";
+const ENDPOINT_NAME: &[u8] = b"scripted-endpoint";
 const RESEARCH: u32 = 2;
 const SEED: u64 = 191;
 // The two models leave room for their declarations while one maximum-cost
@@ -28,6 +29,8 @@ const WITHDRAWN: &[u8] = b"model research is no longer offered";
 
 fn config() -> engine::Config {
     let mut config = walking::config(SEED);
+    config.charter_bindings.endpoints[0].name_bytes =
+        u32::try_from(ENDPOINT_NAME.len()).expect("fixture endpoint name fits u32");
     let main = core::Model { window: MAIN_WINDOW, price_unit: PRICE_UNIT, ..config.core.settings.models[0].clone() };
     config.core.defaults.charters[0].policy.model = main.clone();
     let research = core::Model {
@@ -97,7 +100,7 @@ fn encoding() -> assignment::Encoding {
         endpoints: Endpoints::new(List::from_boxed(Box::new([smith_protocol_translate::Endpoint {
             number: 1,
             dialect: 3,
-            name: b"scripted-endpoint".as_slice().into(),
+            name: ENDPOINT_NAME.into(),
         }]))),
     }
 }

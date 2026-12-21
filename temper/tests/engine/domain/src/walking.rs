@@ -311,6 +311,8 @@ fn authority_rules(ceiling: authority::Authority) -> authority::Rules {
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "the story constructs the whole engine configuration and worker settings")]
 pub fn config(seed: u64) -> engine::Config {
+    use engine::charter_fit::{Bindings, ContextRoutes, EndpointSize};
+
     let ceiling = authority_value(1000, Box::new([authority::Executor::Charter(1)]));
     let rules = authority_rules(ceiling.clone());
     // Check the same fixture bounds without allocating a discarded live policy table.
@@ -330,6 +332,10 @@ pub fn config(seed: u64) -> engine::Config {
         requirements: Box::new([]),
     };
     engine::Config {
+        charter_bindings: Bindings {
+            endpoints: Box::new([EndpointSize { number: 1, dialect: 3, name_bytes: 8 }]),
+            context_routes: ContextRoutes::NONE,
+        },
         host_part: temper_engine_domain::room::HostPart {
             allowance: u64::MAX,
             ..temper_engine_domain::room::HostPart::EMPTY

@@ -396,6 +396,7 @@ impl AskingChat {
         limits.loads.reply_bytes = 2_097_152;
         limits.loads.read_bytes = 2_097_152;
         let config = engine::Config {
+            charter_bindings: crate::settings::charter_bindings(&setup.jig),
             host_part: temper_engine_domain::room::HostPart {
                 allowance: u64::MAX,
                 ..temper_engine_domain::room::HostPart::EMPTY

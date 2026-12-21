@@ -45,7 +45,8 @@ and [a repository's `.temper/`](temper-dir/README.md).
   agent process: smith's agent over its direct backend or a program's
   (Claude Code). The engine's protocol layer resolves model bindings,
   fits and encodes the domain's typed charter, and translates host calls
-  and their answers.
+  and their answers. It keeps the configured endpoint names; the domain's
+  fitter needs only their sizes and which display references can be filled.
 - **Frozen wires, kept stores.** Each wire's version is frozen once a
   build ships it; a mismatch costs no task. A stored family changes by
   defaults, former names and jobs, never a version move, and older

@@ -360,6 +360,7 @@ fn completed_root(
     let store = memory_store_for(&limits, &settings.jig.limits.store, &core.settings.models);
     let (forge, identities) = crate::forge::config(&settings, seeds.deployment);
     let config = root::Config {
+        charter_bindings: settings::charter_bindings(&settings.jig),
         host_part: settings.host_part,
         period_span: settings.period_span,
         core,

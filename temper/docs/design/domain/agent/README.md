@@ -41,7 +41,8 @@ those agents do.
   allowance. The engine fits the brief to what the rest leaves, cutting
   sections with a line saying so, and refuses a charter whose fixed part
   alone doesn't fit, naming what didn't, at start and at every entrance
-  that changes settings.
+  that changes settings. Exact fitting counts both Smith's ownership and
+  the size of the bound encoding, using only the selected models' bindings.
 - **Delivery is a push.** smith's `deliver` and `finish` with a change are
   the worker's push of exactly the checked tree, never forced; a `save` is
   the same push unchecked. A goal's design delivery goes straight to its
@@ -62,7 +63,9 @@ those agents do.
 
 - The engine domain builds smith's typed charter and the starting inbox.
   Its host-tool definitions also describe the protocol's tool contract;
-  smith interprets no temper vocabulary.
+  smith interprets no temper vocabulary. The engine domain can fit the
+  typed charter without encoding or binding it. The worker fits its own
+  prepared start to its receiving limits.
 - The engine never reads a repository and is the only client of the
   store and the forge; the agent acts on the world only through its
   worker's push and host tools.
@@ -128,8 +131,9 @@ those agents do.
   `temper-protocol-temper-dir` reads a project's charter files.
 - `temper-engine-service-stock`: the stock's charters, templates, run
   names and kind marks; texts in `charters/` and `src/stock/`.
-- `temper-engine-domain-room`: a charter's room, admission and refusals;
-  `temper-protocol-brief` fits a brief to it.
+- `temper-engine-domain-room`: settings admission and refusal costs;
+  `temper-engine-domain`'s `charter_fit` measures the selected bindings
+  and fits the unresolved charter. `temper-protocol-brief` cuts sections.
 - `temper-engine-domain-see`: `see`'s addresses, read plans and answers.
 - `temper-engine-domain`'s routes (`see`, `remember`, `document`, the
   project charters' set) and `temper-engine-domain-translate`.

@@ -88,6 +88,7 @@ fn generated_with_test(test: Option<&[u8]>) -> (engine::Config, engine::Limits) 
     let forges = Box::new([]);
     (
         engine::Config {
+            charter_bindings: settings::charter_bindings(&settings.jig),
             host_part: temper_engine_domain::room::HostPart {
                 allowance: u64::MAX,
                 ..temper_engine_domain::room::HostPart::EMPTY
