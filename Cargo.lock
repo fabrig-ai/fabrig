@@ -7664,6 +7664,7 @@ dependencies = [
  "temper-engine-domain-ways",
  "temper-engine-forge-world",
  "temper-engine-service-vocabulary",
+ "temper-engine-step-kit",
  "temper-protocol-member-message",
  "temper-protocol-reaches",
  "temper-protocol-temper-dir",

@@ -3,40 +3,7 @@ use super::*;
 use temper_engine_domain_forge_change::{State, Way};
 
 const TICKS: u32 = 1000;
-const PRODUCER_SPEND: u64 = 60; // One producer's run reserve in this world.
 const CHANNEL: Token = Token::new(7);
-const FOLLOWS: &[u8] = b"3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-
-// Only the forge may attach follow provenance. A model's batch must not invent it.
-fn make(world: &mut World, requester: &engine::Assignment, template: u64) -> Option<u64> {
-    let source = live_task(world, template);
-    let mut delegate = temper_engine_domain_world::fixtures::report_delegate(
-        b"Port the source landing",
-        Box::new([engine::Dependency::Existing(template)]),
-    );
-    delegate.executor = source.executor();
-    delegate.spec.parameters.clone_from(&source.spec.parameters);
-    let mut parameters = delegate.spec.parameters.into_vec();
-    parameters.push(tasks::Parameter::Bytes { name: 18, value: FOLLOWS.into() });
-    delegate.spec.parameters = parameters.into_boxed_slice();
-    delegate.contract = tasks::Contract::Change {
-        connector: 0,
-        kind: 1,
-        words: world.env.limits.tasks.result_bytes,
-        choices: Box::new([]),
-    };
-    delegate.authority = source.authority.clone();
-    delegate.authority.budget.spend = PRODUCER_SPEND;
-    delegate.authority.delegation.tasks = 1;
-    delegate.authority.delegation.depth = 1;
-    let answers = world.answers.len();
-    questions::call(world, requester, 110, engine::Tool::Delegate { batch: Box::new([delegate]) });
-    if world.answers.len() == answers {
-        return None;
-    }
-    let Some(engine::CallAnswer::Delegated(made)) = world.answers.last() else { panic!("delegate answered") };
-    Some(made[0].task)
-}
 
 fn next_producer(world: &mut World, change: u64) -> engine::Assignment {
     for _ in 0..TICKS {
@@ -94,16 +61,6 @@ fn ordinary_changes_still_start_early_without_a_follow_parameter() {
         engine::ForgeStart::Merged { branch, heads: Box::new([translate::commit(head)]) }
     );
     early_start::stop(&mut world, &requester);
-}
-#[test]
-fn a_model_cannot_delegate_a_follow_change_for_an_absent_follow_queue() {
-    let (mut world, requester) = questions::plan_world(None);
-    let first = questions::make_change(&mut world, &requester, 109);
-    next_producer(&mut world, first);
-    assert_eq!(make(&mut world, &requester, first), None);
-    let error = &world.call_errors.last().expect("follow refused").text;
-    assert!(error.starts_with(b"follows: aaaaaaaaaaaa") && error.ends_with(b"the follow has no queue"));
-    world.close();
 }
 #[test]
 #[expect(

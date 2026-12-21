@@ -147,3 +147,81 @@ pub fn words(number: u32, parts: &[&[u8]]) -> Box<[u8]> {
     }
     words.into_boxed()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jig_domain_contract::settings::rules as a;
+    use skein_forge::api::Repository;
+    use skein_lib::{Env, List, Queue, Time, Wall};
+    use temper_client_protocol_wire::v1 as w;
+    use temper_engine_domain_forge as forge;
+    use temper_engine_step_kit::temper_dir;
+
+    #[test]
+    fn a_follow_requires_context_adoption_in_its_own_project() {
+        const PROJECT: u32 = 2;
+        const SOURCE_PROJECT: u32 = 1;
+        const FOLLOW: u32 = 1;
+        const SOURCE: Repository = Repository { forge: 1, repository: 3 };
+        const TARGET: Repository = Repository { forge: 1, repository: 4 };
+        const REFUSAL: &[u8] = b"follow 1: its source 1/3 is not adopted by project 2 as context";
+        let limits = temper_engine_forge_world::LIMITS;
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        let config = forge::Config { push: None, namespace: b"root".as_slice().into(), writers: Box::new([]) };
+        let mut forge = forge::Domain::new(&limits, 7, config, &[], &[], false).expect("bounded connector");
+        forge.restore_begin(env.wall);
+        for repository in [
+            temper_dir::repository(SOURCE_PROJECT, true, SOURCE.repository, b"vsr"),
+            temper_dir::repository(PROJECT, true, TARGET.repository, b"vsr-rs"),
+        ] {
+            let record = forge::Stored::Repository(repository);
+            forge::step(&mut forge, &env, forge::Event::Restore { record }, &mut Queue::uncapped());
+        }
+        let facts = Facts::rules_only(
+            1,
+            a::Rules {
+                ceiling: a::Authority {
+                    tools: a::Tools(0),
+                    models: a::Models::Named(0),
+                    grants: Box::new([]),
+                    delegation: a::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
+                    budget: a::Budget { spend: 20, deadline: None },
+                    notes: a::Scopes(0),
+                    note_resources: Box::new([]),
+                },
+                period_spend: 20,
+                minimum_run_spend: 0,
+                maximum_run_spend: 20,
+                implies: a::Implies::new(Box::new([]), 0).expect("no kind implications"),
+                requirements: Box::new([]),
+            },
+        );
+        let follow = settings::follow_from(w::Follow {
+            source: w::FollowSource {
+                repository: w::FollowRepository { forge: SOURCE.forge, repository: SOURCE.repository },
+                branch: b"main".as_slice().into(),
+                paths: List::with_capacity(0),
+            },
+            target: w::FollowTarget {
+                repository: w::FollowRepository { forge: TARGET.forge, repository: TARGET.repository },
+                branch: b"main".as_slice().into(),
+            },
+            owner: w::FollowOwner::Task(w::FollowOwnerTask { task: 10 }),
+            start: w::FollowStart::Owner,
+            way: None,
+            verification: w::FollowCheck {
+                workflow: b"test.yml".as_slice().into(),
+                artifact: b"results".as_slice().into(),
+                format: w::FollowFormat::Lines,
+            },
+        });
+        let asked = settings::Asked {
+            kind: 12,
+            scope: PROJECT,
+            number: FOLLOW,
+            edit: settings::Edit::Set(settings::SizedValue { size: 128, value: settings::Value::Follow(follow) }),
+        };
+        assert_eq!(refusal(&facts, &forge, &asked, true).as_deref(), Some(REFUSAL));
+    }
+}

@@ -4,6 +4,9 @@ use forge::follows::FollowAct;
 use jig_domain_contract::ops::{Amending, Op};
 use skein_forge::api::Commit;
 
+#[cfg(test)]
+mod tests;
+
 pub(super) fn apply(
     forge: &forge::Domain,
     env: &Env<Limits>,

@@ -5128,46 +5128,35 @@ fn a_follow_entry_keeps_the_account_from_its_changes_held_notice() {
 fn follow_parameter_admission_names_missing_wrong_requester_and_live_commits() {
     use super::forge;
     let (mut domain, env, context) = change_start_fixture();
-    follow_fixture(&mut domain, &env, context.project, &[SHA1, SHA256]);
     let follows = forge::ChangeFollows { follow: 3, commits: Box::new([SHA1]) };
     let missing = forge::ChangeFollows { follow: 3, commits: Box::new([[0x11; 32]]) };
-    let words = temper_engine_domain_procedures::follow::check(
-        &domain.forge,
-        context.project,
-        tasks::Party::Task(33),
-        &missing,
-        None,
-        &[],
-    )
-    .unwrap_err();
-    assert!(words.starts_with(b"follows: 111111111111") && words.ends_with(b"the follow's queue lacks this commit"));
-    let words = temper_engine_domain_procedures::follow::check(
-        &domain.forge,
-        context.project,
-        tasks::Party::Task(34),
-        &follows,
-        None,
-        &[],
-    )
-    .unwrap_err();
-    assert!(words.starts_with(b"follows: abcdef012345") && words.ends_with(b"the requester is not that follow's task"));
-    let mut change = change_row(None);
-    change.task = context.task;
-    change.repository = skein_forge::api::Repository { forge: 1, repository: 1 };
-    change.follows = Some(follows.clone());
-    restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(change)));
-    let words = temper_engine_domain_procedures::follow::check(
-        &domain.forge,
-        context.project,
-        tasks::Party::Task(33),
-        &follows,
-        None,
-        &[],
-    )
-    .unwrap_err();
-    assert!(
-        words.starts_with(b"follows: abcdef012345") && words.ends_with(b"another live follow change names this commit")
-    );
+    for (queue, live, requester, requested, prefix, reason) in [
+        (false, false, 33, &follows, b"follows: abcdef012345", b": the follow has no queue".as_slice()),
+        (true, false, 33, &missing, b"follows: 111111111111", b": the follow's queue lacks this commit"),
+        (true, false, 34, &follows, b"follows: abcdef012345", b": the requester is not that follow's task"),
+        (true, true, 33, &follows, b"follows: abcdef012345", b": another live follow change names this commit"),
+    ] {
+        if queue && domain.forge.follow_row(context.project, follows.follow).is_none() {
+            follow_fixture(&mut domain, &env, context.project, &[SHA1, SHA256]);
+        }
+        if live {
+            let mut change = change_row(None);
+            change.task = context.task;
+            change.repository = skein_forge::api::Repository { forge: 1, repository: 1 };
+            change.follows = Some(follows.clone());
+            restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(change)));
+        }
+        let words = temper_engine_domain_procedures::follow::check(
+            &domain.forge,
+            context.project,
+            tasks::Party::Task(requester),
+            requested,
+            None,
+            &[],
+        )
+        .expect_err("follow provenance refused");
+        assert!(words.starts_with(prefix) && words.ends_with(reason), "{words:?}");
+    }
     assert_eq!(
         temper_engine_domain_procedures::follow::check(
             &domain.forge,
