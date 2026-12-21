@@ -247,11 +247,12 @@ impl Workers {
         now: Time,
         channel: Token,
         value: root::Assignment,
+        limits: root::AssignmentLimits,
         values: &Values,
         events: &mut Queue<root::Event>,
     ) {
         let (task, attempt) = (value.task, value.attempt);
-        match self.encoded_assignment(now, channel, value, values) {
+        match self.encoded_assignment(now, channel, value, limits, values) {
             Ok(event) => self.down(now, event, events),
             Err(reason) => events.push(root::Event::Worker(root::WorkerInput::Link {
                 channel,
@@ -282,9 +283,10 @@ impl Workers {
         now: Time,
         channel: Token,
         value: root::Assignment,
+        limits: root::AssignmentLimits,
         values: &Values,
     ) -> Result<kit::Event, kit::Unencoded> {
-        crate::assignment::down(value, &self.forges, &self.encoding, values, channel, now)
+        crate::assignment::down(value, &self.forges, &self.encoding, limits, values, channel, now)
     }
     pub fn send(
         &mut self,
@@ -711,17 +713,6 @@ impl Workers {
                 limits: crate::translate::limits(&settings.limits).ok_or(kit::host::invalid(What::Bound))?,
                 endpoints: smith_protocol_translate::Endpoints::new(endpoints),
                 context_routes: crate::assignment::ContextRoutes::configured(&settings.jig.llm.endpoints),
-                reply_bytes: settings.jig.limits.core.call_answer_bytes,
-                message_bytes: skein_lib::usize_of(settings.jig.limits.core.tasks.message_bytes)
-                    .min(usize::try_from(settings.jig.limits.hub.event_bytes).unwrap_or(usize::MAX)),
-                forge_reads: temper_engine_smith::ForgeReadBounds {
-                    rows: settings.limits.forge.client.rows,
-                    answer_bytes: settings.limits.forge.client.answer_bytes,
-                },
-                charter_bytes: crate::assignment::charter_bound(
-                    settings.jig.limits.hub.charter_bytes,
-                    settings.agent_charter_bytes,
-                ),
             },
             Box::new([]),
             &settings.limits,

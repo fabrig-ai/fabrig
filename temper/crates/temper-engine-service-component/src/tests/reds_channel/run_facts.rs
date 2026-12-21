@@ -33,7 +33,10 @@ impl Stand {
         let (service, assignment) = fixtures::claimed_chat_on(CONNECTION);
         let (task, attempt) = (assignment.task, assignment.attempt);
         let engine = service.engine.as_ref().unwrap();
-        let assign = engine.workers.encoded_assignment(Time::ZERO, CONNECTION, assignment, &engine.values).unwrap();
+        let assign = engine
+            .workers
+            .encoded_assignment(Time::ZERO, CONNECTION, assignment, engine.env.limits.assignment, &engine.values)
+            .unwrap();
         let mut channel = Channel::new();
         channel.engine.down(Time::ZERO, assign, &mut channel.engine_out);
         channel.settle();

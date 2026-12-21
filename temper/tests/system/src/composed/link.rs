@@ -28,10 +28,6 @@ fn encoding(limits: &v1::Limits) -> Encoding {
         limits: *limits,
         endpoints: worker_protocol::endpoints_with_dialect(3),
         context_routes: temper_engine_service_vocabulary::assignment::ContextRoutes::configured(&[]),
-        charter_bytes: 65_536,
-        message_bytes: usize::MAX,
-        reply_bytes: 1_048_576,
-        forge_reads: temper_engine_smith::ForgeReadBounds::STOCK,
     }
 }
 
@@ -48,6 +44,13 @@ pub fn assignment(assignment: &engine::Assignment, forge: settings::Forge) -> (h
         input,
         &forges,
         &encoding(&v1::CEILINGS),
+        engine::AssignmentLimits {
+            charter_bytes: 65_536,
+            message_bytes: usize::MAX,
+            reply_bytes: 1_048_576,
+            forge_rows: temper_engine_smith::ForgeReadBounds::STOCK.rows,
+            forge_answer_bytes: temper_engine_smith::ForgeReadBounds::STOCK.answer_bytes,
+        },
         &temper_engine_service_vocabulary::values::Values::new(0, 0),
         Token::new(7),
         skein_lib::Time::ZERO,

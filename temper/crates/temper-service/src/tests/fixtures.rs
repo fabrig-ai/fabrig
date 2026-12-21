@@ -264,8 +264,8 @@ pub fn worker_digests(_settings: &settings::Engine) -> settings::Files {
 }
 
 pub use link_setup::{
-    DIALECT, ENGINE, assignment_with_settings, encoding, forges, parse_engine, parse_engine_over, repository,
-    small_model, wire_limits, worker_runtime,
+    DIALECT, ENGINE, assignment_limits, assignment_with_settings, encoding, forges, parse_engine, parse_engine_over,
+    repository, small_model, wire_limits, worker_runtime,
 };
 /// The link fixtures' typed settings, with the binary's owner texts taken from the domain world's kit: it
 /// prepares them once a process for the stores it opens, so a test that reaches both pays for one set.

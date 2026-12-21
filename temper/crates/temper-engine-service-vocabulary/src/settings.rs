@@ -188,7 +188,7 @@ pub fn host_part(engine: &jig_protocol_config::Engine, agent: Option<&Agent>) ->
     };
     temper_engine_smith::room::host_part(
         limits,
-        crate::assignment::charter_bound(engine.limits.hub.charter_bytes, allowance),
+        crate::limits::charter_bound(engine.limits.hub.charter_bytes, allowance),
         &charter_endpoints(engine),
         &engine.limits.core.brief_core_budgets,
     )

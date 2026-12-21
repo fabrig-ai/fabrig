@@ -22,6 +22,19 @@ pub const FACTS: u32 = 32;
 /// protocol-rendered turn shares this bound.
 pub const TRANSCRIPT_TAIL_BYTES: u32 = 2048;
 
+/// Effective carrier bounds for an agent assignment.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct AssignmentLimits {
+    /// Both Smith's owned charter and its encoded form must fit.
+    pub charter_bytes: u64,
+    /// A message and its sender, before Smith adds its separator.
+    pub message_bytes: usize,
+    /// Canonical host feedback for recovered answers, including the tool name.
+    pub reply_bytes: u32,
+    pub forge_rows: u32,
+    pub forge_answer_bytes: u32,
+}
+
 /// Root bounds, taken at startup or as settings take effect.
 /// `valid` checks child limits, edges and payload capacities.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -45,6 +58,8 @@ pub struct Limits {
     pub transcript_memory: u64,
     /// Per-commit store edges, payload byte bounds and journal admission counts.
     pub journal: JournalLimits,
+    /// Assignment bounds, independent of stored run-policy and local reply sizes.
+    pub assignment: AssignmentLimits,
     /// Paged store reads; every startup page must fit whole.
     pub loads: loads::Limits,
     /// Authentic task/funding room, also bounding root current-claim proof slots; transport

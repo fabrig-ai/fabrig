@@ -78,8 +78,9 @@ fn generated_with_test(test: Option<&[u8]>) -> (engine::Config, engine::Limits) 
         landing_held: false,
         limits: parsed.application.limits,
     };
-    let limits = super::engine_limits(&mut settings.jig.limits, &settings.limits, settings.jig.memory)
-        .expect("unchanged effective limits");
+    let limits =
+        temper_engine_service::startup::engine_limits(&mut settings.jig.limits, &settings.limits, settings.jig.memory)
+            .expect("unchanged effective limits");
     settings.kinds = crate::stock::kinds(&limits, *settings.jig.connectors.first().unwrap());
     let seeds = fixtures::seeds();
     let core = config::core(&settings.jig, seeds.deployment, seeds.seed);

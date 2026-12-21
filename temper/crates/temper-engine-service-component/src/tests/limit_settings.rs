@@ -447,6 +447,8 @@ fn a_written_store_resolves_both_kinds_before_a_restarted_engine_restores() {
     let state = store.resolve_settings(input, None).unwrap();
     assert!(state.jig.is_empty() && state.temper.is_empty(), "defaults are not changes");
     assert_eq!(state.in_force.temper.live_goals, 40);
+    let forge_rows = state.in_force.root.forge.client.rows + 1;
+    let reply_bytes = state.in_force.root.call_answer_bytes;
     let mut service = build(store, state);
     fixtures::restart(&mut service);
     save(
@@ -454,6 +456,7 @@ fn a_written_store_resolves_both_kinds_before_a_restarted_engine_restores() {
         Box::new([item(b"tasks.tasks", 1024), item(b"waits.news_ms", NEWS_MS)]),
         Box::new([
             item(b"forge.client.entries", 16),
+            item(b"forge.client.rows", u64::from(forge_rows)),
             item(b"forge.entries", 16),
             item(b"forge.gone", 1),
             item(b"live_goals", 20),
@@ -468,11 +471,20 @@ fn a_written_store_resolves_both_kinds_before_a_restarted_engine_restores() {
     assert_eq!(state.in_force.temper.forge.entries, 16);
     assert_eq!(state.in_force.left_out.len(), 1);
     assert_eq!(state.in_force.left_out.get(0).unwrap().name.as_ref(), b"forge.gone");
+    let allowances = temper_engine_domain::AssignmentLimits {
+        charter_bytes: 65_536,
+        message_bytes: usize::try_from(state.in_force.jig.hub.event_bytes).unwrap(),
+        reply_bytes,
+        forge_rows,
+        forge_answer_bytes: state.in_force.root.forge.client.answer_bytes,
+    };
+    assert_eq!(state.in_force.root.assignment, allowances);
     assert_eq!(store.opening_limits().store, stock.store);
     let mut service = build(store, state);
     fixtures::restart(&mut service);
     assert_eq!(service.engine.as_ref().unwrap().limits().tasks.tasks, 1024);
     assert_eq!(service.engine.as_ref().unwrap().limits().forge.entries, 16);
+    assert_eq!(service.engine.as_ref().unwrap().limits().assignment, allowances);
     let limits = temper_engine_domain::core_limits(service.engine.as_ref().unwrap().limits());
     assert_eq!(limits.waits.news.as_millis(), NEWS_MS);
     save(

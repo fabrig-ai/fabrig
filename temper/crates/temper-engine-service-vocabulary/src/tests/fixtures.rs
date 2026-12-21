@@ -373,6 +373,10 @@ pub fn assignment_with_settings(
     }
 }
 
+pub fn assignment_limits(settings: &settings::Engine) -> temper_engine_domain::AssignmentLimits {
+    limits::assignment(&settings.jig.limits, &settings.limits, settings.agent_charter_bytes)
+}
+
 pub fn encoding(settings: &settings::Engine) -> crate::assignment::Encoding {
     let mut entries = skein_lib::List::with_capacity(u32::try_from(settings.jig.llm.endpoints.len()).unwrap());
     for endpoint in &settings.jig.llm.endpoints {
@@ -388,17 +392,6 @@ pub fn encoding(settings: &settings::Engine) -> crate::assignment::Encoding {
         limits: wire_limits(),
         endpoints: smith_protocol_channel::Endpoints::new(entries),
         context_routes: crate::assignment::ContextRoutes::configured(&settings.jig.llm.endpoints),
-        reply_bytes: settings.jig.limits.core.call_answer_bytes,
-        message_bytes: skein_lib::usize_of(settings.jig.limits.core.tasks.message_bytes)
-            .min(usize::try_from(settings.jig.limits.hub.event_bytes).unwrap_or(usize::MAX)),
-        forge_reads: temper_engine_smith::ForgeReadBounds {
-            rows: settings.limits.forge.client.rows,
-            answer_bytes: settings.limits.forge.client.answer_bytes,
-        },
-        charter_bytes: crate::assignment::charter_bound(
-            settings.jig.limits.hub.charter_bytes,
-            settings.agent_charter_bytes,
-        ),
     }
 }
 

@@ -99,10 +99,6 @@ fn encoding() -> assignment::Encoding {
             dialect: 3,
             name: b"scripted-endpoint".as_slice().into(),
         }]))),
-        charter_bytes: assignment::WORKER_CHARTER_BYTES,
-        message_bytes: usize::MAX,
-        reply_bytes: 4096,
-        forge_reads: temper_engine_smith::ForgeReadBounds::STOCK,
     }
 }
 

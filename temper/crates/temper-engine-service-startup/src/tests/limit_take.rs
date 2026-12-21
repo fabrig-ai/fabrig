@@ -146,6 +146,32 @@ fn an_invalid_live_mix_takes_nothing() {
 }
 
 #[test]
+fn a_live_event_cap_keeps_the_opening_message_allowance_until_restart() {
+    let inputs = inputs();
+    let stock = forced(&inputs, &[]);
+    let event = stock.jig.hub.event_bytes;
+    let event_raise = item(b"hub.event_bytes", event + 1);
+    let only_event = startup::resolve_limits(&inputs, ::core::slice::from_ref(&event_raise), &[]).unwrap();
+    let task_message = stock.jig.core.tasks.message_bytes;
+    assert!(u64::from(task_message) < only_event.jig.hub.event_bytes);
+    assert_eq!(only_event.root.assignment.message_bytes, skein_lib::usize_of(task_message));
+
+    let taken = [item(b"tasks.message_bytes", event + 2)];
+    let in_force = startup::resolve_limits(&inputs, &taken, &[]).unwrap();
+    let durable = [event_raise, item(b"tasks.message_bytes", event + 3)];
+    let next = startup::take(&inputs, &in_force, (&taken, &[]), (&durable, &[]), false).unwrap();
+    assert!(next.worker_live);
+    assert_eq!(next.next.jig.hub.event_bytes, event + 1);
+    assert_eq!(u64::from(next.next.jig.core.tasks.message_bytes), event + 2);
+    let initial_message = usize::try_from(event).unwrap();
+    assert_eq!(in_force.root.assignment.message_bytes, initial_message);
+    assert_eq!(next.next.root.assignment.message_bytes, initial_message);
+
+    let restarted = startup::resolve_limits(&inputs, &durable, &[]).unwrap();
+    assert_eq!(restarted.root.assignment.message_bytes, initial_message + 1);
+}
+
+#[test]
 fn limits_held_never_takes_a_raise() {
     let inputs = inputs();
     let start = lowered();

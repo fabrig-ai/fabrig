@@ -211,8 +211,17 @@ pub fn engine_limits(
     own: &crate::limits::Limits,
     _memory_bytes: Option<u64>,
 ) -> Result<temper_engine_domain::Limits, Problems> {
+    engine_limits_with_agent(jig, own, None)
+}
+
+/// Check the root's limits with the local agent's charter allowance, if known.
+pub fn engine_limits_with_agent(
+    jig: &mut config::Limits,
+    own: &crate::limits::Limits,
+    agent_charter_bytes: Option<u64>,
+) -> Result<temper_engine_domain::Limits, Problems> {
     jig.clients.wire.keyed_value_some = crate::limits::client_value_bytes(jig, own);
-    let root = crate::limits::engine_candidate(jig, own);
+    let root = crate::limits::engine_candidate_with_agent(jig, own, agent_charter_bytes);
     let mut problems = Problems::empty();
     checks::call_answer(Path::root().member(b"engine"), jig.core.call_answer_bytes, &mut problems);
     checks::engine_envelope(&root, &mut problems);
@@ -1113,7 +1122,7 @@ fn checked_start_limits(
         limits: parsed.application.limits,
         store_limits: Some(store_limits),
     };
-    let root = engine_limits(&mut engine.jig.limits, &engine.limits, engine.jig.memory)?;
+    let root = engine_limits_with_agent(&mut engine.jig.limits, &engine.limits, engine.agent_charter_bytes)?;
     if let Some(&connector) = core.connectors.first() {
         engine.kinds = crate::stock::kinds(&root, connector);
     }

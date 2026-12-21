@@ -493,9 +493,16 @@ fn documents_assignment_reaches_the_worker_with_every_member() {
         if writable && start.is_none() {
             run.workspace.repositories = Box::new([]);
         }
-        let Event::Down { down: LinkDown::Assign { assignment }, parts, .. } =
-            crate::assignment::down(run, &forges, &encoding, &values, Token::new(43), Time::ZERO).unwrap()
-        else {
+        let Event::Down { down: LinkDown::Assign { assignment }, parts, .. } = crate::assignment::down(
+            run,
+            &forges,
+            &encoding,
+            fixtures::assignment_limits(&settings),
+            &values,
+            Token::new(43),
+            Time::ZERO,
+        )
+        .unwrap() else {
             panic!("run assignment and its workspace items");
         };
         let worker = crate::worker_route::items(&assignment, &parts, &encoding.limits).unwrap();

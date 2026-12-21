@@ -45,7 +45,8 @@ impl engine::Engine {
         opening: Option<&jig_protocol_store::Checked>,
     ) -> Result<Self, Problems> {
         let mut limits =
-            limits::engine(&settings.jig.limits, &settings.limits).ok_or(start_problem(b"limits", What::Bound))?;
+            limits::engine_with_agent(&settings.jig.limits, &settings.limits, settings.agent_charter_bytes)
+                .ok_or(start_problem(b"limits", What::Bound))?;
         limits.host_reply_bytes = settings.host_reply_bytes;
         if !temper_engine_domain::valid(&limits) {
             return Err(start_problem(b"memory_bytes", What::Bound));
