@@ -3,7 +3,7 @@ use super::*;
 use jig_domain_contract as contract;
 use jig_domain_people::ApplicationScope;
 use skein_lib::ReplyTo;
-use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason, Subject};
+use temper_protocol_reaches::{Act, Class, Classes, Item, Kind, Reach, Reason, Subject};
 
 const PARTY: u64 = 7;
 const OTHER: u64 = 8;
@@ -250,56 +250,50 @@ name = 'docs'
 patterns = ['docs/**']
 reaches = 'decide'
 ";
-    for (name, home, read, text) in [
-        ("no home", false, false, None),
-        ("no ways file", true, true, None),
-        ("unread home", true, false, None),
-        ("unread file", true, true, Some(b"not toml".as_slice())),
-        ("written defaults", true, true, Some(DEFAULTS)),
+    const OWN_WAYS: &[u8] = b"offer = ['build']\n";
+    const PATH_ONLY: &[u8] = b"offer = ['build']
+[[defaults.sets]]
+name = 'docs'
+patterns = ['docs/**']
+";
+    let decision_set = [PATH_ONLY, b"reaches = 'must-ask'\n"].concat();
+
+    let mut d = domain();
+    assert_eq!(d.project_classes(PROJECT), Classes::stock(), "no home");
+    held_home(&mut d, None, false);
+    assert_eq!(d.project_classes(PROJECT), Classes::default(), "unread home");
+    let expected = reach(Kind::Implementation, Class::MustAsk, false, Reason::Kind);
+    assert_eq!(decide(&mut d, NOW, call(Kind::Implementation)).last(), Some(&reply(None, Some(expected))));
+
+    type Set = (u8, &'static [u8], &'static [u8], Class);
+    let set_override: &[Set] = &[(1, b"docs", b"docs/**", Class::MustAsk)];
+    let written: &[Set] = &[(2, b"schemas", b"schema/**", Class::MustAsk), (3, b"docs", b"docs/**", Class::Decide)];
+    for (name, text, wording, tests, repair, sets) in [
+        ("no ways file", None, Class::Decide, Class::Decide, true, &[][..]),
+        ("unread file", Some(b"not toml".as_slice()), Class::Decide, Class::Decide, true, &[][..]),
+        ("own ways without overrides", Some(OWN_WAYS), Class::Decide, Class::Decide, true, &[][..]),
+        ("own ways with a path-only set", Some(PATH_ONLY), Class::Decide, Class::Decide, true, &[][..]),
+        (
+            "own ways with a decision set",
+            Some(decision_set.as_slice()),
+            Class::Decide,
+            Class::Decide,
+            true,
+            set_override,
+        ),
+        ("written defaults", Some(DEFAULTS), Class::MustAsk, Class::Ask, false, written),
     ] {
-        let mut d = domain();
-        if home {
-            held_home(&mut d, text, read);
-        }
-        let actual = d.project_classes(PROJECT);
-        match name {
-            "no home" | "no ways file" | "unread file" => assert_eq!(actual, Classes::stock(), "{name}"),
-            "unread home" => {
-                assert_eq!(actual, Classes::default(), "{name}");
-                let expected = reach(Kind::Implementation, Class::MustAsk, false, Reason::Kind);
-                assert_eq!(
-                    decide(&mut d, NOW, call(Kind::Implementation)).last(),
-                    Some(&reply(None, Some(expected))),
-                    "{name}"
-                );
-            }
-            "written defaults" => {
-                assert_eq!(actual.class_of(Subject::Kind(Kind::Tests)), Class::Ask);
-                assert_eq!(actual.class_of(Subject::Kind(Kind::Wording)), Class::MustAsk);
-                assert_eq!(
-                    actual.sets.as_ref(),
-                    [
-                        PathSet {
-                            number: 2,
-                            name: b"schemas".as_slice().into(),
-                            patterns: Box::new([b"schema/**".as_slice().into()])
-                        },
-                        PathSet {
-                            number: 3,
-                            name: b"docs".as_slice().into(),
-                            patterns: Box::new([b"docs/**".as_slice().into()])
-                        },
-                    ]
-                );
-                assert_eq!(
-                    actual.items[7..],
-                    [
-                        Item { subject: Subject::Set(2), words: Box::default(), class: Class::MustAsk, act: None },
-                        Item { subject: Subject::Set(3), words: Box::default(), class: Class::Decide, act: None },
-                    ]
-                );
-            }
-            _ => unreachable!("table case"),
+        held_home(&mut d, text, true);
+        let classes = d.project_classes(PROJECT);
+        assert_eq!(classes.class_of(Subject::Kind(Kind::Wording)), wording, "{name}");
+        assert_eq!(classes.class_of(Subject::Kind(Kind::Tests)), tests, "{name}");
+        assert_eq!(classes.acting(Act::Repair) != 0, repair, "{name}");
+        assert_eq!(classes.sets.len(), sets.len(), "{name}");
+        for &(number, name, pattern, class) in sets {
+            let set = classes.set(number).expect("decision set");
+            assert_eq!(set.name.as_ref(), name);
+            assert!(set.patterns.iter().map(AsRef::as_ref).eq([pattern]));
+            assert_eq!(classes.class_of(Subject::Set(number)), class);
         }
     }
 }

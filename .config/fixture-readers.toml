@@ -736,9 +736,9 @@ pair = "default"
 package = "temper-service"
 filter = "kind(lib)"
 
-# fabrig's landing and CI configuration, read by the engine's stock ways tests.
+# Fabrig's home configuration, read by the engine's Fabrig ways story.
 [[fixture]]
-paths = [".temper/landing.toml", ".temper/ci.toml"]
+paths = [".temper/landing.toml", ".temper/ci.toml", ".temper/ways.toml", ".temper/ways/*", ".temper/charters/*"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-engine-domain-world"

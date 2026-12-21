@@ -614,19 +614,35 @@ fn lensed_review() -> (super::forge::ChangeRow, u64) {
 
 #[test]
 fn a_lensed_review_names_its_lens_between_the_head_and_verdict() {
-    let (row, number) = lensed_review();
+    use super::forge::change_way::WayCharter;
+    let (mut row, number) = lensed_review();
     let identity = b"Review this change at the named head\nPull request: #42\nBranch: temper/7\nBase: main\nHead: abcdef0123456789abcdef0123456789abcdef01\n";
     let lens = b"Judge it by this lens: data safety\n";
-    let separate = b"Way gate `review` reviews separately because it has its own lens.\n";
-    let required = word_parts(&[identity, lens, separate]);
-    let words = super::review_words(&row, number, &SHA1, &[], 512, TOUCHED).unwrap();
-    assert!(words.strip_prefix(&*required).unwrap().starts_with(b"Call `finish` with form `verdict`"));
-    let bound = u32::try_from(required.len()).unwrap();
-    assert_eq!(super::review_words(&row, number, &SHA1, &[], bound, TOUCHED).unwrap(), required);
-    assert!(super::review_words(&row, number, &SHA1, &[], bound - 1, TOUCHED).is_none());
+    for (name, charter, separate) in [
+        (
+            b"review".as_slice(),
+            WayCharter::Deployment(row.review_charter),
+            b"Way gate `review` reviews separately because it has its own lens.\n".as_slice(),
+        ),
+        (
+            b"safety".as_slice(),
+            WayCharter::Project(b"data-safety-reviewer".as_slice().into()),
+            b"Way gate `safety` reviews separately because it has its own lens.\n".as_slice(),
+        ),
+    ] {
+        let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
+        gate.name = name.into();
+        gate.charter = charter;
+        let required = word_parts(&[identity, lens, separate]);
+        let words = super::review_words(&row, number, &SHA1, &[], 512, TOUCHED).unwrap();
+        assert!(words.strip_prefix(&*required).unwrap().starts_with(b"Call `finish` with form `verdict`"));
+        let bound = u32::try_from(required.len()).unwrap();
+        assert_eq!(super::review_words(&row, number, &SHA1, &[], bound, TOUCHED).unwrap(), required);
+        assert!(super::review_words(&row, number, &SHA1, &[], bound - 1, TOUCHED).is_none());
 
-    let floor = super::review_words(&row, 1, &SHA1, &[], 512, TOUCHED).unwrap();
-    assert!(floor.strip_prefix(identity).unwrap().starts_with(b"Call `finish` with form `verdict`"));
+        let floor = super::review_words(&row, 1, &SHA1, &[], 512, TOUCHED).unwrap();
+        assert!(floor.strip_prefix(identity).unwrap().starts_with(b"Call `finish` with form `verdict`"));
+    }
 }
 
 #[test]
@@ -635,8 +651,6 @@ fn only_the_sharing_floor_review_names_the_way_gate_it_judges() {
     let (mut row, _) = lensed_review();
     let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
     gate.lens = None;
-    gate.path_only = true;
-    gate.defaults = true;
     row.way_policy.as_mut().unwrap().rules = Box::new([super::forge::change_way::WayPathRule {
         patterns: Box::new([]),
         landing: super::forge::change_way::WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
@@ -655,11 +669,23 @@ fn only_the_sharing_floor_review_names_the_way_gate_it_judges() {
         b"\nThis review also judges way gate `review`: its charter is the deployment's reviewer word for word.\n";
     let covered = super::forge::Touched { way_rules: 1, whole: true, ..TOUCHED };
     let uncovered = super::forge::Touched { way_rules: 0, ..covered };
-    for (number, touched, applies) in
-        [(1, covered, true), (9, covered, false), (2, covered, false), (1, uncovered, false)]
-    {
+    for (path_only, number, touched, applies) in [
+        (false, 1, uncovered, true),
+        (false, 2, uncovered, false),
+        (true, 1, covered, true),
+        (true, 9, covered, false),
+        (true, 2, covered, false),
+        (true, 1, uncovered, false),
+    ] {
+        let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
+        gate.path_only = path_only;
+        gate.defaults = path_only;
         let words = super::review_words(&row, number, &SHA1, &[], 512, touched).unwrap();
-        assert_eq!(skein_lib::bytes::find(&words, line).is_some(), applies, "gate {number} at {touched:?}");
+        assert_eq!(
+            skein_lib::bytes::find(&words, line).is_some(),
+            applies,
+            "gate {number}, path only {path_only} at {touched:?}"
+        );
         let kind = super::forge_change::Delegate::Gate { number, head: SHA1 };
         let recipe = super::forge::change_way::delegate_recipe(&row, &kind, touched);
         #[expect(clippy::manual_map, reason = "borrow the admitted display name without a closure")]
@@ -667,7 +693,11 @@ fn only_the_sharing_floor_review_names_the_way_gate_it_judges() {
             Some(recipe) => Some(recipe.name.as_ref()),
             None => None,
         };
-        assert_eq!(name, applies.then_some(b"review".as_slice()), "gate {number} at {touched:?}");
+        assert_eq!(
+            name,
+            applies.then_some(b"review".as_slice()),
+            "gate {number}, path only {path_only} at {touched:?}"
+        );
     }
 }
 
