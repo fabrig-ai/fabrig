@@ -12,6 +12,7 @@ mod assemble;
 mod boundary;
 use temper_engine_domain_boundary::budget;
 mod changes_from;
+pub mod charter;
 mod deadline;
 mod decided;
 use temper_engine_domain_boundary::decision;

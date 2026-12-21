@@ -25,8 +25,9 @@ outputs; through it, it serves people, their agents and their forges.
   speaks jig's hub link to workers, which share the engine's process
   when standalone.
 - **Outputs put together by their owners:** an assignment is the core's
-  part with the forge's workspace and brief sections; a call's answer is
-  the core's part with the forge's.
+  part with the forge's workspace and brief sections. The engine domain
+  builds smith's typed charter and the host's starting inbox from it.
+  A call's answer is the core's part with the forge's.
 - **Shared worker parts:** the engine's boundary chooses checkout starts,
   access and save destinations from its forge workspace. The service
   resolves forge references to build the shared workspace. The boundary
@@ -75,9 +76,9 @@ outputs; through it, it serves people, their agents and their forges.
 - **jig's core** decides; its gathering, holdings, people and periods
   are jig's.
 - **The [protocol layer](../protocol/README.md)** decodes events and
-  calls, translates to smith, and carries out the journal's outputs.
-  The engine and worker share workspace and terminal-report values,
-  not [worker wire](../protocol/channel.md) records.
+  calls, resolves and encodes smith's charter, and carries out the
+  journal's outputs. The engine and worker share workspace and
+  terminal-report values, not [worker wire](../protocol/channel.md) records.
 - **The [client](../client/README.md)** reads the root's views and
   documents and sends people's acts.
 - **The areas below** are its children and their parts.

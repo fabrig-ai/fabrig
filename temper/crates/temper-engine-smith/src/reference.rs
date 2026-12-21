@@ -7,10 +7,9 @@ mod forms;
 use forms::Form;
 use smith_domain_run as run;
 
-use crate::{
-    calls::{SPECS, Spec},
-    json::{self, Value},
-};
+use temper_engine_domain::charter::tools::{Offer, SPECS, Spec};
+
+use crate::json::{self, Value};
 
 /// The reference page `host-tools`, whole, as `temper-docs`' `help/reference/` holds it.
 pub fn reference(out: &mut Writer) -> Result<(), Overflow> {
@@ -57,7 +56,7 @@ separately). Page for more files.
             run::HostEffect::Read => b"A read.\n",
             run::HostEffect::Write => b"A write.\n",
         })?;
-        spec.offer.words(out)?;
+        offer_words(spec.offer, out)?;
         out.put(b"\n")?;
         if !has_members(schema) {
             out.put(b"\nIts input is `{}`.\n")?;
@@ -89,6 +88,56 @@ separately). Page for more files.
         }
     }
     Ok(())
+}
+
+fn offer_words(offer: Offer, out: &mut Writer) -> Result<(), Overflow> {
+    let family = match offer {
+        Offer::Every => return out.put(b"Offered to every run but an asking one."),
+        Offer::More => {
+            return out.put(b"Offered where a run may give a sub-agent a model beyond its charter's named ones.");
+        }
+        Offer::Asking => return out.put(b"Offered to an asking run, where its authority holds the asking family."),
+        Offer::Settings { .. } => b"settings".as_slice(),
+        Offer::Family(family) => family_name(family),
+        Offer::Work => b"delegate",
+        Offer::Kept => return out.put(b"Offered only to runs declared it by a previous build."),
+    };
+    out.put(b"Offered where the run's charter names the ")?;
+    out.put(family)?;
+    out.put(b" family and its authority holds it")?;
+    match offer {
+        Offer::Work => out.put(b", to a standing role or a run in a way's work."),
+        Offer::Every | Offer::More | Offer::Family(_) | Offer::Settings { .. } | Offer::Asking | Offer::Kept => {
+            out.put(b".")
+        }
+    }
+}
+
+fn family_name(family: jig_domain_core::authority::Tools) -> &'static [u8] {
+    let families = jig_domain_core::ToolFamilies::JIG;
+    if family == families.delegate {
+        b"delegate"
+    } else if family == families.message {
+        b"message"
+    } else if family == families.control {
+        b"control"
+    } else if family == families.decide {
+        b"decide"
+    } else if family == families.propose {
+        b"propose"
+    } else if family == families.subscribe {
+        b"subscribe"
+    } else if family == families.effect {
+        b"effect"
+    } else if family == families.note {
+        b"note"
+    } else if family == families.recall {
+        b"recall"
+    } else if family == families.read {
+        b"read"
+    } else {
+        unreachable!("offer holds a JIG family from delegate through read")
+    }
 }
 
 fn properties(schema: &Value) -> &[(Box<[u8]>, Value)] {

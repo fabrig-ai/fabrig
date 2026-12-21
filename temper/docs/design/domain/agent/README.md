@@ -60,9 +60,9 @@ those agents do.
 
 ## Invariants
 
-- One translation: only `temper-engine-smith` turns temper's charter,
-  calls and results into smith's and back; smith interprets no temper
-  vocabulary and the worker none of either.
+- The engine domain builds smith's typed charter and the starting inbox.
+  Its host-tool definitions also describe the protocol's tool contract;
+  smith interprets no temper vocabulary.
 - The engine never reads a repository and is the only client of the
   store and the forge; the agent acts on the world only through its
   worker's push and host tools.
@@ -120,9 +120,10 @@ those agents do.
 
 ## In the code
 
-- `temper-engine-smith`: the translation; calls decoded (`calls.rs`),
-  answers and refusals (`answers.rs`), the contract's versions
-  (`contract.rs`, `wire.rs`), `see`, `remember`, `start`, `ways`, forge reads.
+- `temper-engine-domain`: `charter` builds the typed charter, starting
+  inbox and host-tool declarations.
+- `temper-engine-smith`: host-call decoding, answers and refusals, the
+  tool contract's versions and the measurement of charter room.
 - `temper-charter-set`: a set of charter files and its assembly;
   `temper-protocol-temper-dir` reads a project's charter files.
 - `temper-engine-service-stock`: the stock's charters, templates, run

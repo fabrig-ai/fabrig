@@ -1,12 +1,10 @@
 //! Root assignments as the hub's records, with application items beside them.
-//! Text fields are made UTF-8 before fitting.
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_core::tasks;
 use jig_domain_host as host;
 use jig_domain_link::Grant;
 use jig_protocol_engine_workers as kit;
-use skein_lib::{List, Time, Token, Writer};
+use skein_lib::{List, Time, Token};
 use temper_engine_domain as root;
 use temper_engine_domain_boundary::worker_workspace;
 use temper_protocol_worker_wire::{self as wire, v1::Record};
@@ -41,58 +39,7 @@ pub struct Encoding {
     pub forge_reads: temper_engine_smith::ForgeReadBounds,
 }
 
-/// A transcript tail as text alone. jig's tail copies the retained turns'
-/// encoded bytes, so a long one reaches their binary headers, which Smith's
-/// brief refuses as not UTF-8: keep what follows the last byte that is not
-/// text, behind a cut marker, never longer than the tail given. jig's own fix
-/// renders the turns as text.
-#[expect(clippy::disallowed_methods, reason = "the worker protocol checks a tail's text before Smith's brief")]
-#[must_use]
-pub fn text_tail(tail: &[u8]) -> Box<[u8]> {
-    const MARKER: &[u8] = b"[earlier bytes not text, cut]\n";
-    let mut from = 0_usize;
-    let mut at = 0_usize;
-    while let Some(rest) = tail.get(at..)
-        && !rest.is_empty()
-    {
-        let (valid, bad) = match ::core::str::from_utf8(rest) {
-            Ok(valid) => (valid, 0),
-            Err(problem) => {
-                let (valid, rest) = rest.split_at_checked(problem.valid_up_to()).expect("valid prefix inside the rest");
-                let valid = ::core::str::from_utf8(valid).expect("valid prefix");
-                (valid, problem.error_len().unwrap_or(rest.len()))
-            }
-        };
-        for (offset, char) in valid.char_indices() {
-            let text = match char {
-                '\n' | '\t' => true,
-                other => !other.is_control(),
-            };
-            if !text {
-                from = at.saturating_add(offset).saturating_add(char.len_utf8());
-            }
-        }
-        at = at.saturating_add(valid.len());
-        if bad != 0 {
-            at = at.saturating_add(bad);
-            from = at;
-        }
-    }
-    let kept = tail.get(from..).expect("text tail");
-    if from == 0 || tail.len() <= MARKER.len() {
-        return kept.into();
-    }
-    let kept = ::core::str::from_utf8(kept).expect("text after the last non-text byte");
-    let mut skip = kept.len().saturating_sub(tail.len().saturating_sub(MARKER.len()));
-    while !kept.is_char_boundary(skip) {
-        skip = skip.saturating_add(1);
-    }
-    let kept = kept.get(skip..).expect("a char boundary");
-    let mut text = Writer::new(MARKER.len().saturating_add(kept.len()));
-    text.put(MARKER).expect("marker within the tail's room");
-    text.put(kept.as_bytes()).expect("tail within its room");
-    text.finish()
-}
+pub use root::charter::text_tail;
 
 /// An assignment and its application parts, or the field that cannot encode.
 pub fn down(
@@ -131,17 +78,11 @@ pub fn down(
         }
         None => None,
     };
-    let mut charter = temper_engine_smith::charter(&assignment);
+    let mut charter = root::charter::build(&assignment);
+    let messages = root::charter::messages(assignment.task, &assignment.messages, encoding.message_bytes);
     charter.llm.context_reference = encoding.context_routes.reference(&charter.llm, &assignment.grants);
     for llm in &mut charter.models {
         llm.context_reference = encoding.context_routes.reference(llm, &assignment.grants);
-    }
-    for (section, from) in charter.brief.sections.iter_mut().zip(&assignment.sections) {
-        if from.kind == root::BriefKind::Core(jig_domain_core::brief::Core::TranscriptTail) {
-            section.text = text_tail(&section.text);
-        }
-        make_text(&mut section.title);
-        make_text(&mut section.text);
     }
     let charter = fitted_charter(charter, encoding)?;
     let identity = jig_protocol_charter::run_identity(&encoding.deployment, assignment.task, assignment.conversation);
@@ -154,7 +95,7 @@ pub fn down(
             assignment: host::Assignment {
                 parts: assignment.parts,
                 tell_parts: false,
-                messages: messages(assignment.task, &assignment.messages, encoding.message_bytes),
+                messages,
                 assignment: host::RunAssignment {
                     identity,
                     live: assignment.live,
@@ -302,28 +243,6 @@ fn encode_charter(charter: &smith_domain_run::Charter, encoding: &Encoding) -> R
     Err(unencoded(field))
 }
 
-fn make_text(text: &mut Box<[u8]>) {
-    if !skein_lib::bytes::is_utf8(text) {
-        *text = skein_lib::bytes::utf8_replaced(text);
-    }
-}
-
-fn messages(task: u64, words: &[tasks::Word], bound: usize) -> Box<[host::StartMessage]> {
-    let mut messages = List::with_capacity(u32::try_from(words.len()).expect("bounded messages"));
-    for word in words {
-        let mut words = root::inbox_words_bounded(task, word, bound);
-        make_text(&mut words);
-        messages
-            .push(host::StartMessage {
-                name: Token::new(word.number),
-                sender: root::inbox_sender(word),
-                words,
-                finish_requested: tasks::finish_requested(word),
-            })
-            .expect("bounded messages");
-    }
-    messages.into_boxed()
-}
 fn grants(grants: &[Grant]) -> Box<[Grant]> {
     Box::from(grants)
 }
@@ -415,6 +334,9 @@ fn answered(calls: &[core::Settled]) -> Box<[host::AnsweredCall]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jig_domain_core::tasks;
+    use root::charter::messages;
+    use skein_lib::Writer;
 
     #[test]
     fn a_resumed_start_carries_a_decided_effect_the_lost_worker_never_relayed() {

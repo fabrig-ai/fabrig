@@ -7298,6 +7298,7 @@ dependencies = [
  "jig-domain-people",
  "jig-domain-tasks",
  "jig-domain-views",
+ "jig-protocol-charter",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-worker-wire",

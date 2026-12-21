@@ -5,12 +5,11 @@ use skein_json::writer::{Encoder, Limits};
 use skein_lib::{Map, Writer, sha256};
 use smith_domain_run::HostEffect;
 
-use crate::calls::{SPECS, Spec};
+use temper_engine_domain::charter::tools::{SPECS, Spec};
 
 /// The engine's host-tool family.
 pub const FAMILY: &str = "temper-host-tools";
-/// The current host-tool contract's version.
-pub const VERSION: u16 = 32;
+pub use temper_engine_domain::charter::HOST_TOOL_CONTRACT_VERSION as VERSION;
 /// The first version with the unified start offer.
 pub const START_VERSION: u16 = 22;
 /// The oldest host-tool contract this engine answers.

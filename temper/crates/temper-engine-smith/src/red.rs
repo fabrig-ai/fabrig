@@ -1,16 +1,10 @@
 //! A goal's red tool.
-use crate::{Problem, calls::Spec, json::Value};
+use crate::{Problem, json::Value};
 use temper_engine_domain::RedCall;
 use temper_engine_domain_forge as forge;
 
-pub(crate) const SPEC: Spec = Spec {
-    name: b"red",
-    description: b"A red is a failure a goal's branch carries that no live change owns. record: key at why; end: key why; list",
-    schema: br#"{"type":"object","properties":{"act":{"enum":["record","end","list"],"description":"The act."},"key":{"type":"string","description":"Failure key."},"at":{"type":"string","description":"40 or 64 lowercase hex digits of the check's base."},"why":{"type":"string","description":"Why record or end it."}},"required":["act"]}"#,
-    effect: smith_domain_run::HostEffect::Write,
-    whole: None,
-    offer: crate::calls::Offer::Family(jig_domain_core::ToolFamilies::JIG.delegate),
-};
+#[cfg(test)]
+pub(crate) use temper_engine_domain::charter::tools::RED as SPEC;
 
 pub(crate) fn decode(value: &Value) -> Result<RedCall, Problem> {
     let act = value.required(b"act")?.text(b"act")?;

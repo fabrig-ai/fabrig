@@ -43,8 +43,9 @@ and [a repository's `.temper/`](temper-dir/README.md).
   in jig's secrets' store, each forge's records under temper's tag.
 - **The engine makes no LLM call.** Runs are on workers, each in an
   agent process: smith's agent over its direct backend or a program's
-  (Claude Code). temper's host tools, the charter and a run's result are
-  translated in one place, the engine's.
+  (Claude Code). The engine's protocol layer resolves model bindings,
+  fits and encodes the domain's typed charter, and translates host calls
+  and their answers.
 - **Frozen wires, kept stores.** Each wire's version is frozen once a
   build ships it; a mismatch costs no task. A stored family changes by
   defaults, former names and jobs, never a version move, and older
@@ -121,7 +122,8 @@ and [a repository's `.temper/`](temper-dir/README.md).
 - Records: `temper-protocol-store`, `temper-protocol-store-codec`,
   `temper-protocol-records`, `temper-protocol-records-forge`,
   `temper-protocol-worker-wire`, `temper-client-protocol-wire`.
-- The LLM's translation: `temper-engine-smith`. Help: `temper-docs`.
+- The agent's tool and result translation: `temper-engine-smith`.
+  Help: `temper-docs`.
 - Worlds: `temper/tests/one-process`; the cluster's description in
   `temper/testing/temper-box-kit/fixtures/cluster`.
 
