@@ -10,6 +10,8 @@ const SIZE: usize = 65_539;
 const NAME: &[u8] = b"a.bin";
 const TURN: &[u8] = b"past this turn's 2 files and 12 bytes";
 const DIGEST: &[u8] = b"its bytes don't match its SHA-256";
+const ATTEMPT_REFUSAL: &[u8] = b"only the chat's live attempt may hand files";
+const ORDER_REFUSAL: &[u8] = b"a piece out of order";
 const FILE_BOUND: &[u8] = b"larger than 196608 bytes";
 /// The file bound `tests::LIMITS` has, one past it, and the bounds `small` has.
 const FILE_BYTES: u32 = 196_608;
@@ -177,10 +179,15 @@ fn kept_pieces(out: &Queue<Request>) -> u64 {
 type Steps = &'static [(Hand, Expect)];
 
 const fn refused_name(name: &'static [u8]) -> (Hand, Expect) {
-    (Hand::of(name, SIZE, 1), Expect::Refused(NAME_WORDS))
+    (
+        Hand::of(name, SIZE, 1),
+        Expect::Refused(
+            b"a file's name is 1 to 128 bytes of UTF-8, with no '/' or control character, not starting with '.'",
+        ),
+    )
 }
 
-const ANOTHER_ATTEMPT: Steps = &[(FILE.stale(), Expect::Refused(ATTEMPT_WORDS))];
+const ANOTHER_ATTEMPT: Steps = &[(FILE.stale(), Expect::Refused(ATTEMPT_REFUSAL))];
 const EMPTY_NAME: Steps = &[refused_name(b"")];
 const HIDDEN_NAME: Steps = &[refused_name(b".hidden")];
 const SLASH_NAME: Steps = &[refused_name(b"p/a")];
@@ -188,12 +195,12 @@ const BAD_UTF8_NAME: Steps = &[refused_name(b"bad\xff")];
 const CONTROL_NAME: Steps = &[refused_name("bad\u{85}".as_bytes())];
 const LONG_NAME: Steps = &[refused_name(&[b'n'; 129])];
 const PAST_BOUND: Steps = &[(FILE.with(Tamper::Size), Expect::Refused(FILE_BOUND))];
-const NO_START: Steps = &[(FILE.at(PIECE), Expect::Refused(ORDER_WORDS))];
+const NO_START: Steps = &[(FILE.at(PIECE), Expect::Refused(ORDER_REFUSAL))];
 const INCOMING: Steps = &[(FILE, Expect::Pending)];
 const REPLACED: Steps = &[
     (FILE, Expect::Pending),
     (REPLACEMENT, Expect::Pending),
-    (FILE.at(PIECE), Expect::Refused(ORDER_WORDS)),
+    (FILE.at(PIECE), Expect::Refused(ORDER_REFUSAL)),
     (REPLACEMENT.at(PIECE), Expect::Kept(1)),
 ];
 const WRONG_DIGEST: Steps =
@@ -226,8 +233,36 @@ fn a_hand_checks_its_attempt_name_length_order_and_digest_before_numbering() {
                 numbered = numbered.checked_add(1).expect("a few files");
             }
         }
+        assert!(d.handed_file(TASK, numbered.saturating_add(1)).is_none(), "{what}: no file under the next number");
         assert_eq!((kept_files(&out), d.copy(TASK).expect("copy").handed_files), (numbered, numbered), "{what}");
         assert_eq!(kept_pieces(&out), written, "{what}: only a kept file writes its bytes");
+    }
+}
+
+#[test]
+fn releasing_the_copy_erases_its_handed_file_and_pieces() {
+    const NUMBER: u64 = 1;
+    let mut d = chat();
+    let env = env();
+    hand_whole(&env, &mut d, &mut Queue::uncapped(), FILE).expect("the file is handed");
+    let mut out = Queue::uncapped();
+    copy_branch::released(&mut d, &env, TASK, &mut out);
+    assert!(d.handed_file(TASK, NUMBER).is_none());
+    for key in [
+        Key::HandedFile { task: TASK, number: NUMBER },
+        Key::HandedPiece { task: TASK, number: NUMBER, index: 0 },
+        Key::HandedPiece { task: TASK, number: NUMBER, index: 1 },
+    ] {
+        let mut erased = false;
+        for request in &out {
+            if let Request::Erase { key: each } = request
+                && each == &key
+            {
+                erased = true;
+                break;
+            }
+        }
+        assert!(erased, "{key:?} is erased from the store");
     }
 }
 
