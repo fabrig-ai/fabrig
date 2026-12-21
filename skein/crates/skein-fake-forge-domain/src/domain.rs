@@ -855,7 +855,11 @@ pub(crate) fn call(
                         }),
                     )
                 } else {
-                    let result = make(domain, env, user, repository, op, Some(token));
+                    let run_rows = match &reply.projection {
+                        Some(projection) => projection.run_rows(),
+                        None => None,
+                    };
+                    let result = make(domain, env, user, repository, op, Some(token), run_rows);
                     (faults::finish(domain, env, result, &subject, repository), None)
                 };
                 State::Waiting { reply, result, landing }
@@ -877,13 +881,14 @@ fn make(
     repository: &[u8],
     op: Op,
     token: Option<skein_lib::Token>,
+    run_rows: Option<u32>,
 ) -> Result<Answer, Error> {
     let close = match &op {
         Op::Write(Write::Close { number }) => Some(*number),
         Op::Write(_) | Op::Read(_) | Op::Git(_) | Op::GitWithoutWorkflows(_) => None,
     };
     let subject = observe::subject(&op);
-    let result = execute(domain, env, user, repository, op);
+    let result = execute(domain, env, user, repository, op, run_rows);
     if result == Err(Error::Protected)
         && let Some(number) = close
     {
@@ -907,12 +912,19 @@ fn make(
 }
 
 /// Makes the call, as `user`.
-fn execute(domain: &mut Domain, env: &Env<Config>, user: u64, repository: &[u8], op: Op) -> Result<Answer, Error> {
+fn execute(
+    domain: &mut Domain,
+    env: &Env<Config>,
+    user: u64,
+    repository: &[u8],
+    op: Op,
+    run_rows: Option<u32>,
+) -> Result<Answer, Error> {
     let Some(&id) = domain.names.get(repository) else {
         return Err(Error::Missing(What::Repository));
     };
     match op {
-        Op::Read(read) => authorized_read(domain, &env.limits, id, user, &read),
+        Op::Read(read) => authorized_read(domain, &env.limits, id, user, &read, run_rows),
         Op::Write(write) => match write {
             Write::Copy { .. } => unreachable!("copies have their own call state"),
             Write::DeleteRepository => crate::creation::copy::delete(domain, id, user),
@@ -981,6 +993,7 @@ fn authorized_read(
     id: Id<Repository>,
     user: u64,
     read: &Read,
+    run_rows: Option<u32>,
 ) -> Result<Answer, Error> {
     let repository = domain.repositories.get(id).expect("a named repository");
     if *read == Read::ListingPermission {
@@ -1030,7 +1043,7 @@ fn authorized_read(
         | Read::Settings
         | Read::Collaborators => {}
     }
-    reads::read(domain, config, id, read)
+    reads::read_with_run_rows(domain, config, id, read, run_rows)
 }
 
 /// Observes a refused write or git call on a known repository, except
@@ -1093,7 +1106,7 @@ fn answer(domain: &mut Domain, env: &Env<Config>, id: Id<Call>, out: &mut Queue<
             domain.calls.retire(id);
             domain.tally.landed = domain.tally.landed.saturating_add(1);
             // What it answered went out long ago.
-            let _made = make(domain, env, user, &repository, op, token);
+            let _made = make(domain, env, user, &repository, op, token, None);
             None
         }
         State::Copying { reply, source, destination, mut result } => {

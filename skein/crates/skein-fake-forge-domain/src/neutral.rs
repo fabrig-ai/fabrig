@@ -189,6 +189,23 @@ pub(crate) struct Projection {
 }
 
 impl Projection {
+    pub(crate) fn run_rows(&self) -> Option<u32> {
+        match &self.view {
+            View::Actions(actions::View::Runs) => Some(self.bounds.rows),
+            View::Metadata { .. }
+            | View::Items(_)
+            | View::Contents(_)
+            | View::Actions(
+                actions::View::Checks { .. }
+                | actions::View::Job { .. }
+                | actions::View::JobState { .. }
+                | actions::View::Run
+                | actions::View::Artifact { .. }
+                | actions::View::Done,
+            ) => None,
+        }
+    }
+
     pub(crate) fn answer(
         self,
         domain: &Domain,
