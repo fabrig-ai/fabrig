@@ -70,7 +70,9 @@ fn pass(base: Commit, temper: bool) -> TemperDirCheck {
 
 #[test]
 fn goal_coverage_is_limited_to_goal_owned_landing_branches() {
-    for ownership in [None, Some(DotGoal::Project), Some(DotGoal::Unrecorded), Some(DotGoal::Goal)] {
+    for ownership in
+        [None, Some(DotGoal::Project), Some(DotGoal::Documents), Some(DotGoal::Unrecorded), Some(DotGoal::Goal)]
+    {
         let mut d = fixture(first(), Way::Queue, b"main");
         if let Some(ownership) = ownership {
             held(&mut d, ownership);

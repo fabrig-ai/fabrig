@@ -316,6 +316,44 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_landing_exit_captures_the_resolved_recipe_and_prompt_of_its_revision() {
+        let input = ChangeResolving {
+            ways: None,
+            stock: false,
+            values: &WorkValues::EMPTY,
+            charters: CharterNames { project: &[], composed: &[], deployment: &[] },
+        };
+        let way = |ci: bool| {
+            let text = bytes::concat(&[
+                b"headline = 'Land it'\nstart = 'accept'\ntakes = ['diff']\n[tasks.accept]\n\
+                  executor = 'change'\nproducer = 'handed'\ninto = 'base'\nbudget = 1.05\ngates = []\n\
+                  landing = { ci = ",
+                if ci { b"true" } else { b"false" },
+                b", up_to_date = false }\n",
+            ]);
+            temper_protocol_temper_dir::read_way(b"land", &text).expect("landing way")
+        };
+        let mut earlier: Option<WayChange> = None;
+        for (revision, ci, prompt) in [(4, false, b"It lands at once.".as_slice()), (5, true, b"It lands after CI.")] {
+            let exit = capture_landing_exit(&input, &way(ci), revision, 16_384, Budgets::Off, false)
+                .expect("resolved landing exit");
+            assert_eq!(exit.way.as_ref(), b"land");
+            assert_eq!(exit.revision, revision);
+            assert_eq!(exit.spend, Some(105));
+            assert_eq!(exit.prompt.as_ref(), prompt);
+            let recipe = read_change(&exit.recipe).expect("kept change text");
+            assert_eq!(exit.recipe, write_change(&recipe));
+            assert!(recipe.handed && !recipe.landing.up_to_date);
+            assert_eq!(recipe.landing.ci, ci, "revision {revision}");
+            if let Some(mut old) = earlier.take() {
+                old.landing.ci = true;
+                assert_eq!(exit.recipe, write_change(&old), "only the CI rule changed");
+            }
+            earlier = Some(recipe);
+        }
+    }
+
     fn gate(name: &[u8], path_only: bool, advisory: bool) -> WayGate {
         WayGate {
             from: GateFrom::Defaults,

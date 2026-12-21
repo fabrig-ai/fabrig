@@ -268,15 +268,20 @@ fn take_named(
     names: Option<RunNames>,
     followers: Box<[Box<[u8]>]>,
 ) {
+    let input = named_set(revision, binding, names);
+    assert!(saved(
+        &step(core, env, CoreEvent::Application(application::In::Charters { set: input.clone(), followers })),
+        &input
+    ));
+}
+
+fn named_set(revision: u64, binding: &[u8], names: Option<RunNames>) -> ProjectCharters {
     let mut input = set(revision);
     input.project = PROJECT;
     input.charters[0].name = binding.into();
     input.charters[0].settings = NAME.into();
     input.charters[0].runs = names;
-    assert!(saved(
-        &step(core, env, CoreEvent::Application(application::In::Charters { set: input.clone(), followers })),
-        &input
-    ));
+    input
 }
 
 #[test]
@@ -373,4 +378,49 @@ fn a_preparing_job_is_counted_under_job_with_mark_zero() {
     prepare(&mut core, &env, PARENT);
     let snapshot = summary::make(&core, &limits, JOB_PROJECT, env.now);
     assert_summary(&Document::Summary(snapshot.document), b"job", JOB_MARK);
+}
+
+#[test]
+fn a_running_standing_task_without_a_follower_keeps_its_binding() {
+    let (mut core, env) = named_fixture();
+    let mut new = maker(&core, CAREFUL);
+    new.flags.ended_by = tasks::EndedBy::Standing;
+    make_from(&mut core, &env, tasks::Party::Person(PARTY), new);
+    start(&mut core, &env, PARENT, FIRST);
+    let before = core.tasks.task(PARENT).unwrap().clone();
+    let session = before.session().expect("a running session");
+    let mut stock = named_set(NEXT_SET + 1, GOAL, None);
+    stock.charters = Box::default();
+    let changes = [
+        named_set(REVISION, GOAL, Some(runs(LEAD, STEWARD))),
+        named_set(NEXT_SET, GOAL, Some(runs(DESIGNER, COORDINATOR))),
+        stock,
+    ];
+    for input in changes {
+        let revision = input.revision;
+        let out = step(
+            &mut core,
+            &env,
+            CoreEvent::Application(application::In::Charters { set: input, followers: Box::default() }),
+        );
+        assert_eq!(core.project_charters(PROJECT), revision);
+        for output in &out {
+            if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Activity(row))))) = output {
+                assert!(
+                    row.task != PARENT
+                        || row.line != tasks::Line::SessionEnded { attempt: FIRST, end: tasks::SessionEnd::Rules },
+                    "the running standing task was not stopped by the new set"
+                );
+            }
+        }
+        let row = core.tasks.task(PARENT).unwrap();
+        assert_eq!((row.charters, row.scope()), (0, None));
+        assert_eq!(row.phase, Phase::Active(Active::Running { attempt: FIRST }));
+        assert_eq!(row.session().expect("the session stayed open").first, session.first);
+        assert_eq!((row.executor(), row.settings.task), (before.executor(), before.settings.task));
+        assert_eq!(
+            (row.requester, row.funder, row.numbers.budget),
+            (before.requester, before.funder, before.numbers.budget)
+        );
+    }
 }

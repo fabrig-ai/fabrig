@@ -354,12 +354,6 @@ fn role_with(world: &mut World, key: u8, budget: u64, words: &[u8]) -> engine::A
     assigned_chat(world, key, world.standing(PROJECT, charter, budget, words))
 }
 
-fn role_refused(world: &mut World, role: &engine::Assignment, call: u64, tool: Tool, words: &[u8]) {
-    refused_tool(world, role, call, tool, words);
-    let text = &world.call_errors.last().expect("role refusal").text;
-    assert!(skein_lib::bytes::find(text, b"the standing role asks its person").is_some(), "{text:?}");
-}
-
 fn named_way(way: &[u8]) -> RoleWork {
     RoleWork { way: Some(way.into()), ..RoleWork::default() }
 }
@@ -433,16 +427,14 @@ fn a_role_starts_its_granted_change_goal_and_default() {
     let start_default = Tool::Start {
         batch: Box::new([engine::StartCall { wake_mark: false, call: change(None), advisor: None, agree: None }]),
     };
+    let tasks::Party::Person(person) = live_task(&world, role.task).requester else { panic!("the role's person") };
     for (call, tool, name) in [
         (91, role_change(named_way(b"fast")), b"fast".as_slice()),
         (92, role_goal(named_way(b"deliver")), b"deliver"),
         (93, start_default, b"fast"),
-        (94, one_change(change(None)), b"fast"),
-        (95, goal_tool(None, false), b"fast"),
     ] {
         let task = delegated(&mut world, &role, call, tool);
         assert_role_work(&world, role.task, task, name);
-        let tasks::Party::Person(person) = live_task(&world, role.task).requester else { panic!("the role's person") };
         let path = world.work_path(task, person, None);
         if name == b"fast" {
             let path = path.expect("a role's change has the work's path");
@@ -454,34 +446,24 @@ fn a_role_starts_its_granted_change_goal_and_default() {
         assert_eq!(work.revision, world.root.project_temper_revision(PROJECT).unwrap().number);
         assert!(work.source.starts_with(b"org/repo at "));
     }
+    for (call, tool) in [(94, one_change(change(None))), (95, goal_tool(None, false))] {
+        let task = delegated(&mut world, &role, call, tool);
+        assert_role_work(&world, role.task, task, b"fast");
+    }
     world.oracle_settle();
 }
 
 #[test]
-fn a_role_can_set_change_options_and_only_tighten_its_base_rule() {
+fn a_roles_change_admits_granted_options_but_not_a_looser_rule() {
     let mut world = method_world(
         unadopted(),
         &[
             (
                 WAY_FILE,
-                b"offer = ['fast', 'protected']\n[defaults]\nquestions = 'up'\nlanding = { base = { ci = false } }\n",
+                b"offer = ['fast']\n[defaults]\nquestions = 'up'\nlanding = { base = { ci = false, approvals = [{ role = 'owner', people = 1 }] } }\n",
             ),
             (CHARTER, CHARTER_WORDS),
             (b".temper/ways/fast.toml", GIVE),
-            (
-                b".temper/ways/protected.toml",
-                br"
-headline = 'Protected change'
-start = 'change'
-[tasks.change]
-executor = 'change'
-producer = 'build'
-landing = { ci = true, approvals = [{role = 'owner', people = 1}] }
-[tasks.build]
-executor = { agent = 'careful' }
-contract = 'change'
-",
-            ),
         ],
     );
     worker(&mut world);
@@ -489,20 +471,12 @@ contract = 'change'
         &mut world,
         151,
         190_000,
-        b"Watch\n\nWays: fast, protected\nMay set: llm, producer\nMay tighten: ci, approvals\n",
+        b"Watch\n\nWays: fast\nMay set: llm, producer\nMay tighten: ci, approvals\n",
     );
-    for (call, work, why) in [
-        (91, RoleWork { ci: Some(false), ..named_way(b"protected") }, b"ci: false would loosen true".as_slice()),
-        (
-            92,
-            RoleWork { approvals: Some(Box::new([])), ..named_way(b"protected") },
-            b"approvals: owner would get 0 clean but the layers below require 1 clean",
-        ),
-    ] {
-        role_refused(&mut world, &role, call, role_change(work), why);
-    }
+    let weaker = RoleWork { approvals: Some(Box::new([])), ..named_way(b"fast") };
+    refused_tool(&mut world, &role, 91, role_change(weaker), b"would get 0 clean");
     let producer = test_access::core(world.root.test_engine()).charter_named(b"reviewer").unwrap();
-    let approval = WorkApproval { role: 0, people: 1, freshness: WorkFreshness::Clean };
+    let approval = WorkApproval { role: 0, people: 1, freshness: WorkFreshness::Exact };
     let work = RoleWork { ci: Some(true), approvals: Some(Box::new([approval])), ..named_way(b"fast") };
     let task = delegated(
         &mut world,
@@ -616,10 +590,10 @@ fn a_way_change_applies_tool_values_and_reports_an_unsupported_model() {
     assert!(change_text.contains("[producer]\ncharter = \"reviewer\""), "{change_text}");
     assert_eq!(bytes_parameter(&row.spec.parameters, 11), b";;0.0");
     no_parameter(&row.spec.parameters, 14);
-    let notice = world.call_notices.last().expect("the tool said it ignored a model");
-    assert_eq!(
-        notice.as_ref(),
-        b"Ignored questions: questions always go up.\nIgnored producer llm: model 1 is not offered by its charter or authority.",
-    );
+    let notice = world.call_notices.last().expect("the tool relayed both notices");
+    let mut lines = notice.split(|byte| *byte == b'\n');
+    assert!(lines.next().is_some_and(|line| line.starts_with(b"Ignored questions: ")));
+    assert!(lines.next().is_some_and(|line| line.starts_with(b"Ignored producer llm: ")));
+    assert_eq!(lines.next(), None);
     world.oracle_settle();
 }

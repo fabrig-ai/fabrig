@@ -495,7 +495,7 @@ mod tests {
         }
     }
 
-    /// A task of the work `nest`: `outer` starts `fix` (a change) and `survey` (an agent), or `ask` (a person).
+    /// A task of the work `nest`: `outer` can start its named delegates, not the separate recipe `build`.
     fn member(recipe: Option<&str>, delegates: &[&str]) -> tasks::RunContext {
         let mut row = goal_hold::holder(Box::new([]));
         let held = row.recipes.as_ref().expect("recipes").recipes[0].clone();
@@ -515,6 +515,7 @@ mod tests {
             edit("fix", tasks::RecipeExecutor::Procedure { connector: FORGE, code: CHANGE_CODE }, &[]),
             edit("survey", agent(), &[]),
             edit("ask", tasks::RecipeExecutor::Person(tasks::PersonAddress::Person(1)), &[]),
+            edit("build", agent(), &[]),
         ];
         work.name = b"nest".as_slice().into();
         work.recipes = Box::new(recipes);
@@ -531,14 +532,25 @@ mod tests {
         let outer = member(Some("outer"), &["fix", "survey"]);
         let mut untracked = member(Some("outer"), &["fix", "survey"]);
         untracked.tracked = None;
-        let mut chat = member(Some("outer"), &["fix"]);
+        let only_fix = member(Some("outer"), &["fix"]);
+        let mut chat = only_fix.clone();
         chat.recipes.as_mut().expect("recipes").name = b"chat".as_slice().into();
+        let mut plain = member(None, &[]);
+        plain.recipes = None;
+        plain.work_root = None;
         let advisor = |call: StartCall| StartCall { advisor: Some(true), ..call };
         let mut with_repository = advisor(start(None));
         with_repository.call.repository = Some(b"org/repo".as_slice().into());
         for (what, task, tools, batch, expected) in [
             ("no recipe where two are edges", &outer, control, vec![start(None)], Err(ambiguity.to_owned())),
-            ("a recipe that is no edge", &outer, control, vec![start(Some("build"))], Err(ambiguity.to_owned())),
+            ("a name that is no recipe", &outer, control, vec![start(Some("missing"))], Err(ambiguity.to_owned())),
+            (
+                "a recorded recipe outside the only held edge",
+                &only_fix,
+                control,
+                vec![start(Some("build"))],
+                Err("in way `nest`, name one of the recipes this task can start: fix".to_owned()),
+            ),
             (
                 "a producer on an agent",
                 &outer,
@@ -593,7 +605,14 @@ mod tests {
                 "a chat's copy recipe is no work",
                 &chat,
                 control,
-                vec![start(Some("fix"))],
+                vec![start(None)],
+                Err("start: this task is no standing role and has no work with a way".to_owned()),
+            ),
+            (
+                "a plain task has no way",
+                &plain,
+                control,
+                vec![start(None)],
                 Err("start: this task is no standing role and has no work with a way".to_owned()),
             ),
         ] {
@@ -657,6 +676,7 @@ mod tests {
                         b"fix" => "fix",
                         b"survey" => "survey",
                         b"ask" => "ask",
+                        b"build" => "build",
                         other => panic!("an unexpected recipe: {other:?}"),
                     },
                 })

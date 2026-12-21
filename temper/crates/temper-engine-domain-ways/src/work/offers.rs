@@ -964,6 +964,28 @@ mod tests {
         assert_eq!(words.as_ref(), b"way `land` lands code you hand in: give --from BRANCH");
     }
 
+    #[test]
+    fn an_unread_home_is_not_a_read_offer_without_the_named_way() {
+        use super::forge::InForce;
+        use temper_engine_step_kit::project_charters::owned_repository;
+
+        const OFFER: &[u8] = b"offer = ['land', 'fix', 'build']\n";
+        let (mut row, _) = catalogue(OFFER);
+        let home = owned_repository(row.home.forge);
+        row.project = home.project;
+        row.commit = Some([1; 32]);
+        let mut files = row.files.into_vec();
+        files.push(DotTemperFile { path: b".temper/ways.toml".as_slice().into(), bytes: OFFER.into() });
+        row.files = files.into_boxed_slice();
+        let unread = super::catalog(Some(&home), InForce::Unread);
+        let Err(Refusal::Unread) = unread else { panic!("a home still to be read: {unread:?}") };
+        let catalog = super::catalog(Some(&home), InForce::Revision(&row)).expect("the home has a read offer");
+        let Err(Refusal::Words(words)) = select_direct(b"acme", &catalog, Some(b"fast"), true) else {
+            panic!("a read offer refuses a name it does not offer")
+        };
+        assert_eq!(words.as_ref(), b"way `fast` isn't offered in acme; it offers land, fix, build");
+    }
+
     const GOAL_TAKING_DIFF: &[u8] = b"headline = 'Build on the change'\nstart = 'goal'\ntakes = ['diff', 'words', 'documents']\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
     const MILESTONE_TAKING_DIFF: &[u8] = b"headline = 'Bring the pieces together'\nstart = 'milestone'\ntakes = ['diff', 'words', 'documents']\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
 
@@ -1016,6 +1038,13 @@ mod tests {
             (all, Some(b"fix".as_slice()), true, Err("way `fix` takes no code: leave out --from")),
             (landless, None, true, Err("acme offers no way that lands code you hand in")),
             (ships, Some(b"fast".as_slice()), true, Err("way `fast` isn't offered in acme; it offers land, fix")),
+            (
+                all,
+                Some(b"fast".as_slice()),
+                false,
+                Err("way `fast` isn't offered in acme; it offers goal, ship, land, milestone, fix"),
+            ),
+            (land_first, None, false, Err("no default way in acme; it offers land, ship")),
         ] {
             let (row, ways) = diff_catalogue(offer);
             let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
@@ -1064,13 +1093,13 @@ mod tests {
 
     #[test]
     fn a_role_starts_the_first_granted_way_in_grant_order_never_a_landing_exit() {
-        let (row, ways) = catalogue(b"offer = ['land','ship','fix','build']\n");
+        let (row, ways) = catalogue(b"offer = ['land','ship','fix','build']\ndefault = 'build'\n");
         let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
         let names = |names: &[&str]| names.iter().map(|name| Box::from(name.as_bytes())).collect::<Box<[_]>>();
         for (grant, expected) in [
             (names(&["build", "fix"]), Some(b"build".as_slice())),
             (names(&["fix", "build"]), Some(b"fix")),
-            (names(&["ship", "land", "build"]), Some(b"build")),
+            (names(&["land", "unlisted", "ship", "fix", "build"]), Some(b"fix")),
             (names(&["unlisted", "fix"]), Some(b"fix")),
             (names(&["ship", "unlisted"]), None),
             (names(&[]), None),

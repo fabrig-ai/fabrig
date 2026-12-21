@@ -998,3 +998,100 @@ fn shared_owners_are_one_of_you_in_the_projects_path() {
     let own = derive(&own);
     assert_eq!(own.stops.iter().find(|stop| stop.step == Step::Approve).unwrap().words.as_ref(), b"one of you");
 }
+
+#[test]
+fn the_offered_milestone_repeats_a_goal_from_plan_to_main() {
+    use temper_protocol_ways::{read_way, stock_ways, stock_ways_toml};
+
+    let file = stock_ways().iter().find(|file| file.name == b"milestone").unwrap();
+    let way = read_way(file.name, file.text).unwrap();
+    let start = candidate_start(&way, &stock_ways_toml(), None, &[]).expect("the milestone offers a path");
+    let inputs = Inputs { start: Start::Way(Box::new(start)), ..inputs(2, true, false, Way::Turn, false) };
+    let path = derive_offered(&inputs, Offer { delegate: true, delivery_hook: false, chat: None, project_chat: None });
+    let repeat = path.gathered.expect("the milestone repeats");
+    let first = usize::try_from(repeat.first).unwrap();
+    let end = usize::try_from(repeat.end).unwrap();
+    assert_eq!(repeat.recipe.as_ref(), b"goal");
+    assert_eq!(path.stops[first].step, Step::Plan);
+    assert_eq!((path.stops[end].actor.clone(), path.stops[end].words.as_ref()), (Actor::Bar, b"main".as_slice()));
+    assert!(
+        path.stops[first..end].iter().any(|stop| stop.step == Step::Branch && stop.words.as_ref() == b"goal branch")
+    );
+}
+
+#[test]
+fn a_recorded_change_opens_with_ask_produce_and_check() {
+    let work = resolve_project_way(&stock_way(b"change"), &WorkValues::EMPTY);
+    let start = way_start(&work.recipes, &work.start, None, None).expect("the recorded change lands");
+    let inputs = Inputs {
+        start: Start::Way(Box::new(start)),
+        rules: Box::default(),
+        ..inputs(1, true, false, Way::Queue, false)
+    };
+    let path = derive(&inputs);
+    let [ask, produce, check, ..] = path.stops.as_ref() else { panic!("a recorded change has three opening stops") };
+    assert_eq!(
+        [ask, produce, check].map(|stop| (&stop.step, stop.words.as_ref())),
+        [(&Step::Ask, b"you ask".as_slice()), (&Step::Produce, b"produce"), (&Step::Check, b"check")]
+    );
+}
+
+#[test]
+fn a_recorded_reviewer_shares_the_floor_until_one_byte_changes() {
+    use jig_domain_core_vocabulary::{ProjectCharter, ProjectCharters, tasks};
+    use temper_engine_step_kit::goal_hold;
+
+    const CHANGE: &[u8] = b"change";
+    const REVIEWER: &[u8] = b"reviewer";
+    const FLOOR_WORDS: &[u8] = b"Read the result.";
+    const TEXT: &[u8] = br"into = 'base'
+questions = 'none'
+rules = []
+[producer]
+charter = 'implementer'
+scope = 'project'
+[landing]
+ci = false
+up_to_date = false
+approvals = []
+[[gates]]
+from = 'way'
+name = 'review'
+charter = 'reviewer'
+scope = 'project'
+";
+    let parameters = Box::new([tasks::Parameter::Bytes { name: RECIPE_CHANGE, value: TEXT.into() }]);
+    let mut recorded = *goal_hold::holder(parameters).recipes.unwrap();
+    let [recipe] = recorded.recipes.as_mut() else { panic!("one recorded recipe") };
+    recorded.name = CHANGE.into();
+    recipe.name = CHANGE.into();
+    recipe.template.executor = tasks::RecipeExecutor::Procedure { connector: 1, code: resolving::CHANGE_CODE };
+    let mut inputs = inputs(1, true, false, Way::Turn, false);
+    let mut reviewer = jig_test_profile::start_values::charter();
+    reviewer.name = Some(REVIEWER.into());
+    reviewer.number = inputs.reviewer;
+    reviewer.policy.instructions = FLOOR_WORDS.into();
+    let floor = Opens::Gate { number: 1, charter: reviewer.number };
+    let shared = [floor.clone()];
+    let separate = [floor, Opens::Recipe(b"review".as_slice().into())];
+    for (instructions, expected) in [(FLOOR_WORDS, shared.as_slice()), (b"read the result.", separate.as_slice())] {
+        let set = ProjectCharters {
+            project: PROJECT,
+            revision: 1,
+            source: b"home".as_slice().into(),
+            charters: Box::new([ProjectCharter {
+                name: REVIEWER.into(),
+                settings: REVIEWER.into(),
+                instructions: instructions.into(),
+                parts: Box::default(),
+                runs: None,
+            }]),
+            composed: Box::default(),
+        };
+        inputs.start = Start::Way(Box::new(way_start(&recorded, &CHANGE.into(), Some(&reviewer), Some(&set)).unwrap()));
+        let path = derive(&inputs);
+        let reviews: Box<[_]> =
+            path.stops.iter().filter(|stop| stop.step == Step::Review).map(|stop| stop.opens.clone()).collect();
+        assert_eq!(reviews.as_ref(), expected);
+    }
+}

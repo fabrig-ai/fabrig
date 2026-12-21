@@ -173,8 +173,9 @@ fn a_confirmed_copy_without_modification_permission_is_held() {
     let _confirmed = copy(&world, task);
     assert_eq!(world.assigned.len(), 0, "a required write cannot start read-only");
     let row = live_task(&world, task);
-    assert!(matches!(row.phase, tasks::Phase::Held { why: tasks::Hold::Effects, .. }));
-    let words = tasks::hold_words(None, row).expect("the public hold words");
-    assert!(words.bytes.starts_with(b"The run's required workspace could not be prepared."));
+    let tasks::Phase::Held { why: tasks::Hold::Effects, source: Some(source), .. } = &row.phase else {
+        panic!("the confirmed copy should fail workspace preparation: {:?}", row.phase);
+    };
+    assert!(matches!(source.as_ref(), tasks::HoldSource::Preparation { .. }));
     world.close();
 }

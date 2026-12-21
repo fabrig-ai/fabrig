@@ -4,7 +4,7 @@
     reason = "tests build fixtures and compare texts with strings"
 )]
 
-use super::{Making, Refusal, Requester, authority, check_deadline, core, tasks};
+use super::{Inputs, Making, Refusal, Requester, WorkSettings, authority, check_deadline, core, gather, tasks};
 use alloc::string::String;
 use jig_domain_core_vocabulary::{authority as offered, people};
 use skein_lib::{Duration, Wall};
@@ -66,6 +66,36 @@ fn words(refusal: Result<(), Refusal>) -> Option<Box<[u8]>> {
     let Err(refusal) = refusal else { return None };
     let Refusal::Words(words) = refusal else { panic!("a refusal in words") };
     Some(words)
+}
+
+#[test]
+fn into_requires_the_root_of_a_way_that_gathers() {
+    const CONNECTOR: u16 = 1;
+    let call = ask(None);
+    let values = || Making { call: &call, requester: Requester::Person(1), offer: None, caller: None };
+    let forge = crate::change::tests::adopted();
+    let settings = WorkSettings::new(&jig_test_profile::start_values::core_config(1, 1).defaults);
+    let inputs = Inputs { forge: &forge, settings: &settings, models: &[], model_offer: &[], connector: CONNECTOR };
+    let mut fix = goal_hold::holder(Box::new([]));
+    let recipes = fix.recipes.as_mut().expect("a work root's recipes");
+    recipes.name = b"fix".as_slice().into();
+    recipes.recipes[0].template.executor =
+        tasks::RecipeExecutor::Procedure { connector: CONNECTOR, code: temper_engine_domain_translate::CHANGE_CODE };
+    let mut plain = fix.clone();
+    plain.recipes = None;
+    plain.work_root = None;
+    let mut child = fix.clone();
+    child.task += 1;
+    for (row, expected) in [
+        (&plain, b"--into: task 10 has no way".as_slice()),
+        (&child, b"--into: name the work's root task"),
+        (&fix, b"--into: way `fix` starts with a change; --into needs a gathering"),
+    ] {
+        let Err(Refusal::Words(words)) = gather(inputs, Wall::EPOCH, row, values()) else {
+            panic!("a refusal in words for task {}", row.task)
+        };
+        assert_eq!(words.as_ref(), expected);
+    }
 }
 
 #[test]

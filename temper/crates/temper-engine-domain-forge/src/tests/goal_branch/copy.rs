@@ -386,7 +386,11 @@ fn a_copy_keeps_its_turn_start_until_the_next_assignment() {
 fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     let mut d = ready_copy(None);
     claim_copy(&mut d, ATTEMPT, None);
-    let offer = named_offer();
+    let mut offer = named_offer();
+    let exit = offer.exit.as_mut().expect("resolved exit");
+    exit.recipe = b"resolved recipe".as_slice().into();
+    exit.spend = Some(105);
+    exit.prompt = b"It lands after CI.".as_slice().into();
     assert_eq!(
         admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, offer).unwrap(),
         Some(OfferAdmission { number: 1, way: Some(b"land".as_slice().into()), standing: false })
@@ -398,31 +402,16 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     marked_copy(&out.into_boxed());
     let row = d.copy(HOLDER).unwrap();
     let OfferFacts { title, body, finish, .. } = facts();
-    assert_eq!(
-        row.offer,
-        Some(CopyOffer {
-            wake: false,
-            landing: None,
-            kept_at: env().wall,
-            goals: Box::default(),
-            documents: None,
-            number: 1,
-            commit: AFTER,
-            base: TIP,
-            title,
-            body,
-            finish,
-            repairs: None,
-            state: CopyOfferState::Standing,
-            way: Some(b"land".as_slice().into()),
-            revision: 1,
-            recipe: Box::new([]),
-            spend: None,
-            prompt: Box::new([]),
-            hook: None,
-            recipe_digest: None,
-        })
-    );
+    let kept = row.offer.as_ref().expect("the offer settled");
+    assert_eq!((kept.number, kept.commit, kept.state), (1, AFTER, CopyOfferState::Standing));
+    assert_eq!((kept.base, &kept.title, &kept.body, kept.finish), (TIP, &title, &body, finish));
+    assert_eq!((kept.way.as_deref(), kept.revision), (Some(b"land".as_slice()), 1));
+    assert_eq!(kept.recipe.as_ref(), b"resolved recipe");
+    assert_eq!(kept.spend, Some(105));
+    assert_eq!(kept.prompt.as_ref(), b"It lands after CI.");
+    assert_eq!(kept.kept_at, env().wall);
+    assert!(!kept.wake && kept.landing.is_none() && kept.goals.is_empty() && kept.documents.is_none());
+    assert!(kept.repairs.is_none() && kept.hook.is_none() && kept.recipe_digest.is_none());
     assert_eq!((row.copy_head, row.offer_head, row.next_offer), (TIP, AFTER, 2));
 }
 

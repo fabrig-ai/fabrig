@@ -200,3 +200,6 @@ impl OfferResolution<'_> {
         ExitCheck::Stale(Box::new(StaleExit { reason, replacement }))
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -3,7 +3,7 @@ use super::*;
 use jig_domain_contract as contract;
 use jig_domain_people::ApplicationScope;
 use skein_lib::ReplyTo;
-use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason, Subject};
+use temper_protocol_reaches::{Act, Class, Classes, Item, Kind, Reach, Reason, Subject};
 
 const PARTY: u64 = 7;
 const OTHER: u64 = 8;
@@ -250,56 +250,44 @@ name = 'docs'
 patterns = ['docs/**']
 reaches = 'decide'
 ";
-    for (name, home, read, text) in [
-        ("no home", false, false, None),
-        ("no ways file", true, true, None),
-        ("unread home", true, false, None),
-        ("unread file", true, true, Some(b"not toml".as_slice())),
-        ("written defaults", true, true, Some(DEFAULTS)),
+    const OWN_WAYS: &[u8] = b"offer = ['build']\n";
+    const PATH_ONLY: &[u8] = b"offer = ['build']
+[[defaults.sets]]
+name = 'docs'
+patterns = ['docs/**']
+";
+    type Set = (u8, &'static [u8], &'static [u8], Class);
+
+    let decision_set = skein_lib::bytes::concat(&[PATH_ONLY, b"reaches = 'must-ask'\n"]);
+
+    let mut d = domain();
+    assert_eq!(d.project_classes(PROJECT), Classes::stock(), "no home");
+    held_home(&mut d, None, false);
+    assert_eq!(d.project_classes(PROJECT), Classes::default(), "unread home");
+    let expected = reach(Kind::Implementation, Class::MustAsk, false, Reason::Kind);
+    assert_eq!(decide(&mut d, NOW, call(Kind::Implementation)).last(), Some(&reply(None, Some(expected))));
+
+    let set_override: &[Set] = &[(1, b"docs", b"docs/**", Class::MustAsk)];
+    let written: &[Set] = &[(2, b"schemas", b"schema/**", Class::MustAsk), (3, b"docs", b"docs/**", Class::Decide)];
+    for (name, text, wording, tests, repair, sets) in [
+        ("no ways file", None, Class::Decide, Class::Decide, true, &[][..]),
+        ("unread file", Some(b"not toml".as_slice()), Class::Decide, Class::Decide, true, &[][..]),
+        ("own ways without overrides", Some(OWN_WAYS), Class::Decide, Class::Decide, true, &[][..]),
+        ("own ways with a path-only set", Some(PATH_ONLY), Class::Decide, Class::Decide, true, &[][..]),
+        ("own ways with a decision set", Some(decision_set.as_ref()), Class::Decide, Class::Decide, true, set_override),
+        ("written defaults", Some(DEFAULTS), Class::MustAsk, Class::Ask, false, written),
     ] {
-        let mut d = domain();
-        if home {
-            held_home(&mut d, text, read);
-        }
-        let actual = d.project_classes(PROJECT);
-        match name {
-            "no home" | "no ways file" | "unread file" => assert_eq!(actual, Classes::stock(), "{name}"),
-            "unread home" => {
-                assert_eq!(actual, Classes::default(), "{name}");
-                let expected = reach(Kind::Implementation, Class::MustAsk, false, Reason::Kind);
-                assert_eq!(
-                    decide(&mut d, NOW, call(Kind::Implementation)).last(),
-                    Some(&reply(None, Some(expected))),
-                    "{name}"
-                );
-            }
-            "written defaults" => {
-                assert_eq!(actual.class_of(Subject::Kind(Kind::Tests)), Class::Ask);
-                assert_eq!(actual.class_of(Subject::Kind(Kind::Wording)), Class::MustAsk);
-                assert_eq!(
-                    actual.sets.as_ref(),
-                    [
-                        PathSet {
-                            number: 2,
-                            name: b"schemas".as_slice().into(),
-                            patterns: Box::new([b"schema/**".as_slice().into()])
-                        },
-                        PathSet {
-                            number: 3,
-                            name: b"docs".as_slice().into(),
-                            patterns: Box::new([b"docs/**".as_slice().into()])
-                        },
-                    ]
-                );
-                assert_eq!(
-                    actual.items[7..],
-                    [
-                        Item { subject: Subject::Set(2), words: Box::default(), class: Class::MustAsk, act: None },
-                        Item { subject: Subject::Set(3), words: Box::default(), class: Class::Decide, act: None },
-                    ]
-                );
-            }
-            _ => unreachable!("table case"),
+        held_home(&mut d, text, true);
+        let classes = d.project_classes(PROJECT);
+        assert_eq!(classes.class_of(Subject::Kind(Kind::Wording)), wording, "{name}");
+        assert_eq!(classes.class_of(Subject::Kind(Kind::Tests)), tests, "{name}");
+        assert_eq!(classes.acting(Act::Repair) != 0, repair, "{name}");
+        assert_eq!(classes.sets.len(), sets.len(), "{name}");
+        for &(number, name, pattern, class) in sets {
+            let set = classes.set(number).expect("decision set");
+            assert_eq!(set.name.as_ref(), name);
+            assert_eq!(set.patterns.as_ref(), [Box::from(pattern)]);
+            assert_eq!(classes.class_of(Subject::Set(number)), class);
         }
     }
 }
@@ -860,8 +848,9 @@ fn a_chats_judgement_that_asks_makes_the_card_and_keeps_a_bare_row() {
 fn a_chat_answering_for_its_person_needs_a_slot_in_their_decided_list_but_asking_by_card_does_not() {
     const ASKER: u64 = 12;
     const QUESTION: u64 = 4;
-    let answering =
-        || Some((DecisionAnswer { asker: ASKER, question: QUESTION, head: None }, Box::from(b"Original?".as_slice())));
+    const EXISTING: u32 = 1;
+    const PRIOR_QUESTION: &[u8] = b"Which change is already judged?";
+    let linked = DecisionAnswer { asker: ASKER, question: QUESTION, head: Some(commit_text(&[5; 32])) };
     let event = |always: bool| Event::Decided {
         to: ReplyTo::new(REQUEST),
         key: KEY,
@@ -870,7 +859,7 @@ fn a_chat_answering_for_its_person_needs_a_slot_in_their_decided_list_but_asking
         task: KEY.task,
         always,
         work_classes: None,
-        answering: answering(),
+        answering: Some((linked.clone(), Box::from(b"Original?".as_slice()))),
         call: call(Kind::Retry),
     };
     // (the room the list has, whether the person's words ask, what the forge hands back with the reply)
@@ -886,7 +875,8 @@ fn a_chat_answering_for_its_person_needs_a_slot_in_their_decided_list_but_asking
         env.limits.decided_per_project = rows;
         env.wall = Wall::from_nanos(DECIDED_KEPT_NS + 1);
         let mut d = domain_with_limits(&env.limits);
-        outputs(&mut d, Event::Restore { record: Stored::Decided(Decided { at: env.wall, ..decision(1) }) });
+        let existing = Decided { at: env.wall, question: PRIOR_QUESTION.into(), ..decision(EXISTING) };
+        outputs(&mut d, Event::Restore { record: Stored::Decided(existing) });
         let mut out = Queue::uncapped();
         step(&mut d, &env, event(always), &mut out);
         let mut last = None;
@@ -913,14 +903,21 @@ fn a_chat_answering_for_its_person_needs_a_slot_in_their_decided_list_but_asking
             None => None,
         };
         assert_eq!(kind, question, "rows {rows}, always {always}");
-        let mut kept = false;
+        let prior = d.decisions.get(&(PROJECT, EXISTING)).expect("the prior decision stays");
+        assert_eq!(prior.question.as_ref(), PRIOR_QUESTION, "the call did not replace the prior decision");
+        let mut kept = None;
         for (_, row) in &d.decisions {
-            kept |= row.answered.is_some();
+            if let Some(link) = &row.answered {
+                kept = Some((row, link));
+                break;
+            }
         }
-        assert_eq!(
-            kept,
-            rows > 1,
-            "the decision row is kept only where the list has room, and a card is made all the same: rows {rows}"
-        );
+        assert_eq!(kept.is_some(), rows > 1, "the decision is kept only where the list has room");
+        if let Some((row, link)) = kept {
+            assert_eq!(row.party, PARTY);
+            assert_eq!(row.task, KEY.task);
+            assert_eq!((link.asker, link.question), (ASKER, QUESTION));
+            assert_eq!(link.head, linked.head, "the decision retains the pushed head");
+        }
     }
 }

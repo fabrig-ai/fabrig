@@ -478,3 +478,6 @@ mod tests {
         assert!(answer.faults.is_empty(), "the batch has no fault beside the ways': {:?}", answer.faults);
     }
 }
+
+#[cfg(test)]
+mod cases;

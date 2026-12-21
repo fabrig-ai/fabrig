@@ -11,6 +11,7 @@ use jig_domain_contract::ops;
 use jig_domain_core_vocabulary::documents::summary::AgentRunNames;
 use tasks::{CharterRef, CharterScope, Executor, Reasons};
 
+mod delegate_funding;
 mod following;
 mod kinds;
 mod run_names;
@@ -893,13 +894,10 @@ fn work_members_carry_the_charter_set_the_work_started_with() {
     }
 }
 
-#[test]
-fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
-    let (mut core, mut env) = fixture(&[]);
-    env.limits.documents.executors = 4;
+fn application_request(core: &mut Core, env: &Env<Limits>) -> Token {
     let mut out = step(
-        &mut core,
-        &env,
+        core,
+        env,
         CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(92)), sign_in: 10, key: [99; 16] },
@@ -910,22 +908,31 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
             models: Box::new([]),
         },
     );
-    let mut request = None;
     while let Some(row) = out.pop() {
-        if let Output::Port(Request::Ask(
-            _,
-            contract::Ask::Requests(contract::requests::Ask::Decide { request: made, .. }),
-        )) = row
+        if let Output::Port(Request::Ask(_, contract::Ask::Requests(contract::requests::Ask::Decide { request, .. }))) =
+            row
         {
-            request = Some(made);
+            return request;
         }
     }
-    let request = request.expect("admitted application request");
+    panic!("admitted application request");
+}
+
+fn application_work(budget: u64) -> people::Member {
     let report = tasks::Contract::Report { words: 16 };
-    let recipes = work_recipes(recipe(b"start", 1, report.clone()), recipe(b"child", 2, report));
-    let mut member = fixtures::member(b"work", 20);
+    let mut member = fixtures::member(b"work", budget);
     member.recipe = Some(b"start".as_slice().into());
-    member.recipes = Some(Box::new(recipes.clone()));
+    member.recipes = Some(Box::new(work_recipes(recipe(b"start", 1, report.clone()), recipe(b"child", 2, report))));
+    member
+}
+
+#[test]
+fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
+    let (mut core, mut env) = fixture(&[]);
+    env.limits.documents.executors = 4;
+    let request = application_request(&mut core, &env);
+    let member = application_work(20);
+    let recipes = member.recipes.as_deref().expect("start recipes").clone();
     let out = connector_step(
         &mut core,
         &env,

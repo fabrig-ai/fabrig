@@ -365,6 +365,72 @@ pub(in crate::parts) fn chat_facts() -> (TaskLine, TaskFacts) {
 }
 
 #[test]
+fn a_card_need_uses_the_questions_source_and_kept_reach() {
+    use temper_protocol_reaches::{Class, Dial, Kind, Reach, Reason};
+    use w::{NeedNode, NeedNodeKind};
+    const CARD: u64 = 10;
+    const QUESTION: u64 = 6;
+
+    let mut row = change_row(None);
+    row.questions.open = Box::new([change::Open {
+        asker: DELEGATE,
+        number: QUESTION,
+        line: b"Add a dependency?".as_slice().into(),
+        words: b"Add a dependency?".as_slice().into(),
+        stands: change::Stands::Asked,
+        person: None,
+    }]);
+    let mut forge = with_changes(PROJECT, [row, change_row(None)]);
+    let (core, limits) = chat();
+    let mut chat_context = core.tasks.run_context(CHAT).expect("chat context");
+    chat_context.requester = tasks::Party::Person(PARTY);
+    let copy = forge::CopyRecord::new(CHAT, 1, [1; 32]);
+    let env = Env { now: Time::ZERO, wall: NOW, limits: temper_engine_step_kit::start::limits().forge };
+    forge::step(
+        &mut forge,
+        &env,
+        forge::Event::Restore { record: forge::Stored::Copy(Box::new(copy)) },
+        &mut Queue::uncapped(),
+    );
+    forge.resource_claimed(
+        jig_domain_contract::resources::Name { connector: CONNECTOR, path: Box::new([]) },
+        chat_context,
+    );
+
+    let reach = Reach {
+        kind: Kind::Dependency,
+        class: Class::Ask,
+        reason: Reason::Kind,
+        under: 0,
+        sets: 0,
+        matched: 0,
+        dial: Dial::AsSet,
+        words: None,
+    };
+    forge.keep_chat_card(forge::ChatCard { chat: CHAT, card: CARD, asker: FIRST, question: QUESTION, reach });
+    let source = core.tasks.run_context(FIRST).expect("question's source");
+    let path = super::super::card_path(&forge, CHAT, &source).expect("source path");
+    let mut row = chat_line(&core, &limits);
+    let mut facts = facts(&core, &row);
+    row.chip.number = CARD;
+    facts.task = CARD;
+    let need = super::super::need_part(&forge, &row.chip, tasks::Party::Task(CHAT), &facts, Some(&path))
+        .expect("live card need");
+    let link = need.card.expect("card link");
+    assert_eq!(link.asker, FIRST);
+    assert_eq!(link.question, QUESTION);
+    assert_eq!(link.reach, temper_protocol_reaches::reach_record(&reach));
+    assert_eq!(
+        need.path.as_slice(),
+        [
+            NeedNode { task: DELEGATE, kind: NeedNodeKind::Build },
+            NeedNode { task: FIRST, kind: NeedNodeKind::Change },
+            NeedNode { task: CHAT, kind: NeedNodeKind::Chat },
+        ]
+    );
+}
+
+#[test]
 fn a_chat_joins_its_changes_and_their_live_tasks_in_attention_order() {
     let (mut core, limits) = chat();
     for (story, first, second, expected) in [

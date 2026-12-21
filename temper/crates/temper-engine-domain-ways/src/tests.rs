@@ -2,12 +2,53 @@
 mod derivation;
 #[path = "tests/invariants.rs"]
 mod invariants;
+#[path = "tests/landing.rs"]
+mod landing;
 use super::*;
 use alloc::boxed::Box;
 use temper_engine_domain_forge_vocabulary::settings::{Held, LandingRule, RuleApproval, RuleGate};
 use temper_engine_domain_forge_vocabulary::{GateLast, GatePattern, JudgeFreshness};
 
 const PROJECT: u32 = 9;
+
+#[expect(clippy::disallowed_methods, reason = "the fixture looks up a stock way by name")]
+fn stock_way(name: &[u8]) -> temper_protocol_temper_dir::Way {
+    use temper_protocol_temper_dir::{read_way, stock_ways};
+
+    let file = stock_ways().iter().find(|file| file.name == name).expect("stock way");
+    read_way(file.name, file.text).expect("stock way reads")
+}
+
+fn resolve_project_way(way: &temper_protocol_temper_dir::Way, values: &WorkValues) -> Resolved {
+    use jig_domain_core_vocabulary::{settings::templates::Template, tasks::PersonAddress};
+    use temper_protocol_temper_dir::read_ways_toml;
+
+    const FORGE: u16 = 1;
+    const TEXT_BYTES: u32 = 2048; // Room for the recorded recipes of the fixture's change and milestone.
+    let ways = read_ways_toml(b"offer = ['change', 'milestone']\ndefault = 'change'\n").expect("project offer");
+    let templates = jig_test_profile::fixtures::templates();
+    let [chat, goal] = templates.as_ref() else { panic!("the chat and goal fixtures") };
+    let milestone = Template { number: 8, ..goal.clone() };
+    resolve(
+        &Resolving {
+            ways: Some(&ways),
+            stock: false,
+            name: way.name.clone(),
+            source: b"home".as_slice().into(),
+            revision: 1,
+            values,
+            charters: &[b"goal".as_slice(), b"implementer", b"reviewer"].map(Box::from),
+            composed: &[],
+            deployment: &[],
+            shapes: &[chat.clone(), goal.clone(), milestone],
+            text_bytes: TEXT_BYTES,
+            requester: PersonAddress::Person(1),
+            forge: FORGE,
+        },
+        way,
+    )
+    .expect("project way resolves")
+}
 
 fn rule(last: GateLast, ci: bool, up_to_date: bool) -> LandingRule {
     LandingRule {

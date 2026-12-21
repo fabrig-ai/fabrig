@@ -5,7 +5,7 @@ use super::{
 };
 use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_world::tier_runs;
-use temper_protocol_reaches::{Act, Classes};
+use temper_protocol_reaches::Classes;
 
 const FILES: [&str; 2] = [".temper/landing.toml", ".temper/ci.toml"];
 const PROJECT: u32 = 1;
@@ -87,19 +87,12 @@ fn adopt_home(home: &Home) -> World {
 }
 
 #[test]
-fn fabrigs_own_ways_keep_the_stock_reaches_and_no_sets() {
-    let mut world = adopt_home(&home_files());
-    let classes = world.root.forge().project_classes(PROJECT);
-    assert_eq!(classes.items, Classes::stock().items);
-    assert_eq!(classes.items.len(), 10);
-    assert_eq!(classes.acting(Act::Repair), 8);
-    assert!(classes.sets.is_empty());
-    world.close();
-}
-
-#[test]
 fn fabrigs_own_ways_offer_land_change_goal_and_milestone() {
     let mut world = adopt_home(&home_files());
+    let classes = world.root.forge().project_classes(PROJECT);
+    assert!(classes.sets.is_empty(), "Fabrig's home adds no decision sets");
+    assert_eq!(classes.items, Classes::stock().items, "Fabrig's home leaves reaches at stock");
+
     let change = start(&mut world, 151, ways::start_request(BUDGET, b"Fix the example"), b"change");
     let row = ways::until(&mut world, "the recorded change", |world| world.store.change(change));
     let policy = row.way_policy.as_ref().expect("the recorded Change policy");

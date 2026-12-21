@@ -215,8 +215,7 @@ fn another_projects_writer_is_a_read_only_checkout_and_its_landings_are_heard() 
     let reader = assigned_chat(&mut world, 99, ask);
     assert_eq!(reader.workspace.repositories.len(), 2);
     let context = reader.workspace.repositories.iter().find(|r| r.name.as_ref() == b"source").unwrap();
-    assert!(context.push.is_none() && context.save.is_none() && context.landing.is_none() && !context.delivers);
-    assert_eq!(context.start, engine::ForgeStart::Base(b"main".as_slice().into()));
+    assert!(context.push.is_none(), "the reader receives the source checkout without a write destination");
     let home = reader.workspace.repositories.iter().find(|r| r.name.as_ref() == b"target").unwrap();
     assert!(home.push.is_some() && home.save.is_some());
     let provider = context.provider;

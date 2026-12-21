@@ -317,3 +317,85 @@ fn find<'a>(tasks: &'a [Recipe], name: &[u8]) -> Option<&'a Recipe> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jig_domain_core_vocabulary::tasks::PersonAddress;
+    use temper_protocol_temper_dir::{read_way, read_ways_toml};
+    use temper_protocol_ways::read_grant;
+
+    const WAY: &[u8] = b"protected";
+    const OWNER: Approval = Approval { role: 0, people: 1, freshness: Freshness::Clean };
+
+    fn loosening(values: &WorkValues, recipe_landing: &[u8]) -> Option<Box<[u8]>> {
+        let text = bytes::concat(&[
+            b"headline = 'Protected change'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\nproducer = 'build'\n",
+            recipe_landing,
+            b"\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n",
+        ]);
+        let way = read_way(WAY, &text).expect("change way");
+        let ways = read_ways_toml(b"offer = ['protected']\n[defaults]\nlanding = { base = { ci = false } }\n")
+            .expect("project's landing defaults");
+        let grant = read_grant(b"Watch\n\nWays: protected\nMay tighten: ci, approvals\n")
+            .expect("role grant")
+            .expect("the role names its ways");
+        let input = Resolving {
+            ways: Some(&ways),
+            stock: false,
+            name: WAY.into(),
+            source: Box::default(),
+            revision: 1,
+            values,
+            charters: &[],
+            composed: &[],
+            deployment: &[],
+            shapes: &[],
+            text_bytes: 0,
+            requester: PersonAddress::Person(1),
+            forge: 1,
+        };
+        loosens(&input, &way, &grant)
+    }
+
+    #[test]
+    fn tighten_only_ci_cannot_weaken_the_recipes_base_rule() {
+        for (ci, rule, expected) in [
+            (
+                false,
+                b"landing = { ci = true }".as_slice(),
+                Some(b"ci: false would loosen true for base landing of recipe `change`".as_slice()),
+            ),
+            (false, b"", None),
+            (true, b"", None),
+            (true, b"landing = { ci = true }", None),
+        ] {
+            let values = WorkValues { ci: Some(ci), ..WorkValues::EMPTY };
+            assert_eq!(loosening(&values, rule).as_deref(), expected, "ci {ci} over {rule:?}");
+        }
+    }
+
+    #[test]
+    fn tighten_only_approvals_cannot_weaken_the_recipes_base_rule() {
+        const PRESENT: &[u8] = b"landing = { approvals = [{ role = 'owner', people = 1 }] }";
+        const EXACT: &[u8] = b"landing = { approvals = [{ role = 'owner', people = 1, freshness = 'exact' }] }";
+        for (given, rule, expected) in [
+            (
+                [].as_slice(),
+                PRESENT,
+                Some(b"approvals: owner would get 0 clean but the layers below require 1 clean for base landing of recipe `change`".as_slice()),
+            ),
+            (
+                [OWNER].as_slice(),
+                EXACT,
+                Some(b"approvals: owner would get 1 clean but the layers below require 1 exact for base landing of recipe `change`".as_slice()),
+            ),
+            ([OWNER].as_slice(), PRESENT, None),
+            ([OWNER].as_slice(), b"".as_slice(), None),
+            ([Approval { freshness: Freshness::Exact, ..OWNER }].as_slice(), EXACT, None),
+        ] {
+            let values = WorkValues { approvals: Some(given.into()), ..WorkValues::EMPTY };
+            assert_eq!(loosening(&values, rule).as_deref(), expected, "{given:?} over {rule:?}");
+        }
+    }
+}

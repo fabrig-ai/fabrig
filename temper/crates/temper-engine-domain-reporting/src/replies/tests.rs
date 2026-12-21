@@ -1,7 +1,7 @@
-use super::person_refusal;
+use super::{change_notices, person_refusal};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::authority::{Executor, ExecutorFinding, Source};
-use jig_domain_core_vocabulary::runs::conversation::SettledAnswer;
+use jig_domain_core_vocabulary::runs::conversation::{SettledAnswer, SettledCall};
 use temper_engine_step_kit::start::limits;
 
 fn refused(words: &[u8]) -> SettledAnswer {
@@ -10,6 +10,31 @@ fn refused(words: &[u8]) -> SettledAnswer {
 
 fn finding(member: u32, executor: Executor) -> ExecutorFinding {
     ExecutorFinding { member, executor, source: Source::Task }
+}
+
+#[test]
+fn change_notices_follow_the_successful_answer_but_not_a_refusal() {
+    const TASKS: &[u8] = b"Started: 24, 25";
+    const QUESTIONS: &[u8] = b"Ignored questions: questions always go up.";
+    const MODEL: &[u8] = b"Ignored producer llm: model 1 is not offered by its charter or authority.";
+    let limits = limits();
+    let ignored = [QUESTIONS.into(), MODEL.into()];
+    for (error, rendered, expected) in [
+        (
+            false,
+            TASKS,
+            b"Started: 24, 25\nIgnored questions: questions always go up.\nIgnored producer llm: model 1 is not offered by its charter or authority.".as_slice(),
+        ),
+        (true, b"Refused", b"Refused"),
+    ] {
+        let mut call = SettledCall {
+            serial: 1,
+            tool: b"start".as_slice().into(),
+            answer: SettledAnswer::Host { error, body: rendered.into() },
+        };
+        change_notices(&limits, &ignored, &mut call, Some(0));
+        assert_eq!(call.answer, SettledAnswer::Host { error, body: expected.into() });
+    }
 }
 
 #[test]

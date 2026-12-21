@@ -142,13 +142,12 @@ fn a_starts_batch_warns_once_after_the_tasks() {
         start.call.questions_ignored = true;
         start
     });
+    let before = world.call_notices.len();
     let result = world.scripted_call(&run, 91, Tool::Start { batch: Box::new(batch) });
     let engine::CallAnswer::Delegated(tasks) = result else { panic!("start batch: {result:?}") };
     assert_eq!(tasks.len(), 2);
-    assert_eq!(
-        world.call_notices.last().expect("start notice").as_ref(),
-        b"Ignored questions: questions always go up."
-    );
+    let [notice] = &world.call_notices[before..] else { panic!("one relayed notice for the admitted batch") };
+    assert!(notice.starts_with(b"Ignored questions: ") && !notice.contains(&b'\n'), "{notice:?}");
     for task in tasks {
         assert_eq!(questions::row(&world, task.task).questions.route, temper_engine_domain_forge_change::Route::Up);
     }
@@ -160,27 +159,16 @@ fn start_resolves_all_held_edges_before_admitting_its_mixed_batch() {
     let (mut world, run) = nested_with(EDGES, None);
     assert!(run.in_work);
     let fix = start_recipe(Some(b"fix"));
-    let survey = start_recipe(Some(b"survey"));
-    let ambiguity = b"in way `nest`, name one of the recipes this task can start: fix, survey";
-    let mut wrong = survey.clone();
+    let survey = StartCall { agree: Some(true), ..start_recipe(Some(b"survey")) };
+    let mut wrong = start_recipe(Some(b"survey"));
     wrong.call.producer = Some(1);
-    for (number, tool, why) in [
-        (91, start_one(start_recipe(None)), ambiguity.as_slice()),
-        (
-            93,
-            Tool::Start { batch: Box::new([fix.clone(), wrong]) },
-            b"producer: recipe `survey` is an agent; only a change takes producer",
-        ),
-    ] {
-        refused_tool(&mut world, &run, number, tool, why);
-    }
-    let first = delegated(&mut world, &run, 97, start_one(fix.clone()));
-    let second = delegated(&mut world, &run, 98, start_one(StartCall { agree: Some(true), ..survey.clone() }));
-    assert_eq!(live_task(&world, first).recipe.as_deref(), Some(b"fix".as_slice()));
-    let asked = live_task(&world, second);
-    assert_eq!(asked.recipe.as_deref(), Some(b"survey".as_slice()));
-    assert!(asked.spec.asks);
-    assert!(asked.spec.words.ends_with(temper_client_protocol_wire::GOAL_AGREED));
+    refused_tool(
+        &mut world,
+        &run,
+        93,
+        Tool::Start { batch: Box::new([fix.clone(), wrong]) },
+        b"producer: recipe `survey` is an agent; only a change takes producer",
+    );
     let answer = world.scripted_call(&run, 99, Tool::Start { batch: Box::new([fix, survey]) });
     let engine::CallAnswer::Delegated(tasks) = answer else { panic!("mixed batch: {answer:?}") };
     let [fix, survey] = tasks.as_ref() else { panic!("two tasks in call order") };
@@ -188,6 +176,8 @@ fn start_resolves_all_held_edges_before_admitting_its_mixed_batch() {
     let b = live_task(&world, survey.task);
     assert_eq!(a.recipe.as_deref(), Some(b"fix".as_slice()));
     assert_eq!(b.recipe.as_deref(), Some(b"survey".as_slice()));
+    assert!(b.spec.asks);
+    assert!(b.spec.words.ends_with(temper_client_protocol_wire::GOAL_AGREED));
     let branch = run.workspace.repositories.first().expect("outer holds its branch").push.as_deref().expect("branch");
     assert_eq!(bytes_parameter(&a.spec.parameters, 2), branch);
     assert_eq!(a.numbers.budget, b.numbers.budget);

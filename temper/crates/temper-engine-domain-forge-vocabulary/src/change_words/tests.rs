@@ -157,6 +157,42 @@ const RED_HEADER: &[u8] =
 const RED_TEST_LINES: &[u8] = b"test::a\ntest::b";
 const RED_RUN_LINE: &[u8] = b"Run: https://forge.example/runs/7";
 
+#[test]
+fn documents_news_formats_the_snapshot_and_its_correction() {
+    use super::forge::{DocumentEdit, DocumentsChange, EditedDocument, News};
+
+    const BEFORE: [u8; 32] = [0x12; 32];
+    const AFTER: [u8; 32] = [0x34; 32];
+    const CUT_AT_WORKER: u64 = 231;
+    const PATCH: &[u8] = b"--- a/contracts.md\n+++ b/contracts.md\n@@ -1 +1 @@\n-A decision\n+A review\n";
+    const HEADING: &[u8] = b"The goal's documents moved to 343434343434 from 121212121212: ";
+    const SNAPSHOT: &[u8] = b". Your documents directory holds the commit its run started at; the change follows.\n\n";
+    for (file, edit, patch, cut, summary, tail) in [
+        (
+            b"contracts.md".as_slice(),
+            DocumentEdit::Changed,
+            PATCH,
+            CUT_AT_WORKER,
+            b"contracts.md changed".as_slice(),
+            b"[231 bytes cut]".as_slice(),
+        ),
+        (b"notes.md", DocumentEdit::Added, b"", 0, b"notes.md added", b""),
+    ] {
+        let news = News::Documents {
+            before: BEFORE,
+            after: AFTER,
+            change: Box::new(DocumentsChange {
+                files: Box::new([EditedDocument { name: file.into(), edit }]),
+                patch: patch.into(),
+                cut,
+            }),
+        };
+        let expected = word_parts(&[HEADING, summary, SNAPSHOT, patch, tail]);
+        let bound = u32::try_from(expected.len()).expect("bounded correction fixture");
+        assert_eq!(news_words(&news, bound), expected, "{edit:?}");
+    }
+}
+
 fn news_lines(lines: &[&[u8]]) -> Box<[u8]> {
     let mut bytes = lines.len().saturating_sub(1);
     for line in lines {
@@ -578,19 +614,35 @@ fn lensed_review() -> (super::forge::ChangeRow, u64) {
 
 #[test]
 fn a_lensed_review_names_its_lens_between_the_head_and_verdict() {
-    let (row, number) = lensed_review();
+    use super::forge::change_way::WayCharter;
+    let (mut row, number) = lensed_review();
     let identity = b"Review this change at the named head\nPull request: #42\nBranch: temper/7\nBase: main\nHead: abcdef0123456789abcdef0123456789abcdef01\n";
     let lens = b"Judge it by this lens: data safety\n";
-    let separate = b"Way gate `review` reviews separately because it has its own lens.\n";
-    let required = word_parts(&[identity, lens, separate]);
-    let words = super::review_words(&row, number, &SHA1, &[], 512, TOUCHED).unwrap();
-    assert!(words.strip_prefix(&*required).unwrap().starts_with(b"Call `finish` with form `verdict`"));
-    let bound = u32::try_from(required.len()).unwrap();
-    assert_eq!(super::review_words(&row, number, &SHA1, &[], bound, TOUCHED).unwrap(), required);
-    assert!(super::review_words(&row, number, &SHA1, &[], bound - 1, TOUCHED).is_none());
+    for (name, charter, separate) in [
+        (
+            b"review".as_slice(),
+            WayCharter::Deployment(row.review_charter),
+            b"Way gate `review` reviews separately because it has its own lens.\n".as_slice(),
+        ),
+        (
+            b"safety".as_slice(),
+            WayCharter::Project(b"data-safety-reviewer".as_slice().into()),
+            b"Way gate `safety` reviews separately because it has its own lens.\n".as_slice(),
+        ),
+    ] {
+        let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
+        gate.name = name.into();
+        gate.charter = charter;
+        let required = word_parts(&[identity, lens, separate]);
+        let words = super::review_words(&row, number, &SHA1, &[], 512, TOUCHED).unwrap();
+        assert!(words.strip_prefix(&*required).unwrap().starts_with(b"Call `finish` with form `verdict`"));
+        let bound = u32::try_from(required.len()).unwrap();
+        assert_eq!(super::review_words(&row, number, &SHA1, &[], bound, TOUCHED).unwrap(), required);
+        assert!(super::review_words(&row, number, &SHA1, &[], bound - 1, TOUCHED).is_none());
 
-    let floor = super::review_words(&row, 1, &SHA1, &[], 512, TOUCHED).unwrap();
-    assert!(floor.strip_prefix(identity).unwrap().starts_with(b"Call `finish` with form `verdict`"));
+        let floor = super::review_words(&row, 1, &SHA1, &[], 512, TOUCHED).unwrap();
+        assert!(floor.strip_prefix(identity).unwrap().starts_with(b"Call `finish` with form `verdict`"));
+    }
 }
 
 #[test]
@@ -599,8 +651,6 @@ fn only_the_sharing_floor_review_names_the_way_gate_it_judges() {
     let (mut row, _) = lensed_review();
     let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
     gate.lens = None;
-    gate.path_only = true;
-    gate.defaults = true;
     row.way_policy.as_mut().unwrap().rules = Box::new([super::forge::change_way::WayPathRule {
         patterns: Box::new([]),
         landing: super::forge::change_way::WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
@@ -619,11 +669,23 @@ fn only_the_sharing_floor_review_names_the_way_gate_it_judges() {
         b"\nThis review also judges way gate `review`: its charter is the deployment's reviewer word for word.\n";
     let covered = super::forge::Touched { way_rules: 1, whole: true, ..TOUCHED };
     let uncovered = super::forge::Touched { way_rules: 0, ..covered };
-    for (number, touched, applies) in
-        [(1, covered, true), (9, covered, false), (2, covered, false), (1, uncovered, false)]
-    {
+    for (path_only, number, touched, applies) in [
+        (false, 1, uncovered, true),
+        (false, 2, uncovered, false),
+        (true, 1, covered, true),
+        (true, 9, covered, false),
+        (true, 2, covered, false),
+        (true, 1, uncovered, false),
+    ] {
+        let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
+        gate.path_only = path_only;
+        gate.defaults = path_only;
         let words = super::review_words(&row, number, &SHA1, &[], 512, touched).unwrap();
-        assert_eq!(skein_lib::bytes::find(&words, line).is_some(), applies, "gate {number} at {touched:?}");
+        assert_eq!(
+            skein_lib::bytes::find(&words, line).is_some(),
+            applies,
+            "gate {number}, path only {path_only} at {touched:?}"
+        );
         let kind = super::forge_change::Delegate::Gate { number, head: SHA1 };
         let recipe = super::forge::change_way::delegate_recipe(&row, &kind, touched);
         #[expect(clippy::manual_map, reason = "borrow the admitted display name without a closure")]
@@ -631,7 +693,11 @@ fn only_the_sharing_floor_review_names_the_way_gate_it_judges() {
             Some(recipe) => Some(recipe.name.as_ref()),
             None => None,
         };
-        assert_eq!(name, applies.then_some(b"review".as_slice()), "gate {number} at {touched:?}");
+        assert_eq!(
+            name,
+            applies.then_some(b"review".as_slice()),
+            "gate {number}, path only {path_only} at {touched:?}"
+        );
     }
 }
 
@@ -944,6 +1010,38 @@ fn landing_repair_words_keep_whole_failure_lines_and_name_missing_facts() {
             super::repair_words(&row, &why, None, &[], 4096).unwrap(),
             skein_lib::bytes::concat(&[&required, b"\nGate run: the landing no longer keeps its failure"])
         );
+    }
+}
+
+#[test]
+fn a_copy_landing_failure_names_the_gate_both_tests_and_the_receipts_job_pin() {
+    use super::forge::{ReceiptReport, ReceiptTest, ReceiptTests};
+    use skein_lib::bytes::find;
+
+    let mut failure = repair_failure(SHA1, Some(SHA256));
+    failure.report = ReceiptReport::Tests(ReceiptTests {
+        tests: Box::new([
+            ReceiptTest { key: b"gate.clippy".as_slice().into(), matched: false },
+            ReceiptTest { key: b"test suite::repair".as_slice().into(), matched: false },
+        ]),
+        matched: None,
+        rest: None,
+    });
+    let checked = commit_text(&SHA1);
+    let job = skein_lib::bytes::concat(&[
+        b"Failed job: gate: read_ci what=job commit=",
+        &checked,
+        b" run=4211 job=9001 attempt=1",
+    ]);
+    let reused = commit_text(&SHA256);
+    let reused = skein_lib::bytes::concat(&[b"Gate result reused for landing candidate ", &reused, b"."]);
+    for (candidate, reuses) in [(SHA1, false), (SHA256, true)] {
+        let words = super::copy_landing_words(&failure, candidate, 4096);
+        assert!(words.starts_with(b"Gate: gate\nGate run: 4211 at "));
+        assert!(find(&words, &failure.run.url).is_some());
+        assert!(find(&words, &job).is_some(), "the job uses the receipt's candidate and run ID");
+        assert!(find(&words, b"\nFailed test: gate.clippy\nFailed test: test suite::repair").is_some());
+        assert_eq!(find(&words, &reused).is_some(), reuses);
     }
 }
 

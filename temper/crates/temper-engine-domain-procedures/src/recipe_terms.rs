@@ -258,6 +258,67 @@ mod tests {
     }
 
     #[test]
+    fn a_way_changes_model_is_checked_against_the_replacement_producer() {
+        const REPLACEMENT: u32 = 3;
+        const REPLACEMENT_NAME: &[u8] = b"reviewer";
+        const OFFERED: u8 = 0;
+        const UNOFFERED: u8 = 1;
+        let forge = change::tests::adopted();
+        let mut config = jig_test_profile::start_values::core_config(1, 1);
+        let mut replacement = jig_test_profile::start_values::charter();
+        replacement.number = REPLACEMENT;
+        replacement.name = Some(REPLACEMENT_NAME.into());
+        let catalogue = [replacement.policy.model.clone()];
+        config.defaults.charters = Box::new([replacement]);
+        let settings = WorkSettings::new(&config.defaults);
+        let holder = goal_hold::holder(Box::new([]));
+        let mut context = crate::delegates::delegation(&holder);
+        context.authority.models = tasks::Models::ALL;
+        context.authority.delegation.kinds = Box::new([AuthorityExecutor::Charter(REPLACEMENT)]);
+        let terms = dir::WayChange {
+            into: dir::Into::Base,
+            producer: None,
+            producer_recipe: None,
+            handed: false,
+            producer_llm: None,
+            producer_doing: None,
+            questions: dir::Questions::Up,
+            landing: dir::ResolvedLanding { ci: false, up_to_date: false, approvals: Box::new([]) },
+            gates: Box::new([]),
+            rules: Box::new([]),
+            priority: None,
+            share: None,
+            catch_up: dir::CatchUp::WhenNeeded,
+        };
+        for (model, expected, warning) in [
+            (OFFERED, Some(OFFERED), None),
+            (
+                UNOFFERED,
+                None,
+                Some(b"Ignored producer llm: model 1 is not offered by its charter or authority.".as_slice()),
+            ),
+        ] {
+            let binding = Binding { project: holder.project, way: b"nest", revision: 1 };
+            let mut terms = terms.clone();
+            let pick = tasks::ModelEffort { model, effort: None, speed: None };
+            let producer =
+                tasks::LlmChoice { main: Some(pick), later: None, subagents: Some(Box::new([])), account: None };
+            let change = ChangeCall {
+                producer: Some(REPLACEMENT),
+                llm: ChangeLlm { producer: Some(producer), review: None },
+                ..call()
+            };
+            let mut ignored = List::with_capacity(1);
+            let choices =
+                tool_values(&forge, &settings, &catalogue, binding, &context, &change, &mut terms, &mut ignored)
+                    .expect("the caller can choose this producer");
+            let choice = choices.producer.and_then(|choice| choice.main).map(|choice| choice.model);
+            assert_eq!(choice, expected, "model {model}");
+            assert!(ignored.as_slice().iter().map(Box::as_ref).eq(warning), "model {model}: {ignored:?}");
+        }
+    }
+
+    #[test]
     fn a_change_in_a_way_cannot_choose_its_branch_or_landing_and_a_merge_needs_its_authority() {
         const LANDING: &str = "landing: the recipe decides where this change lands; omit landing or name that branch";
         const MINE: &str = "branch mine: in a way the goal's closer lands its held branch whole";

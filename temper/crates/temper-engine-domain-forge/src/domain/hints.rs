@@ -4,6 +4,9 @@ use crate::{ChangeRow, Topic, What};
 use alloc::boxed::Box;
 use skein_forge::api::{Change, Commit, Hint};
 
+#[cfg(test)]
+mod tests;
+
 pub(super) fn concerns(d: &Domain, row: &ChangeRow, hint: &Hint) -> bool {
     if row.frozen() {
         return false;

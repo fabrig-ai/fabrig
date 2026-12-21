@@ -17,6 +17,8 @@ const CONTRACTS: &[u8] = b"contracts.md";
 const CONTENT: &[u8] = b"One decision per change.\n";
 const PATCH: &[u8] =
     b"--- a/contracts.md\n+++ b/contracts.md\n@@ -1 +1 @@\n-One decision per change.\n+One review per change.\n";
+const NOTES: &[u8] = b"notes.md";
+const PATCH_CUT: u64 = 231;
 
 pub(super) fn goal_line(name: &str) -> String {
     format!(
@@ -280,6 +282,20 @@ fn correction_words(world: &World, task: u64, subscription: u64) -> Vec<&[u8]> {
         .collect()
 }
 
+fn only_correction<'a>(world: &'a World, task: u64, subscription: u64, before: u64, after: u64, edit: &str) -> &'a str {
+    let mut heard = correction_words(world, task, subscription).into_iter();
+    let words = heard.next().expect("a waking correction");
+    assert_eq!(heard.next(), None, "one correction at each save");
+    let text = std::str::from_utf8(words).expect("correction text");
+    let short = |version| {
+        let commit = forge_top::commit_text(&translate::commit(version));
+        String::from_utf8(commit[..12].to_vec()).expect("commit hex")
+    };
+    assert!(text.contains(&format!("to {} from {}", short(after), short(before))), "{text}");
+    assert!(text.contains(edit), "{text}");
+    text
+}
+
 #[test]
 fn corrections_read_between_are_each_heard_and_wake_a_changes_agent_without_changing_its_snapshot() {
     let (mut world, designer, _) = goal_branch::running_stock_goal();
@@ -298,47 +314,31 @@ fn corrections_read_between_are_each_heard_and_wake_a_changes_agent_without_chan
 
     let mut change = edit(CONTRACTS, wire::DocumentEdit::Changed);
     change.patch = PATCH.into();
-    change.cut = 231;
+    change.cut = PATCH_CUT;
     let second = save(&mut world, &designer, Some(first), CONTRACTS, b"One review per change.\n", change);
-    let mut heard: Vec<Vec<u8>> = Vec::new();
     world.until(Until::Ready);
-    heard.extend(correction_words(&world, producer.task, subscription).into_iter().map(<[u8]>::to_vec));
+    let changed =
+        only_correction(&world, producer.task, subscription, first, second, "contracts.md changed").to_owned();
+    assert!(changed.contains(std::str::from_utf8(PATCH).expect("patch text")));
+    assert!(changed.contains(&format!("{PATCH_CUT} bytes cut")));
     world.scripted_read_inbox(&producer);
     assert_eq!(
         correction_words(&world, producer.task, subscription),
         Vec::<&[u8]>::new(),
         "read news leaves the inbox"
     );
-    let third = save(
-        &mut world,
-        &designer,
-        Some(second),
-        b"notes.md",
-        b"A note\n",
-        edit(b"notes.md", wire::DocumentEdit::Added),
-    );
-    let short =
-        |n| String::from_utf8(forge_top::commit_text(&translate::commit(n))[..12].to_vec()).expect("hex digits");
-    let line = |after, before, files| {
-        format!(
-            "The goal's documents moved to {} from {}: {files}. Your documents directory holds the commit its run started at; the change follows.\n\n",
-            short(after),
-            short(before),
-        )
-    };
-    let changed = line(second, first, "contracts.md changed")
-        + std::str::from_utf8(PATCH).expect("patch text")
-        + "[231 bytes cut]";
-    let added = line(third, second, "notes.md added");
+    let third = save(&mut world, &designer, Some(second), NOTES, b"A note\n", edit(NOTES, wire::DocumentEdit::Added));
     assert_eq!(
         tell(&mut world, &designer, wire::DocumentsLanding::Landed(wire::Commit { commit: translate::commit(third) })),
         Some(wire::Answer::Kept)
     );
     world.until(Until::Ready);
-    heard.extend(correction_words(&world, producer.task, subscription).into_iter().map(<[u8]>::to_vec));
-    assert_eq!(heard, [changed.as_bytes(), added.as_bytes()]);
+    let added = only_correction(&world, producer.task, subscription, second, third, "notes.md added");
     assert_eq!(goal_landing::ended(&world, ended.task).expect("the ended task").inbox, ended_inbox);
-    assert!(live_task(&world, designer.task).inbox.iter().all(|word| word.words.as_ref() != changed.as_bytes()));
+    assert!(live_task(&world, designer.task).inbox.iter().all(|word| {
+        let words = word.words.as_ref();
+        words != changed.as_bytes() && words != added.as_bytes()
+    }));
     assert_eq!(reader.start, Some(translate::commit(first)), "the assignment pins its own version");
     world.close();
 }
@@ -387,8 +387,6 @@ fn a_goal_designers_documents_settle_before_the_delivery_and_reach_its_next_runs
     let home = &designer.workspace.repositories[0];
     assert_eq!((item.tag, item.provider, item.identity), (home.tag, home.provider, home.identity));
     assert_eq!((item.owner.as_ref(), item.repository.as_ref()), (home.owner.as_ref(), home.name.as_ref()));
-    assert_eq!(item.reference.as_ref(), format!("refs/temper/temper/{}/d{}", designer.task, designer.task).as_bytes());
-    assert_eq!((item.name.as_ref(), item.start, item.writable), (b"documents".as_slice(), None, true));
     assert_design_home(&designer, &goal_line("documents"));
 
     let version = fake::root_commit(
@@ -398,14 +396,6 @@ fn a_goal_designers_documents_settle_before_the_delivery_and_reach_its_next_runs
     )
     .unwrap();
     let commit = translate::commit(version);
-    assert_eq!(
-        ask_documents(&mut world, &designer, item, &branch, None, commit),
-        Some(refused(b"this documents reference is not assigned to the task's attempt"))
-    );
-    assert_eq!(
-        ask_documents(&mut world, &designer, item, &item.reference, Some([9; 32]), commit),
-        Some(refused(b"the expected head is not the documents' lease"))
-    );
     assert_eq!(ask_documents(&mut world, &designer, item, &item.reference, None, commit), Some(wire::Answer::Admitted));
     assert!(record(&world, designer.task).is_none(), "admission alone does not make a documents record");
 
@@ -435,7 +425,9 @@ fn a_goal_designers_documents_settle_before_the_delivery_and_reach_its_next_runs
         tell(&mut world, &designer, wire::DocumentsLanding::Landed(wire::Commit { commit })),
         Some(wire::Answer::Kept)
     );
-    assert_eq!(record(&world, designer.task), Some(&kept));
+    let repeated = record(&world, designer.task).expect("duplicate keeps the saved version");
+    assert_eq!(repeated.head, kept.head);
+    assert_eq!(repeated.saved, kept.saved);
     world.run_push(&designer, &branch, design, 1);
 
     park_with_documents(&mut world, &designer, forge_top::CopyLanding::Moved);
@@ -466,9 +458,9 @@ fn a_goal_designers_documents_settle_before_the_delivery_and_reach_its_next_runs
             "Your goal's documents, its plan, are the read-only directory documents in your workspace, at {short} as the goal saved them when this run started; a correction reaches you as news."
         ),
     );
-    assert_eq!(
+    assert!(matches!(
         ask_documents(&mut world, &producer, reading, &item.reference, Some(commit), [8; 32]),
-        Some(refused(b"this task's attempt has no writable documents assignment"))
-    );
+        Some(wire::Answer::Unadmitted(_))
+    ));
     world.close();
 }

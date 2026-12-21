@@ -48,23 +48,20 @@ fn second_opinion_runs_safety_by_its_own_charter_and_lens() {
         let task = live_task(&world, run.task);
         assert_eq!(task.requester, tasks::Party::Task(change));
         assert!(matches!(task.contract, tasks::Contract::Verdict { .. }));
+        let mut lines = task.spec.words.split(|byte| *byte == b'\n');
+        let shares_review = lines.clone().any(|line| line.starts_with(b"This review also judges way gate `review`"));
+        let has_safety_lens = lines.any(|line| line.ends_with(b": data safety"));
         match opens {
             Opens::Gate { number: FLOOR, .. } => {
                 assert!(task.scope().is_none(), "the floor review runs the deployment's charter");
                 assert_eq!(run.run.policy.instructions, ways::floor_words(&world));
-                assert!(task.spec.words.split(|byte| *byte == b'\n').any(|line| {
-                    line == b"This review also judges way gate `review`: its charter is the deployment's reviewer word for word."
-                }), "the floor's words name the review it shares");
+                assert!(shares_review, "the floor receives the shared review gate");
+                assert!(!has_safety_lens, "the floor does not receive the safety lens");
             }
             Opens::Recipe(name) if name.as_ref() == SAFETY_RECIPE => {
                 assert_eq!(task.scope().cloned(), Some(tasks::CharterRef::Project(SAFETY_CHARTER.into())));
-                assert!(
-                    task.spec
-                        .words
-                        .split(|byte| *byte == b'\n')
-                        .any(|line| line == b"Judge it by this lens: data safety"),
-                    "the safety review gets its lens"
-                );
+                assert!(has_safety_lens, "the safety reviewer receives the data safety lens");
+                assert!(!shares_review, "the safety reviewer does not receive the shared gate");
             }
             opens => panic!("unexpected review stop: {opens:?}"),
         }
