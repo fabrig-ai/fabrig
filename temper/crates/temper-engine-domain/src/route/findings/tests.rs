@@ -1610,3 +1610,39 @@ fn a_rejection_starts_the_owners_holding_with_the_reason_in_the_same_decision() 
     let held = test_access::core(&domain.engine).tasks.task(task).unwrap().connector_holdings();
     assert!(held.iter().any(|row| row.subject.as_ref() == b"finding 1/1" && row.entry.is_some()));
 }
+
+#[test]
+fn a_holding_that_returns_to_the_same_task_starts_at_the_next_generation() {
+    const PROJECT: u32 = 1;
+    const NUMBER: u32 = 1;
+    let (mut domain, env, task) = triager();
+    set_area(&mut domain, &env, AreaOwner::Task(task));
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    file_in(&mut domain, &env, &mut decision, NUMBER, Some(b"tests"));
+    super::super::route_into(&mut domain, &env, &mut decision);
+
+    let subject = forge::findings::holding_subject(PROJECT, NUMBER);
+    let task_generation = |domain: &Domain| {
+        test_access::core(&domain.engine)
+            .tasks
+            .task(task)
+            .unwrap()
+            .connector_holdings()
+            .iter()
+            .find(|held| held.subject == subject)
+            .map(|held| held.generation)
+    };
+    assert_eq!(task_generation(&domain), Some(1));
+    for (recipient, generation, state) in
+        [(None, 1, forge::HoldingState::Settled), (Some(task), 2, forge::HoldingState::Delivered)]
+    {
+        let mut out = Queue::uncapped();
+        holdings::reassign(&mut domain, &env, (PROJECT, NUMBER), recipient, &mut out);
+        forge_route::outputs(&mut domain, &env, &mut decision, &mut out);
+        super::super::route_into(&mut domain, &env, &mut decision);
+
+        let holding = domain.forge.finding(PROJECT, NUMBER).unwrap().holding.as_ref().unwrap();
+        assert_eq!((holding.holder, holding.generation, &holding.state), (recipient, generation, &state));
+        assert_eq!(task_generation(&domain), recipient.map(|_| generation));
+    }
+}

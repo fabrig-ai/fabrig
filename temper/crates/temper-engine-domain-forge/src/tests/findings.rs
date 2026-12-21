@@ -33,6 +33,12 @@ fn the_owner_chain_uses_standing_then_triager_then_project_owners() {
     assert_eq!(owner(Some(b"removed"), &areas, Some(&AreaOwner::Party(7)), &standing), Holder::Party(7));
     assert_eq!(owner(Some(b"tests"), &areas, Some(&AreaOwner::Party(8)), &[]), Holder::Role(0));
     assert_eq!(owner(None, &areas, Some(&AreaOwner::Role(9)), &[]), Holder::Role(9));
+
+    // The file can omit an existing finding's area, then admit it again.
+    let triager = AreaOwner::Role(1);
+    for (effective, holder) in [(&areas[1..], Holder::Role(1)), (&areas[..], Holder::Task(40))] {
+        assert_eq!(owner(Some(b"tests"), effective, Some(&triager), &standing), holder);
+    }
 }
 const PIECE: u64 = 501;
 const ENCLOSING: u64 = 500;
