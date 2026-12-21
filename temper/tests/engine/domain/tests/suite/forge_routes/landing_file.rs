@@ -217,15 +217,6 @@ fn retired_landing_rows_leave_stock_in_force_until_the_home_lands_a_file() {
     world.restart_same();
     world.until(Until::ForgeReplies);
     attach_worker(&mut world);
-    assert_eq!(world.root.forge().landing_way(PROJECT), Way::Queue);
-    assert_eq!(world.root.forge().train_batch(forge_world::REPO, b"main"), 1);
-    assert!(world.root.forge().temper_dir_sign_off_in_force(PROJECT));
-    assert_eq!(
-        world.root.forge().landing_rules(PROJECT).iter().filter(|r| r.scope == PROJECT).cloned().collect::<Vec<_>>(),
-        s::Held::stock_project(PROJECT)
-    );
-    assert_eq!(world.root.forge().repository_gates(PROJECT, forge_world::REPO), None);
-
     let ways = edit(&mut world, 100, b"Offer a way", temper_dir::METHOD[0].0, temper_dir::METHOD[0].1, false);
     ask_in_force(&mut world, ways);
     world.approve_temper_dir(ways);

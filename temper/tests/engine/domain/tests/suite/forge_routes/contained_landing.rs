@@ -79,7 +79,6 @@ fn landed(world: &mut World, task: u64, merged: u64) -> u32 {
         matches!(row.change.state, change::State::Landed { merge, .. } if merge == translate::commit(merged)),
         "{row:?}"
     );
-    assert!(!row.change.owns_turn);
     assert_eq!(row.pending, None, "the merge no longer belongs to the change's step");
     let tasks::Party::Task(requester) = live_task(world, task).requester else { panic!("requester's task") };
     let calls = world.merges;

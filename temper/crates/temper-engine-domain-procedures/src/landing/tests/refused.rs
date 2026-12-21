@@ -3,6 +3,7 @@ use super::{forge, restore};
 use crate::landing::forming;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Queue, Wall};
+use temper_engine_domain_boundary::Fact;
 use temper_engine_domain_forge_change as forge_change;
 
 const GOAL_BRANCH: &[u8] = b"temper/1/g1";
@@ -11,47 +12,81 @@ const GOAL_BRANCH: &[u8] = b"temper/1/g1";
 /// room, depth) when the landing is direct and below a goal branch; otherwise kept below with a retry.
 #[test]
 fn a_direct_landing_refused_for_what_the_goals_widening_frees_holds_its_members_at_once() {
-    let held = |branch: &[u8], direct, why| {
-        let (mut forge, env, mut row, _) = turn_landing();
-        row.direct = direct;
-        row.landing.branch = branch.into();
-        let member = row.landing.members[0].repository;
-        let repository = skein_forge::api::Repository { forge: member.forge, repository: member.repository };
-        let number = row.landing.task;
-        let (event, hold, fact) = forming::refused(&forge, &env, repository, row.clone(), why);
-        forge::step(&mut forge, &env.with(env.limits.forge), event, &mut Queue::uncapped());
-        let (refusal, _) = forge.forming_refusal(repository, branch).expect("the refusal is kept");
-        let forge::FormingRefusal::Jig { number: kept, why: words, retry } = &refusal.cause else {
+    struct Case {
+        branch: &'static [u8],
+        direct: bool,
+        why: Option<tasks::Refusal>,
+        reason: &'static [u8],
+        hold: Option<&'static [u8]>,
+    }
+    let tree = Case {
+        branch: GOAL_BRANCH,
+        direct: true,
+        why: Some(tasks::Refusal::Tree),
+        reason: b"Tree",
+        hold: Some(b"landing 2 into temper/1/g1 not formed: its goal refused its make: Tree"),
+    };
+    let (mut forge, env, row, _) = turn_landing();
+    let member = row.landing.members.first().expect("queued member").repository;
+    let repository = skein_forge::api::Repository { forge: member.forge, repository: member.repository };
+    let number = row.landing.task;
+    let clock = env.with(env.limits.forge);
+    let mut out = Queue::uncapped();
+    for case in [
+        Case {
+            why: Some(tasks::Refusal::Funding),
+            reason: b"Funding",
+            hold: Some(b"landing 2 into temper/1/g1 not formed: its goal refused its make: Funding"),
+            ..tree
+        },
+        Case {
+            why: Some(tasks::Refusal::Depth),
+            reason: b"Depth",
+            hold: Some(b"landing 2 into temper/1/g1 not formed: its goal refused its make: Depth"),
+            ..tree
+        },
+        Case { why: Some(tasks::Refusal::Delegates), reason: b"Delegates", hold: None, ..tree },
+        Case { direct: false, hold: None, ..tree },
+        Case { branch: b"main", hold: None, ..tree },
+        Case { why: None, reason: b"unknown", hold: None, ..tree },
+        tree,
+    ] {
+        let mut row = row.clone();
+        row.direct = case.direct;
+        row.landing.branch = case.branch.into();
+        let (event, hold, fact) = forming::refused(&forge, &env, repository, row.clone(), case.why);
+        let Some(Fact::LandingRefused { task, repository: at, branch, why, changes }) = fact else {
+            panic!("a first refusal is logged: {fact:?}")
+        };
+        assert_eq!((task, at, branch.as_ref()), (number, repository, case.branch));
+        assert_eq!(why.as_ref(), case.reason);
+        assert_eq!(changes.as_ref(), [7]);
+        let words = match &hold {
+            Some(forge::Event::HoldRefusedMembers { changes, words }) => {
+                assert_eq!(changes.as_ref(), [7]);
+                Some(words.as_ref())
+            }
+            Some(event) => panic!("a member hold: {event:?}"),
+            None => None,
+        };
+        assert_eq!(words, case.hold, "{:?} at {:?}, direct: {}", case.why, case.branch, case.direct);
+
+        forge::step(&mut forge, &clock, event, &mut out);
+        let (refusal, _) = forge.forming_refusal(repository, case.branch).expect("the refusal is kept");
+        let forge::FormingRefusal::Jig { number: kept, why, retry } = &refusal.cause else {
             panic!("jig's refusal: {refusal:?}")
         };
         assert_eq!(*kept, number);
-        assert_eq!(words.as_ref(), crate::landing::refusal_words(why));
+        assert_eq!(why.as_ref(), case.reason);
         assert_eq!(*retry, Wall::from_nanos(env.wall.as_nanos() + env.limits.forge.queue_window.as_nanos()));
-        assert!(fact.is_some(), "a first refusal is logged");
-        // The same refusal again is not logged twice.
-        let (_, _, again) = forming::refused(&forge, &env, repository, row, why);
+        let (_, _, again) = forming::refused(&forge, &env, repository, row, case.why);
         assert!(again.is_none(), "the refusal is logged once");
-        let hold = hold?;
-        let forge::Event::HoldRefusedMembers { changes, words } = hold else { panic!("a hold: {hold:?}") };
-        assert_eq!(changes.as_ref(), [7]);
-        Some(words)
-    };
-    let cases: &[(tasks::Refusal, &[u8])] = &[
-        (tasks::Refusal::Tree, b"landing 2 into temper/1/g1 not formed: its goal refused its make: Tree"),
-        (tasks::Refusal::Funding, b"landing 2 into temper/1/g1 not formed: its goal refused its make: Funding"),
-        (tasks::Refusal::Depth, b"landing 2 into temper/1/g1 not formed: its goal refused its make: Depth"),
-    ];
-    for &(why, expected) in cases {
-        let words = held(GOAL_BRANCH, true, Some(why)).expect("held at once");
-        assert_eq!(words.as_ref(), expected, "{why:?}");
-    }
-    for (branch, direct, why, case) in [
-        (GOAL_BRANCH, true, Some(tasks::Refusal::Delegates), "what its widening does not free"),
-        (GOAL_BRANCH, false, Some(tasks::Refusal::Tree), "not a direct landing"),
-        (b"main".as_slice(), true, Some(tasks::Refusal::Tree), "not below a goal"),
-        (GOAL_BRANCH, true, None, "no named refusal"),
-    ] {
-        assert_eq!(held(branch, direct, why), None, "{case}");
+        forge::step(
+            &mut forge,
+            &clock,
+            forge::Event::TrainRefusal { repository, branch: case.branch.into(), cause: None },
+            &mut out,
+        );
     }
 }
 

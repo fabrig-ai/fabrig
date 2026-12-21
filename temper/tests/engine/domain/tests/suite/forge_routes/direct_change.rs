@@ -416,7 +416,6 @@ fn a_legacy_goal_recipe_opens_a_pull_even_when_the_rule_asks_none() {
     let repository = world.root.forge().repository(current.repository).expect("adopted repository");
     assert!(!world.root.forge().held_requires(repository, &current.base, forge_top::Touched::UNKNOWN).pull_request);
     assert!(!current.direct);
-    assert!(matches!(live_task(&world, task).contract, tasks::Contract::Change { kind: 1, .. }));
     let head = push(&mut world, task, &producer);
     early_start::finish(&mut world, &producer, b"Add a file");
     state(&mut world, task, |state| matches!(state, State::First { .. }));

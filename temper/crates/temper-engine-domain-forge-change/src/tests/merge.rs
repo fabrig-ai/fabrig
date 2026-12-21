@@ -264,7 +264,11 @@ fn a_pushed_head_already_contained_ends_with_no_change() {
 /// From its turn, a contained head lands at the observed tip, ahead of any merge outcome.
 #[test]
 fn a_contained_head_from_its_turn_has_landed() {
-    for state in [State::First { head: HEAD, ready_since: at(0) }, State::Landing { head: HEAD }] {
+    for (state, catch_up) in [
+        (State::First { head: HEAD, ready_since: at(0) }, None),
+        (State::Landing { head: HEAD }, None),
+        (State::Landing { head: HEAD }, Some(BASE)),
+    ] {
         for effect in [
             EffectResult::None,
             EffectResult::Pending,
@@ -274,7 +278,13 @@ fn a_contained_head_from_its_turn_has_landed() {
         ] {
             let mut c = change(state.clone());
             c.owns_turn = true;
-            let f = Facts { contains_head: Status::Passed, contains_base: Status::Failed, base_tip: MERGE, ..facts() };
+            let f = Facts {
+                catch_up,
+                contains_head: Status::Passed,
+                contains_base: Status::Failed,
+                base_tip: MERGE,
+                ..facts()
+            };
             let h = Heard { effect, ..heard() };
             let next = decide(&c, &f, &h);
             assert_eq!(next.change.state, State::Landed { merge: MERGE, since: at(1) });
