@@ -8,7 +8,9 @@ use jig_domain_link::Grant;
 use jig_protocol_engine_workers as kit;
 use skein_lib::{List, Time, Token, Writer};
 use temper_engine_domain as root;
+use temper_engine_domain_boundary::worker_workspace;
 use temper_protocol_worker_wire::{self as wire, v1::Record};
+use temper_service_core::worker_parts;
 
 mod context;
 pub use context::ContextRoutes;
@@ -109,7 +111,7 @@ pub fn down(
     };
     // Request step 7 for writable documents without changing transcript
     // resumption or adding a saved-work destination to any repository.
-    let save = assignment.run.policy.resume
+    let terminal_save = assignment.run.policy.resume
         || match &assignment.workspace.documents {
             Some(item) => item.writable,
             None => false,
@@ -159,7 +161,7 @@ pub fn down(
                     run: Token::new(assignment.task),
                     attempt: Token::new(assignment.attempt),
                     workspace,
-                    save,
+                    save: terminal_save,
                     charter,
                     grants,
                 },
@@ -195,29 +197,19 @@ pub fn job_down(
     channel: Token,
     now: Time,
 ) -> Option<kit::Event> {
-    let items = match workspace {
+    let workspace = match workspace {
         Some(workspace) => {
-            crate::translate::workspace_items(workspace, false, false, forges, &values.tokens, &encoding.limits).ok()?
+            crate::translate::workspace(workspace, false, false, forges, &values.tokens, &encoding.limits).ok()?
         }
         None => None,
     };
-    let parts: Box<[jig_protocol_worker_wire::Part]> = match items {
-        Some(mut items) => {
-            if job.kind.0 == temper_engine_domain_forge::FINISH_KIND {
-                // Finish's workspace writer was taken with the job. A push uses
-                // that lease rather than asking to admit an ordinary checkout push.
-                if items.repositories.len() != 1 {
-                    return None;
-                }
-                let repository = items.repositories.get_mut(0)?;
-                let wire::v1::Access::Writable(access) = &repository.access else { return None };
-                if repository.copy || access.pin.is_none() {
-                    return None;
-                }
-                if access.expected.is_some() {
-                    repository.admit = false;
-                }
+    let parts: Box<[jig_protocol_worker_wire::Part]> = match workspace {
+        Some(mut workspace) => {
+            if job.kind.0 == temper_engine_domain_forge::FINISH_KIND && !worker_workspace::finish_lease(&mut workspace)
+            {
+                return None;
             }
+            let items = worker_parts::items(&workspace, &encoding.limits).ok()?;
             Box::new([jig_protocol_worker_wire::Part {
                 token: job.workspace.as_ref()?.items,
                 bytes: items.encode(&encoding.limits).ok()?,

@@ -8243,6 +8243,7 @@ dependencies = [
  "temper-box-machine",
  "temper-client-domain-forge",
  "temper-client-protocol-wire",
+ "temper-domain-parts",
  "temper-engine-domain",
  "temper-engine-domain-boundary",
  "temper-engine-domain-forge",

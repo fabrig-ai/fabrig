@@ -20,16 +20,17 @@ as a box's in-process worker, or on a socket to a remote engine.
   smith's payloads are decoded and encoded by hand-out in the protocol
   layer; the root links no codec of smith's.
 - **Policy is data.** The worker reads no workflow vocabulary. An
-  assignment is jig's, with temper's items beside it: the workstream that
-  keys the checkout, each repository (its tag, directory, identity,
-  starting point, landing branch or pin, saved-work destination), a copy,
-  documents or files item, the confinement mode, and smith's charter and
-  transcript as bytes. Its sizes and names are checked at the entrance;
-  what is past them is refused as an invalid start naming it.
+  assignment is jig's, with the workstream that keys the checkout and
+  smith's charter and transcript as bytes. Temper's shared workspace beside it
+  names the repositories, their starts, access and save destinations,
+  the documents and files items, and the confinement mode. Sizes and
+  names are checked at the entrance; a violation is an invalid start
+  naming the item.
 - **A run's life is the hub's,** with temper's parts: prepare the
   checkout, start the agent with the workspace as prepared, serve its
   `deliver` as a push, save at park, unfinished end or cancel, release
-  the workspace, and answer with what the run left on the forge.
+  the workspace, and answer with shared reports of landed heads, saves,
+  replay conflicts, files left in to-hand or a failed preparation.
 - **Agent processes, always:** one per run, also in one process with the
   engine. The agent is temper's own binary, smith's agent shell, pinned
   with its configuration under the worker's root at each start, so a
@@ -83,8 +84,9 @@ as a box's in-process worker, or on a socket to a remote engine.
 ## Edges
 
 - **The engine** over jig's channel, with temper's parts in the
-  [worker wire](../../protocol/channel.md); its figures set the worker's
-  limits at each start.
+  [worker wire](../../protocol/channel.md). The worker takes and returns
+  the shared values, not the generated records, within its configured
+  limits. Saved-start tag reduction belongs to the engine.
 - **smith:** the agent shell and host domain, and the charter it runs.
 - **[The checkout](checkout/README.md):** workspaces, stores, bases,
   pushes and saves.
@@ -113,6 +115,8 @@ as a box's in-process worker, or on a socket to a remote engine.
 - `temper-worker-domain`: the root (`Domain`, `step`), its routes and
   translations (`route`, `translate`, `hand_out`), agents, jobs, pushes
   and admission, with `Limits` and `WATERMARK`.
+- `temper-domain-parts`: the shared workspace and terminal-report types,
+  re-exported by `temper_worker_domain::wire`.
 - `temper-worker-domain-tooling`: the job capability and its `output`.
 - `temper-worker-service`: the worker's service, its settings
   (`worker_settings`, `job_kinds`), the reach (`worker/reach`), the

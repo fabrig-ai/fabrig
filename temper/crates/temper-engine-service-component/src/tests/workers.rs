@@ -8,6 +8,9 @@ use skein_lib::Time;
 use skein_lib::Token;
 use smith_charter::Record;
 use temper_engine_domain as root;
+
+mod parts;
+
 #[test]
 fn each_repositorys_grant_carries_its_identitys_value() {
     let values = fixtures::values_with_identity(1, b"forge-token-1234");

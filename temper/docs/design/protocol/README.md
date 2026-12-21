@@ -23,19 +23,16 @@ and [a repository's `.temper/`](temper-dir/README.md).
   forge kit) and the setup host, the git component, its parts on jig's
   channel, its families in jig's store, its git identities, its host
   tools, and the clients' listener with its wire.
-- **Generated records.** temper's records on the channel, in the store
-  and on the client's wire come from schemas by skein's generator; a
-  domain value translates to and from them by total functions.
-- **A shape from the document alone:** standalone (the engine and one
-  worker in one process, joined by the in-process name `workers`), an
-  engine alone, or a worker alone dialling it on loopback. The cluster,
-  an engine alone and its workers alone as processes of one machine, is
-  the process tier's, never a deployment's.
-- **The binaries:** `temper-box`, the whole product for trying temper;
-  a deployment's `temper-engine`, `temper-worker` and `temper-agent`, a
-  binary per process; and the client, `temper` (the terminal and `temper
-  ctl`). Each has its own command table and links only its package's
-  dependencies.
+- **Generated records.** Channel, store and client records come from
+  schemas. One adapter above the worker record codec maps the workspace
+  and terminal reports to and from the shared domain vocabulary; the
+  services select parts, check bounds and handle bytes.
+- **A shape from the document alone:** standalone (engine and worker in
+  one process, joined as `workers`), engine alone, or worker alone
+  dialling on loopback. A cluster on one machine is a test shape.
+- **The binaries:** standalone `temper-box`; `temper-engine`,
+  `temper-worker` and `temper-agent` for deployments; and `temper` for
+  the terminal and `temper ctl`.
 - **Two halves, one composition.** The engine's service and the worker's
   are each a component and a service alone; `temper-service` drives both
   on one process for standalone.
@@ -118,9 +115,9 @@ and [a repository's `.temper/`](temper-dir/README.md).
   `temper-agent`, `temper`; their shells `temper-shell`,
   `temper-service-shell`, `temper-engine-shell`, `temper-worker-shell`,
   `temper-box-shell` and `temper-agent-shell`.
-- Services: `temper-service-core`, `temper-engine-service` with its
-  `-component`, `-startup`, `-stock` and `-vocabulary`,
-  `temper-worker-service`, `temper-service`.
+- Services: `temper-service-core` (including `worker_parts`),
+  `temper-engine-service` and its children, `temper-worker-service`,
+  `temper-service`.
 - Records: `temper-protocol-store`, `temper-protocol-store-codec`,
   `temper-protocol-records`, `temper-protocol-records-forge`,
   `temper-protocol-worker-wire`, `temper-client-protocol-wire`.
