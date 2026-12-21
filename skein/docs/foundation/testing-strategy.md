@@ -301,8 +301,17 @@ What every fake shares:
   tier needs it, so that the simulator and the real loop can host it as
   they host the service. What only one world needs stays in that world,
   as a script specialised to what the world aims at.
-- **No shared types.** A fake's vocabulary is its own. A world, or a
-  protocol layer, translates.
+- **The neighbour's neutral vocabulary.** Where the kit has a neutral
+  vocabulary for a neighbour, as `skein-forge` has for forges, its fake
+  speaks it, and a domain world joins the fake at its step with nothing
+  translating between them. What one backend does that another does not
+  is a mode of the fake, named for its dialect. A fake of a neighbour with
+  no neutral vocabulary keeps one of its own, and a world, or a protocol
+  layer, translates. A separate vocabulary finds no misreading by itself:
+  a backend's quirk is found against the real backend or in the field,
+  and taught to the fake either way. So the referee is real bytes, not
+  separate types: transcripts (4.1) and conformance against the real
+  backend, where each quirk lands as a case before its mode's behaviour.
 - **It checks its client.** It refuses what the real neighbour refuses,
   and asserts what the real neighbour's contract guarantees.
 - **Faults are configured,** and drawn from the seed (section 3).
@@ -320,8 +329,9 @@ may not.
 
 A peer meets the code as bytes on a stream. Its fake grows the layers
 the code facing it grows, and each tier joins the two at the lowest layer
-both have: in domain worlds, the world translates between the two
-domains; in protocol worlds, bytes pass between the two stacks; in
+both have: in domain worlds, the domain meets the fake's neutral face,
+or the world translates where the peer has no neutral vocabulary (4); in
+protocol worlds, bytes pass between the two stacks; in
 simulated worlds, the simulated network joins them; in the real loop,
 sockets do.
 
