@@ -12,6 +12,13 @@ pub mod settings;
 pub mod startup;
 pub mod tokens;
 pub mod values;
+pub mod worker_parts;
+
+#[rustfmt::skip]
+mod generated {
+    #[expect(clippy::trivially_copy_pass_by_ref, reason = "generated to-record functions borrow even small values")]
+    pub(super) mod worker_wire;
+}
 
 /// One stage of a pass, in the loop's order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

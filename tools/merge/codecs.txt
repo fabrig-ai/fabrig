@@ -68,6 +68,7 @@ temper/crates/temper-protocol-records/src/generated/secrets.rs temper/crates/tem
 temper/crates/temper-protocol-store-codec/src/generated/store.rs temper/crates/temper-protocol-store-codec/schema/store-v25.schema
 temper/crates/temper-protocol-store/src/generated/store.rs temper/crates/temper-protocol-store-codec/schema/store-v25.schema temper/crates/temper-protocol-store/schema/store.maps
 temper/crates/temper-protocol-worker-wire/src/generated/worker_wire.rs temper/crates/temper-protocol-worker-wire/schema/worker-wire-v1.schema
+temper/crates/temper-service-core/src/generated/worker_wire.rs temper/crates/temper-protocol-worker-wire/schema/worker-wire-v1.schema temper/crates/temper-service-core/schema/worker_wire.maps
 temper/crates/temper-settings-form/src/generated/client_wire.rs temper/crates/temper-client-protocol-wire/schema/client-wire-v1.schema temper/crates/temper-settings-form/schema/client_wire.maps
 temper/crates/temper-worker-service/src/generated/channel.rs smith/crates/smith-channel/schema/channel-v14.schema temper/crates/temper-worker-service/schema/channel.maps
 temper/crates/temper-worker-service/src/generated/worker_wire.rs temper/crates/temper-protocol-worker-wire/schema/worker-wire-v1.schema temper/crates/temper-worker-service/schema/worker_wire.maps

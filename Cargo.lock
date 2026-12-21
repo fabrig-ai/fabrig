@@ -9369,15 +9369,20 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-worker-wire",
+ "skein-codec",
+ "skein-codegen",
  "skein-forge",
  "skein-forge-connection",
  "skein-io",
  "skein-json",
  "skein-lib",
+ "skein-scratch",
  "skein-world",
  "smith-charter",
  "smith-domain-run",
+ "temper-domain-parts",
  "temper-protocol-worker-wire",
+ "temper-test-env",
 ]
 
 [[package]]

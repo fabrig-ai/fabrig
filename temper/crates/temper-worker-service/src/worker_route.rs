@@ -5,6 +5,7 @@ use jig_protocol_worker_agents::route;
 use skein_lib::{List, Reader, Token};
 use smith_host_domain as smith;
 use temper_protocol_worker_wire::v1::Record;
+use temper_service_core::worker_parts;
 use temper_worker_domain::{AgentFact, Encodable, Encoded, ReportedFact};
 
 #[must_use]
@@ -149,8 +150,7 @@ pub fn items(
     if !reader.is_empty() {
         return Err(temper_worker_domain::wire::ItemsRefusal::Invalid);
     }
-    let confined = items.confined;
-    Ok(translate::items_to_domain(items, confined))
+    Ok(worker_parts::workspace(items))
 }
 /// The hello names the most recent bases within the wire's list bound.
 pub(crate) fn hello_bases(kept: Box<[temper_worker_domain::checkout::bases::Kept]>) -> Box<[u8]> {
@@ -174,7 +174,9 @@ pub fn job_items(
     let bytes = part(workspace.items, parts).ok_or(temper_worker_domain::wire::Undecodable)?;
     let items = temper_protocol_worker_wire::v1::Items::decode(limits, &mut Reader::new(bytes))
         .or(Err(temper_worker_domain::wire::Undecodable))?;
-    Ok(translate::items_to_domain(items, false))
+    let mut workspace = worker_parts::workspace(items);
+    workspace.confined = false;
+    Ok(workspace)
 }
 /// Encode the worker's definite publication receipt.
 #[must_use]
@@ -465,7 +467,7 @@ fn resource_parts(
     use jig_protocol_worker_wire::Part;
     use temper_protocol_worker_wire as payload;
     let mut parts = List::with_capacity(3);
-    let (left, saved) = translate::work(work);
+    let (left, saved) = worker_parts::work(work);
     if let Some(token) = names.left {
         parts.push(Part { token, bytes: payload::left(&left) }).expect("three parts");
     }
@@ -476,7 +478,7 @@ fn resource_parts(
     }
     if let Some(token) = resource
         && let Some(preparation) = preparation
-        && let Some(preparation) = translate::preparation(preparation)
+        && let Some(preparation) = worker_parts::preparation(preparation)
     {
         parts.push(Part { token, bytes: payload::preparation(&preparation) }).expect("three parts");
     }

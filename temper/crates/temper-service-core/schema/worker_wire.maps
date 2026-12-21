@@ -1,0 +1,38 @@
+records temper_protocol_worker_wire::v1
+use parts = temper_domain_parts
+by hand crate::worker_parts
+
+record Merge
+record Merged { heads slice }
+record Branch
+record Commit
+record Replay
+enum Start = parts::Start
+record Target = parts::Target
+record Writable
+record Prefixes { branches slice }
+enum Access = parts::Access
+record Repository by hand
+record DocumentsItem = parts::DocumentsItem
+record WaitingFile = parts::WaitingFile
+record HandBounds = parts::HandBounds
+record FilesItem = parts::FilesItem { waiting slice }
+record Items by hand
+record Landed = parts::Landed
+record Files stands for files slice
+record Replayed = parts::Replayed to domain
+record Left by hand
+enum PushReason = parts::PushReason
+record Diagnostic by hand
+record PushFailure = parts::PushFailure
+enum Landing by hand
+record SavedRepository = parts::SavedRepository
+record Unadmitted
+enum Unhand = parts::Unhand
+record Unhanded = parts::Unhanded
+record Saved by hand
+enum Missing = parts::Missing
+record Missed
+record Tag
+record Conflicted
+enum Preparation = parts::Preparation
