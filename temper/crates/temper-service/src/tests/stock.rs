@@ -28,8 +28,8 @@ fn the_stock_chat_charter_explains_how_to_steer_milestone_goals() {
 // The coding instructions and the goal's coordinator part both include inherited-red guidance;
 // the goal's designer part, its shares and standing-rules bullets. The goal
 // also owns its later phase's resolved order.
-const CODING_CHARTER_BYTES: u64 = 14_188;
-const GOAL_CHARTER_BYTES: u64 = 32_892;
+const CODING_CHARTER_BYTES: u64 = 14_476;
+const GOAL_CHARTER_BYTES: u64 = 33_468;
 
 /// Replace one engine override, keeping every other generated entry.
 pub(super) fn limited(document: &(impl fixtures::Input + ?Sized), name: &[u8], value: u64) -> fixtures::Start {
@@ -226,8 +226,8 @@ fn stock_startup_keeps_its_models_even_without_running_providers() {
     let document = fixtures::engine_alone_document();
     let given = crate::stock::Given::Stock.with_providers(Box::new([]), Box::new([]));
     let named = crate::startup::named_with(&document, &config::Directories::working(), &given).unwrap();
-    assert_eq!(named.llm.models.len(), 10);
-    assert_eq!(named.llm.models.iter().filter(|row| !row.withdrawn).count(), 6);
+    assert_eq!(named.llm.models.len(), 11);
+    assert_eq!(named.llm.models.iter().filter(|row| !row.withdrawn).count(), 7);
     assert!(named.llm.providers.is_empty());
     assert!(named.llm.endpoints.is_empty());
 }

@@ -765,7 +765,7 @@ fn claude_alone_runs_the_goals_coding_task() {
 fn chatgpt_alone_runs_the_stock_chat() {
     let mut world = stock_box(OneAccount::ChatGpt);
     world.worker();
-    world.assert_offer(&[(TERRA, b"medium"), (SOL, b"high"), (ASTRA, b"high")]);
+    world.assert_offer(&[(TERRA, b"medium"), (SOL, b"high"), (ASTRA, b"high"), (b"gpt-6.3-astra", b"high")]);
     world.assert_previews(Some(SOL), Some(ASTRA));
     let task = world.create(1, None);
     let document = world.document(task);
@@ -901,6 +901,7 @@ fn both_accounts_offer_every_model_and_preview_the_users_first_choice() {
         (SOL, b"high"),
         (FABLE, b"high"),
         (ASTRA, b"high"),
+        (b"gpt-6.3-astra", b"high"),
     ]);
     world.assert_previews(Some(CLAUDE), Some(CLAUDE));
 }
@@ -976,7 +977,7 @@ fn init_limits_hold_the_stock_models_and_four_previews_per_project_on_the_wire()
     let mut frame = world.frame();
     let limits = world.driver.env.limits;
     let mut project = frame.projects.as_slice().first().unwrap().clone();
-    assert_eq!(project.offer.len(), 6);
+    assert_eq!(project.offer.len(), 7);
     // Size the goal preview too: a project's chosen goal executor may be resolved
     // to the coding charter. The stock leaves that executor for the person to pick.
     let choice = project.defaults.as_slice().first().unwrap().1.clone();
@@ -1031,7 +1032,7 @@ fn init_limits_hold_the_stock_models_and_four_previews_per_project_on_the_wire()
     let mut seen = 0_u32;
     while let Some(bytes) = skein_codec::piece::split(&mut projects).unwrap() {
         let project = wire::MeProject::decode(&world.client_limits.wire, &mut Reader::new(&bytes)).unwrap();
-        assert_eq!(project.models.len(), 6);
+        assert_eq!(project.models.len(), 7);
         assert_eq!(project.defaults.len(), 4);
         seen = seen.checked_add(1).unwrap();
     }
@@ -1221,7 +1222,7 @@ fn a_release_raises_the_stock_output_past_the_stored_model_changes() {
         })
         .collect();
     raised.sort_unstable();
-    assert_eq!(raised.as_ref(), [2_u32, 3, 5, 6, 7, 9, 10, 11], "the release carries the unchanged stock models");
+    assert_eq!(raised.as_ref(), [2_u32, 3, 5, 6, 7, 9, 10, 11, 12], "the release carries the unchanged stock models");
 
     let current = test_access::core(world.driver.root.test_engine()).settings.current();
     for (number, value) in &changes {

@@ -16,7 +16,7 @@ use smith_domain_run as run;
 // the coordinator's inherited-red guidance and the designer's shares and
 // standing-rules bullets. The stock brief reserves
 // framing for 64 section titles and keeps at least 66 bytes to spare.
-const CHARTER_5_HOST_ROOM: u32 = 239_346;
+const CHARTER_5_HOST_ROOM: u32 = 239_329;
 const STOCK_BRIEF_BYTES: u32 = 236_029;
 const FRAMING: u32 = 64 * (16 + 7);
 const MARGIN: u32 = 66;
@@ -242,7 +242,7 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
             // inherited-red guidance owns 270, the designer's shares and
             // standing-rules bullets own 293, and its Opus 5.5 and Astra's
             // `xhigh` 2.
-            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 59_689;
+            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 59_898;
             assert_eq!(original.owned_bytes().unwrap(), CHARTER_5_WITH_SMALL_BRIEF_OWNED);
 
             // The `read_ci` named-tests declaration costs charter bytes, not receiving room.

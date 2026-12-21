@@ -976,11 +976,11 @@ mod tests {
         let mut value = tier_configuration().1;
         super::account_provider(&mut value, &super::account_registration("http://127.0.0.1:9"));
         let defaults = stock_defaults(&value);
-        assert_eq!(defaults.models.len(), 10);
-        for provider in [1, 2] {
+        assert_eq!(defaults.models.len(), 11);
+        for (provider, count) in [(1, 4), (2, 3)] {
             assert_eq!(
                 defaults.models.iter().filter(|entry| entry.model.provider == provider && !entry.withdrawn).count(),
-                3
+                count
             );
         }
     }
