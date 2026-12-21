@@ -5,6 +5,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::tasks::NewsClass;
 use skein_lib::{List, Token};
+pub use temper_domain_parts::Landed as Pushed;
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_issues as issues;
 use temper_engine_domain_forge_landing as landing;
@@ -1223,13 +1224,6 @@ pub enum ReleaseEnding {
     Failed,
     /// The task was cancelled, so its pull closes before its branch is deleted.
     Cancelled,
-}
-/// The last head pushed in one repository by a hosted attempt.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Pushed {
-    pub tag: u64,
-    pub commit: skein_forge::api::Commit,
-    pub checked: bool,
 }
 /// A goal's design-writing attempt, retained with its hold.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

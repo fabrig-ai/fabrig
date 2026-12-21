@@ -7353,6 +7353,7 @@ dependencies = [
  "skein-forge",
  "skein-lib",
  "skein-push",
+ "temper-domain-parts",
  "temper-engine-domain-forge",
  "temper-engine-domain-limits",
  "temper-engine-domain-see",
