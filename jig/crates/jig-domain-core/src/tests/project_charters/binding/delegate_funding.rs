@@ -17,7 +17,7 @@ fn conversation(left: u64) -> (Core, Env<Limits>) {
             project: PROJECT,
             period: 1,
             person: PERSON,
-            budget: CONVERSATION_BUDGET + left,
+            budget: CONVERSATION_BUDGET.checked_add(left).expect("the fixture's budget fits"),
         },
     );
     let (pool, _) = core.person_pool(PROJECT, PERSON);
@@ -65,7 +65,7 @@ fn a_handover_reserves_the_persons_last_funds_not_the_conversations() {
     let conversation_before = core.tasks.task(PARENT).expect("conversation").numbers;
 
     let outcome = handover(&mut core, &env);
-    let child = core.tasks.task(CHILD).unwrap_or_else(|| panic!("work not started: {outcome:?}"));
+    let Some(child) = core.tasks.task(CHILD) else { panic!("work not started: {outcome:?}") };
     assert_eq!(child.requester, tasks::Party::Task(PARENT));
     assert_eq!(child.root, PARENT);
     assert_eq!(child.work, CHILD);
@@ -82,8 +82,9 @@ fn a_handover_one_unit_past_the_persons_pool_is_refused_before_allocation() {
     let (_, before) = core.person_pool(PROJECT, PERSON);
 
     let outcome = handover(&mut core, &env);
+    let refusal = outcome.refusal().expect("handover refused");
     assert_eq!(
-        outcome.refusal().and_then(people::Refused::party),
+        refusal.party(),
         Some(&people::Refusal::Authority {
             lacking: people::Lack::Budget { needs: WORK_BUDGET, left: LEFT },
             proposable: Some(people::Accepter::Role(0)),

@@ -511,13 +511,17 @@ fn a_moved_documents_ref_settles_on_its_first_receipt() {
     let settled = holding(&d);
     assert_eq!(settled.state, HoldingState::Settled);
     assert_eq!(settled.due, None);
-    assert!(
-        out.into_boxed().iter().any(|request| matches!(request,
-            Request::Up(Up::Topics(topics::Up::Settle { task: WORK, subject, generation }))
-            if subject.as_ref() == b"unsaved documents" && *generation == offered.generation
-        )),
-        "receipt retires the holding in jig as well"
-    );
+    let mut retired = false;
+    for request in &out {
+        if let Request::Up(Up::Topics(topics::Up::Settle { task: WORK, subject, generation })) = request
+            && subject.as_ref() == b"unsaved documents"
+            && *generation == offered.generation
+        {
+            retired = true;
+            break;
+        }
+    }
+    assert!(retired, "receipt retires the holding in jig as well");
 }
 
 #[test]

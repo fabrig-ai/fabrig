@@ -59,7 +59,9 @@ fn a_checkout_without_a_push_has_no_save_landing_or_delivery() {
     const RUN: &[u8] = b"temper/7/r7";
     const SAVE: &[u8] = b"temper/7/s7";
     let repository = adopted();
-    for (push, save, landing, delivers) in [(None, None, None, false), (Some(RUN), Some(SAVE), Some(BASE), true)] {
+    for (push, save, landing, delivers) in
+        [(None, None, None, false), (Some(Box::from(RUN)), Some(SAVE), Some(BASE), true)]
+    {
         let item = items::Item {
             copy: None,
             delivers: true,
@@ -76,11 +78,11 @@ fn a_checkout_without_a_push_has_no_save_landing_or_delivery() {
             credential: Some(1),
             bytes: 0,
         };
-        let checkout = routing::workspace_repository(item, push.map(Box::from), SAVE.into()).expect("a checkout");
+        let checkout = routing::workspace_repository(item, push.clone(), SAVE.into()).expect("a checkout");
         assert_eq!(checkout.start, ForgeStart::Base(BASE.into()));
         assert_eq!(
             (checkout.push.as_deref(), checkout.save.as_deref(), checkout.landing.as_deref(), checkout.delivers),
-            (push, save, landing, delivers),
+            (push.as_deref(), save, landing, delivers),
         );
     }
 }

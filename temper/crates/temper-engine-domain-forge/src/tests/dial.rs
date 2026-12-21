@@ -256,7 +256,9 @@ reaches = 'decide'
 name = 'docs'
 patterns = ['docs/**']
 ";
-    let decision_set = [PATH_ONLY, b"reaches = 'must-ask'\n"].concat();
+    type Set = (u8, &'static [u8], &'static [u8], Class);
+
+    let decision_set = skein_lib::bytes::concat(&[PATH_ONLY, b"reaches = 'must-ask'\n"]);
 
     let mut d = domain();
     assert_eq!(d.project_classes(PROJECT), Classes::stock(), "no home");
@@ -265,7 +267,6 @@ patterns = ['docs/**']
     let expected = reach(Kind::Implementation, Class::MustAsk, false, Reason::Kind);
     assert_eq!(decide(&mut d, NOW, call(Kind::Implementation)).last(), Some(&reply(None, Some(expected))));
 
-    type Set = (u8, &'static [u8], &'static [u8], Class);
     let set_override: &[Set] = &[(1, b"docs", b"docs/**", Class::MustAsk)];
     let written: &[Set] = &[(2, b"schemas", b"schema/**", Class::MustAsk), (3, b"docs", b"docs/**", Class::Decide)];
     for (name, text, wording, tests, repair, sets) in [
@@ -273,14 +274,7 @@ patterns = ['docs/**']
         ("unread file", Some(b"not toml".as_slice()), Class::Decide, Class::Decide, true, &[][..]),
         ("own ways without overrides", Some(OWN_WAYS), Class::Decide, Class::Decide, true, &[][..]),
         ("own ways with a path-only set", Some(PATH_ONLY), Class::Decide, Class::Decide, true, &[][..]),
-        (
-            "own ways with a decision set",
-            Some(decision_set.as_slice()),
-            Class::Decide,
-            Class::Decide,
-            true,
-            set_override,
-        ),
+        ("own ways with a decision set", Some(decision_set.as_ref()), Class::Decide, Class::Decide, true, set_override),
         ("written defaults", Some(DEFAULTS), Class::MustAsk, Class::Ask, false, written),
     ] {
         held_home(&mut d, text, true);
@@ -292,7 +286,7 @@ patterns = ['docs/**']
         for &(number, name, pattern, class) in sets {
             let set = classes.set(number).expect("decision set");
             assert_eq!(set.name.as_ref(), name);
-            assert!(set.patterns.iter().map(AsRef::as_ref).eq([pattern]));
+            assert_eq!(set.patterns.as_ref(), [Box::from(pattern)]);
             assert_eq!(classes.class_of(Subject::Set(number)), class);
         }
     }
@@ -911,7 +905,13 @@ fn a_chat_answering_for_its_person_needs_a_slot_in_their_decided_list_but_asking
         assert_eq!(kind, question, "rows {rows}, always {always}");
         let prior = d.decisions.get(&(PROJECT, EXISTING)).expect("the prior decision stays");
         assert_eq!(prior.question.as_ref(), PRIOR_QUESTION, "the call did not replace the prior decision");
-        let kept = d.decisions.iter().find_map(|(_, row)| row.answered.as_ref().map(|link| (row, link)));
+        let mut kept = None;
+        for (_, row) in &d.decisions {
+            if let Some(link) = &row.answered {
+                kept = Some((row, link));
+                break;
+            }
+        }
         assert_eq!(kept.is_some(), rows > 1, "the decision is kept only where the list has room");
         if let Some((row, link)) = kept {
             assert_eq!(row.party, PARTY);
