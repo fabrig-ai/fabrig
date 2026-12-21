@@ -49,6 +49,7 @@ impl Harness {
         for _ in 0_u32..256 {
             if let Some(Request::Reply { to, result }) = out.pop() {
                 assert_eq!(to.into_token(), token, "the answer to this call");
+                assert!(out.is_empty(), "one terminal per call");
                 self.domain.reclaim();
                 return result;
             }
