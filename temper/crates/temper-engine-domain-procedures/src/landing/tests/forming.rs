@@ -8,6 +8,37 @@ use temper_engine_step_kit::{change_row::change_row, project_charters::owned_rep
 const LANDING: u64 = 2;
 
 #[test]
+fn a_landing_names_the_selected_change_within_its_title_bound() {
+    use temper_engine_domain_forge_change::{State, Way};
+    use temper_engine_domain_forge_landing::Project;
+
+    let (mut forge, mut env) = two_forges();
+    let repo = owned_repository(1);
+    let after = forge.after_landing(repo.project).expect("landing defaults");
+    assert!(forge.project_landing(repo.project, Way::Turn, Box::new([]), Project::DEFAULT, after));
+    let mut row = change_row(Some(7));
+    row.repository = repo.provider;
+    row.title = b"Small fix. Keep the full detail.".as_slice().into();
+    row.change.way = Way::Turn;
+    row.change.last_head = Some(super::SHA1);
+    row.change.ready_since = Some(env.wall);
+    row.change.state = State::Ready { head: super::SHA1, ready_since: env.wall };
+    restore(&mut forge, &env, forge::Stored::Change(Box::new(row)));
+    let trains = [(repo.provider, repo.landing)];
+    for (spec_bytes, expected) in
+        [(96, b"Land Small fix. Keep the full detail.".as_slice()), (64, "Land Small fix. Keep the full…".as_bytes())]
+    {
+        env.limits.tasks.spec_bytes = spec_bytes;
+        let Some(forming::Selected::Make(form)) =
+            forming::select(&forge, CONNECTOR, &env, repo.provider, b"main", &trains)
+        else {
+            panic!("a free train selects the ready change")
+        };
+        assert_eq!(form.words.as_slice(), expected, "spec byte bound {spec_bytes}");
+    }
+}
+
+#[test]
 fn a_landing_of_three_names_a_branch_and_holds_a_write_for_each_member() {
     let (mut forge, mut env) = two_forges();
     env.limits.forge.landing_members = 3;

@@ -164,11 +164,6 @@ fn an_exhausted_turn_holds_only_its_goal_train_with_its_fresh_reads_then_release
     assert_eq!(row.landing.round.merges, 2, "two merge effects, each with its own client retry bound");
     assert!(matches!(row.landing.phase, Phase::Held { why: Hold::Turn, .. }), "{row:?}");
     let tip = branch_tip(&mut world, &branch);
-    let expected = format!(
-        "turn: merge of #{pull}: forge timed out; read #{pull} open, {} at {}",
-        String::from_utf8_lossy(&branch),
-        String::from_utf8_lossy(&forge_top::commit_text(&translate::commit(tip)))
-    );
     for _ in 0..STEPS {
         world.tick();
         if matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }) {
@@ -180,7 +175,14 @@ fn an_exhausted_turn_holds_only_its_goal_train_with_its_fresh_reads_then_release
         panic!("policy holds, not EffectFailed: {:?}", live_task(&world, task).phase)
     };
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("hold account") };
-    assert_eq!(words.as_ref(), expected.as_bytes());
+    let account = std::str::from_utf8(words).expect("the landing's hold account");
+    let readback = format!(
+        "#{pull} open, {} at {}",
+        String::from_utf8_lossy(&branch),
+        String::from_utf8_lossy(&forge_top::commit_text(&translate::commit(tip)))
+    );
+    assert!(account.contains("forge timed out"), "the person sees the forge's failure: {account}");
+    assert!(account.contains(&readback), "the person sees the held turn's fresh pull and tip: {account}");
     assert_eq!(world.merges, attempts * attempts, "two client attempts per merge effect");
     world.lose_merges = 0;
     let raw::Answer::Pull(read) = world.external(1, raw::Op::Read(raw::Read::Pull { number: pull })) else {

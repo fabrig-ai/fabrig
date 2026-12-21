@@ -257,6 +257,34 @@ fn a_prepare_inbox_answer_precedes_a_live_child_without_a_record() {
 }
 
 #[test]
+fn an_ending_round_waits_for_its_held_prepare_until_the_child_is_gone() {
+    use temper_engine_domain_forge_landing::{Preparation, RoundEnd};
+    let (mut forge, env, mut row, mut jig) = unprepared_round();
+    let task = row.landing.task;
+    let absent = jig.run_context(task).expect("landing with no live prepare");
+    prepare_child(
+        &mut forge,
+        &mut jig,
+        &env,
+        task,
+        tasks::Phase::Held {
+            was: tasks::Was::Active(tasks::Active::Due),
+            why: tasks::Hold::Failures(tasks::Class::Run),
+            source: None,
+        },
+    );
+    let held = jig.run_context(task).expect("landing with a held prepare");
+    for (ending, context, expected) in [
+        (None, &held, Preparation::Failed),
+        (Some(RoundEnd::Stale), &held, Preparation::Running),
+        (Some(RoundEnd::Stale), &absent, Preparation::Absent),
+    ] {
+        row.landing.round.ending = ending;
+        assert_eq!(read_preparation(&mut forge, &env, &row, context), expected, "round ending: {ending:?}");
+    }
+}
+
+#[test]
 fn a_live_prepare_counts_whatever_round_asked_it() {
     use temper_engine_domain_forge_landing::Preparation;
     for (phase, expected) in [

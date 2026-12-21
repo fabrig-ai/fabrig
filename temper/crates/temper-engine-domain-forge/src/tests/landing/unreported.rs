@@ -62,7 +62,17 @@ fn prepared_gate(members: u16, format: Option<Format>, blocking: bool, retries: 
     (d, key, run)
 }
 
-fn read_answer(op: Op, run: &api::Run, report: &Result<Answer, api::Error>) -> Result<Answer, api::Error> {
+struct JobTail<'a> {
+    step: api::Step,
+    log: &'a [u8],
+}
+
+fn read_answer(
+    op: Op,
+    run: &api::Run,
+    report: &Result<Answer, api::Error>,
+    tail: Option<&JobTail<'_>>,
+) -> Result<Answer, api::Error> {
     match op {
         Op::Read(Read::Branch { branch }) => {
             Ok(Answer::Commit(if branch.as_ref() == b"main" { fixtures::BASE } else { fixtures::HEAD }))
@@ -89,7 +99,15 @@ fn read_answer(op: Op, run: &api::Run, report: &Result<Answer, api::Error>) -> R
                         attempt,
                         api::JobAttempt { head: run.commit, run: run.id, job: job.id, attempt: job.attempt }
                     );
-                    return Err(api::Error::Missing);
+                    return match tail {
+                        Some(tail) => Ok(Answer::Job {
+                            attempt,
+                            step: Some(tail.step.clone()),
+                            log: tail.log.into(),
+                            truncated: false,
+                        }),
+                        None => Err(api::Error::Missing),
+                    };
                 }
             }
             panic!("unexpected job {}", attempt.job)
@@ -122,10 +140,19 @@ fn gather(
 }
 
 pub(super) fn gather_requests(d: &mut Domain, run: &api::Run, report: Result<Answer, api::Error>) -> Box<[Request]> {
+    gather_with_job(d, run, report, None)
+}
+
+fn gather_with_job(
+    d: &mut Domain,
+    run: &api::Run,
+    report: Result<Answer, api::Error>,
+    tail: Option<&JobTail<'_>>,
+) -> Box<[Request]> {
     let mut requests = List::uncapped();
     for _ in 0..32_u32 {
         let (call, op) = fixtures::next_call(d);
-        let answer = read_answer(op, run, &report);
+        let answer = read_answer(op, run, &report, tail);
         let mut decided = false;
         for request in fixtures::answer(d, call, answer) {
             decided |= matches!(request, Request::LandingDecision { .. });
@@ -136,6 +163,16 @@ pub(super) fn gather_requests(d: &mut Domain, run: &api::Run, report: Result<Ans
         }
     }
     panic!("report gather decides");
+}
+
+#[test]
+fn a_failed_landing_gate_keeps_the_failed_attempts_step_and_log() {
+    let (mut d, key, run) = reporting_failed_gate(Format::Lines);
+    let tail = JobTail { step: api::Step { number: 2, name: b"Run tests".as_slice().into() }, log: b"one test failed" };
+    gather_with_job(&mut d, &run, Ok(report(&run)), Some(&tail));
+    let logs = &d.receipt(&key).expect("failed candidate receipt").logs;
+    assert!(skein_lib::bytes::find(logs, b"Failed job: test").is_some());
+    assert!(skein_lib::bytes::find(logs, b"Failed step: Run tests\nEnd of its log:\none test failed\n").is_some());
 }
 
 fn unblamed(d: &Domain, key: &ReceiptKey) {
@@ -193,7 +230,7 @@ fn rerun(d: &mut Domain, entry: u64, run: &api::Run) {
                 );
             }
             Op::Read(_) => {
-                let answer = read_answer(op, run, &Err(api::Error::Missing));
+                let answer = read_answer(op, run, &Err(api::Error::Missing), None);
                 fixtures::answer(d, call, answer);
             }
         }
@@ -561,7 +598,7 @@ fn read_report_ops(
     for _ in 0..32_u32 {
         let (call, op) = fixtures::next_call(d);
         ops.push(op.clone()).expect("uncapped");
-        let answer = read_answer(op, run, &report);
+        let answer = read_answer(op, run, &report, None);
         for request in fixtures::answer(d, call, answer) {
             if let Request::LandingDecision { decision, .. } = request {
                 return (ops.into_boxed(), decision);

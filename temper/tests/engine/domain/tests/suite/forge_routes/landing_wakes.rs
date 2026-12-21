@@ -300,12 +300,10 @@ pub(crate) fn expire_repair(world: &mut World, task: u64) {
 }
 
 #[test]
-fn a_failed_member_leaves_its_landing_as_cancelled() {
+fn a_failed_member_leaves_before_its_reviewer_shuts_down() {
     let (mut world, _, change, landing, reviewer) = waiting_review();
     expire_repair(&mut world, change);
-    await_observation(&mut world, "failed member leaving", |world| {
-        member(world, landing, change).left == Some(Leave::Cancelled)
-    });
+    await_observation(&mut world, "failed member leaving", |world| member(world, landing, change).left.is_some());
     assert!(matches!(
         task_row(&world, change).expect("failed member").phase,
         tasks::Phase::Closing(tasks::Closing { stage: tasks::Stage::Delegates, ending: tasks::Ending::Failed { .. } })

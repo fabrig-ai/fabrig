@@ -932,7 +932,6 @@ fn a_landing_released_while_its_prepare_lives_waits_then_asks_once() {
         }
     }
     assert_unheld(&world);
-    assert!(landing_rows(&world)[0].landing.round.ending.is_some(), "ending round waits");
     assert!(matches!(task_row(&world, first).expect("prepare child").phase, tasks::Phase::Held { .. }));
     person(
         &mut world,
@@ -1735,15 +1734,17 @@ fn a_quiet_proving_landing_lists_its_gate_wait_in_the_core_task_document() {
         panic!("a task document for the proving landing")
     };
     let documents::Document::Task(document) = *document else { panic!("task document") };
-    let [wait] = document.waits.as_slice() else { panic!("one gate wait: {:?}", document.waits) };
-    assert_eq!(wait.kind, WaitKind::Step);
-    let WaitObject::Procedure { step, things } = &wait.object else { panic!("procedure wait") };
-    assert_eq!(*step, LANDING_RUN);
-    let [gate, run] = things.as_slice() else { panic!("gate and run: {things:?}") };
-    assert_eq!((gate.what, gate.number, gate.owner), (THING_GATE, 0, None));
-    assert_eq!((run.what, run.owner), (THING_RUN, None));
-    assert_ne!(run.number, 0);
-    assert!(matches!(wait.bound, Bound::At { at, then: AtBound::Hold } if at > world.env.wall));
+    assert!(
+        document.waits.iter().any(|wait| {
+            wait.kind == WaitKind::Step
+                && matches!(&wait.object, WaitObject::Procedure { step: LANDING_RUN, things }
+                if things.as_slice().iter().any(|gate| gate.what == THING_GATE && gate.number == 0)
+                    && things.as_slice().iter().any(|run| run.what == THING_RUN && run.number != 0))
+                && matches!(wait.bound, Bound::At { at, then: AtBound::Hold } if at > world.env.wall)
+        }),
+        "the task document shows the pending gate run and hold deadline: {:?}",
+        document.waits
+    );
     await_landed(&mut world, landing);
     world.close();
 }

@@ -8,6 +8,43 @@ use temper_engine_domain_forge_change as forge_change;
 
 const GOAL_BRANCH: &[u8] = b"temper/1/g1";
 
+#[test]
+fn an_undeclared_prepare_explains_its_hold_and_recovery() {
+    use super::{CONNECTOR, SHA1};
+    use crate::landing::{Work, landing_decision};
+    use jig_domain_contract::{Up, procedures};
+    use temper_engine_domain_forge_landing::Decision;
+
+    const STEP: u64 = 7;
+    const HOLD_REVISION: u64 = 8;
+    let (mut forge, env, row, jig) = turn_landing();
+    let task = row.landing.task;
+    let mut context = jig.run_context(task).expect("landing context");
+    context.revisions.hold = HOLD_REVISION;
+    restore(&mut forge, &env, forge::Stored::Landing(row));
+    forge.offer_procedure_step(CONNECTOR, forming::LANDING_CODE, STEP, context);
+    let mut work = Queue::uncapped();
+    landing_decision(
+        &mut forge,
+        CONNECTOR,
+        None,
+        &mut work,
+        &env,
+        task,
+        Decision::Prepare { member: 0, head: SHA1, main: [0; 32] },
+        &[],
+    );
+    let Some(Work::Connector(_, Up::Procedures(procedures::Up::Step { decision, .. }))) = work.pop() else {
+        panic!("expected a landing step answer");
+    };
+    let procedures::StepEnd::HoldFrom { why: tasks::Hold::Procedure, source } = decision.end else {
+        panic!("expected a procedure hold: {:?}", decision.end);
+    };
+    let tasks::HoldSource::Account { words, .. } = *source else { panic!("expected a hold account") };
+    assert_eq!(words.as_ref(), b"prepare job: prepare job kind 1 is not declared; resolve this reason, then task release 2 --hold 9; or task cancel 2 REASON");
+    assert!(words.len() <= skein_lib::usize_of(tasks::HOLD_ACCOUNT_BYTES));
+}
+
 /// A landing's refusal by its goal's jig: held at once for what only the goal's widening frees (funding, task
 /// room, depth) when the landing is direct and below a goal branch; otherwise kept below with a retry.
 #[test]
