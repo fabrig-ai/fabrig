@@ -1,34 +1,12 @@
 //! A chat's file directories and the checkout's side of their exchanges.
 use alloc::boxed::Box;
 use skein_lib::Token;
+pub use temper_domain_parts::{FilesItem, HandBounds, Unhand, Unhanded, WaitingFile};
 
 pub const PIECE_BYTES: u32 = 65_536;
 pub const WAITING_FILES: u32 = 16;
 pub const UNHANDED_FILES: u32 = 16;
 const NAME_BYTES: usize = 128;
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct FilesItem {
-    pub received: Box<[u8]>,
-    pub to_hand: Box<[u8]>,
-    pub waiting: Box<[WaitingFile]>,
-    pub hand: HandBounds,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct WaitingFile {
-    pub number: u64,
-    pub name: Box<[u8]>,
-    pub size: u32,
-    pub sha256: [u8; 32],
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct HandBounds {
-    pub file_bytes: u32,
-    pub files: u32,
-    pub bytes: u32,
-}
 
 #[derive(PartialEq, Eq, Debug)]
 pub enum Ask {
@@ -58,23 +36,6 @@ impl Report {
     pub fn empty() -> Self {
         Self { unhanded: Box::new([]), more: 0 }
     }
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Unhanded {
-    pub name: Box<[u8]>,
-    pub why: Unhand,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Unhand {
-    NotRegular,
-    Name,
-    TooLarge,
-    PastTurn,
-    Unreadable,
-    Refused { words: Box<[u8]> },
-    Unanswered,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

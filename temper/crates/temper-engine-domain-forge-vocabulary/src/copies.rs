@@ -3,6 +3,7 @@ use crate::{FindingHolding, HoldingView};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::{Decimal, Duration, Wall, bytes};
+pub use temper_domain_parts::{PushReason as CopyPushReason, Replayed as CopyReplayed, Unhand, Unhanded};
 
 /// A person's standing offers.
 pub const OFFERS_SUBJECT: u64 = 1 << 57;
@@ -761,25 +762,6 @@ pub struct CopyPushFailure {
     pub diagnostic: CopyDiagnostic,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum CopyPushReason {
-    MissingRepository,
-    MissingBranch,
-    MissingCommit,
-    Refused,
-    Unreachable,
-    Broken,
-    TimedOut,
-    Cancelled,
-    Unavailable,
-    Busy,
-    TooLarge,
-    Nothing,
-    Unknown,
-    /// GitHub refused a push touching workflows without the App permission.
-    Workflows,
-}
-
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyDiagnostic {
     pub output: Box<[u8]>,
@@ -996,34 +978,10 @@ pub struct CopySaved {
     pub outcome: CopyLanding,
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct CopyReplayed {
-    pub tag: u64,
-    pub conflicts: Box<[Box<[u8]>]>,
-}
-
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct CopyWork {
     pub saved: Box<[CopySaved]>,
     pub replayed: Box<[CopyReplayed]>,
     pub unhanded: Box<[Unhanded]>,
     pub unhanded_more: u32,
-}
-
-/// An entry still in the chat's hand directory.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Unhanded {
-    pub name: Box<[u8]>,
-    pub why: Unhand,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Unhand {
-    NotRegular,
-    Name,
-    TooLarge,
-    PastTurn,
-    Unreadable,
-    Refused { words: Box<[u8]> },
-    Unanswered,
 }

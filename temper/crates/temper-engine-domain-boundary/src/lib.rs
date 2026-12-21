@@ -11,7 +11,9 @@ pub mod decision;
 mod host;
 mod journal_stop;
 mod laying;
+mod parts;
 pub mod wire;
+pub mod worker_workspace;
 
 pub use admission::completes;
 pub use boundary::Request as Output;

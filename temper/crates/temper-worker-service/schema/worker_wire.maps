@@ -5,41 +5,8 @@ by hand own
 refuses own::head_to_domain
 direction to domain
 
-record Merge
-record Merged { heads slice }
-record Branch
-record Commit
-record Replay
-enum Start = w::Start
-record Target = w::Target
-record Writable
-record Prefixes { branches slice }
-enum Access = w::Access
-record Repository by hand
-record DocumentsItem = w::DocumentsItem
-record WaitingFile = w::WaitingFile
-record HandBounds = w::HandBounds
-record FilesItem = w::FilesItem { waiting slice }
-record Items by hand
 record JobSpec by hand
-record Landed = w::Landed to record
-record Files by hand
-record Replayed by hand
-record Left by hand
-enum PushReason = w::PushReason to record
-record Diagnostic by hand
-record PushFailure = w::PushFailure to record
-enum Landing by hand
-record SavedRepository = w::SavedRepository to record
 record Unadmitted
-enum Unhand = w::Unhand to record
-record Unhanded = w::Unhanded to record
-record Saved by hand
-enum Missing = w::Missing to record
-record Missed
-record Tag
-record Conflicted
-enum Preparation = w::Preparation to record
 record Token by hand
 record Entry by hand
 record Entries by hand

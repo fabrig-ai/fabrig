@@ -1,8 +1,8 @@
 //! Bounded feedback for a change that did not land.
 
 /// Bounded diagnostic output from a failed git invocation: stderr's tail,
-/// preceded by the remote's rejection reason when given. The fixed protocol
-/// cap bounds every terminal, landing and reply without allocation.
+/// preceded by the remote's rejection reason when given. The tail has a
+/// fixed capacity and needs no allocation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PushDiagnostic {
     output: [u8; 512],
@@ -85,5 +85,25 @@ impl PushFailure {
     #[must_use]
     pub const fn new(reason: PushReason) -> Self {
         Self { repository: None, reason, diagnostic: PushDiagnostic::empty() }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PushDiagnostic;
+
+    #[test]
+    fn diagnostic_keeps_the_tail_and_adds_to_the_cut() {
+        const TAIL_BYTES: usize = 512; // Bytes carried in the diagnostic tail.
+        const PRIOR_CUT: u64 = 7; // Bytes already dropped by io for both inputs.
+        let tail = [b'b'; TAIL_BYTES];
+        let mut longer = [b'b'; TAIL_BYTES + 1];
+        *longer.first_mut().expect("the input has one byte before the tail") = b'a';
+        let cases: [(&[u8], u64); 2] = [(&tail, PRIOR_CUT), (&longer, PRIOR_CUT + 1)];
+        for (input, cut) in cases {
+            let diagnostic = PushDiagnostic::new(input, PRIOR_CUT);
+            assert_eq!(diagnostic.output(), tail);
+            assert_eq!(diagnostic.cut(), cut);
+        }
     }
 }

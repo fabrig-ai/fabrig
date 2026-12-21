@@ -27,6 +27,11 @@ outputs; through it, it serves people, their agents and their forges.
 - **Outputs put together by their owners:** an assignment is the core's
   part with the forge's workspace and brief sections; a call's answer is
   the core's part with the forge's.
+- **Shared worker parts:** the engine's boundary chooses checkout starts,
+  access and save destinations from its forge workspace. The service
+  resolves forge references to build the shared workspace. The boundary
+  reduces shared terminal reports to engine evidence and saved-start
+  tags; those tags stay internal to the engine.
 - **Host calls decoded at the edge:** the protocol layer decodes a
   call; the root stages it under a token, checks its shape against the
   core's bounds, and the fleet admits it only from its task's live
@@ -71,6 +76,8 @@ outputs; through it, it serves people, their agents and their forges.
   are jig's.
 - **The [protocol layer](../protocol/README.md)** decodes events and
   calls, translates to smith, and carries out the journal's outputs.
+  The engine and worker share workspace and terminal-report values,
+  not [worker wire](../protocol/channel.md) records.
 - **The [client](../client/README.md)** reads the root's views and
   documents and sends people's acts.
 - **The areas below** are its children and their parts.
@@ -99,7 +106,9 @@ outputs; through it, it serves people, their agents and their forges.
 
 - `temper-engine-domain`: the root (`Domain`, `step`, `fire`,
   `release`) and its `route` modules.
-- Its parts: `-boundary` (ports, journal barrier), `-store`,
+- `temper-domain-parts`: the hand-written vocabulary for worker parts.
+- The engine's parts: `-boundary` (ports, journal barrier, worker-part
+  choices and reduction), `-store`,
   `-limits`, `-translate`, `-procedures`, `-settings`, `-reporting`
   (read projections, briefs), `-views` (the forge's read model), `-see`,
   `-room`, `-ways`, `-calendar` and `-trials`.

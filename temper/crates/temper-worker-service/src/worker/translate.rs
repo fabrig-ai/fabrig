@@ -7,7 +7,10 @@ use temper_protocol_worker_wire::{
     self as wire,
     v1::{self, Record},
 };
+use temper_service_core::worker_parts;
 use temper_worker_domain::wire as worker;
+
+pub use worker_parts::{preparation, work};
 
 /// Encode the worker's typed read, with the run identity supplied by jig.
 #[must_use]
@@ -39,70 +42,6 @@ pub(crate) fn head_to_domain(head: Box<[u8]>) -> Result<Box<[u8]>, Reason> {
 pub type Assigned = worker::Workspace;
 
 #[must_use]
-#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
-pub(crate) fn items_to_domain(items: v1::Items, confined: bool) -> worker::Workspace {
-    let mut repositories = List::with_capacity(items.repositories.len());
-    for repository in items.repositories.into_boxed() {
-        repositories.push(repository_to_domain(repository)).expect("one output per repository");
-    }
-    worker::Workspace {
-        confined,
-        hook_timeout_max_seconds: items.hook_timeout_max_seconds,
-        repositories: repositories.into_boxed(),
-        rerun: items.rerun,
-        documents: match items.documents {
-            Some(item) => Some(worker_wire::documents_item_to_domain(item)),
-            None => None,
-        },
-        files: match items.files {
-            Some(item) => Some(worker_wire::files_item_to_domain(item)),
-            None => None,
-        },
-    }
-}
-
-fn repository_to_domain(repository: v1::Repository) -> worker::Repository {
-    let qualified = qualified_name(&repository.remote, &repository.name);
-    worker::Repository {
-        qualified,
-        tag: repository.tag,
-        name: repository.name,
-        remote: repository.remote,
-        git: repository.git,
-        start: worker_wire::start_to_domain(repository.start),
-        access: worker_wire::access_to_domain(repository.access),
-        identity: repository.identity,
-        account: repository.account,
-        save: repository.save,
-        admit: repository.admit,
-        copy: repository.copy,
-    }
-}
-
-// The application's repository locator is <forge Git base>/<owner>/<name>.git.
-// Its last two components describe the guide source; the full URL never leaves
-// the worker in the report. For an unrecognized locator, report no source.
-#[expect(clippy::disallowed_methods, reason = "validate the exact source text for the guide report")]
-fn qualified_name(remote: &[u8], name: &[u8]) -> Option<Box<str>> {
-    let without_extension = remote.strip_suffix(b".git")?;
-    let owner = without_extension.strip_suffix(name)?.strip_suffix(b"/")?;
-    let mut start = 0_usize;
-    for (index, byte) in owner.iter().enumerate() {
-        if *byte == b'/' {
-            start = index.checked_add(1)?;
-        }
-    }
-    if start == owner.len() {
-        return None;
-    }
-    let qualified = without_extension.get(start..)?;
-    if qualified.len() > 256 {
-        return None;
-    }
-    Some(Box::from(core::str::from_utf8(qualified).ok()?))
-}
-
-#[must_use]
 pub(crate) fn job_spec_to_domain(spec: v1::JobSpec) -> worker::JobSpec {
     worker::JobSpec {
         finish: None,
@@ -130,7 +69,7 @@ pub(crate) fn trial_result_to_record(result: &worker::TrialResult) -> v1::TrialR
 #[must_use]
 pub fn workspace(items: Option<&v1::Items>) -> Assigned {
     match items {
-        Some(items) => items_to_domain(items.clone(), items.confined),
+        Some(items) => worker_parts::workspace(items.clone()),
         None => worker::Workspace {
             confined: false,
             hook_timeout_max_seconds: temper_service_core::limits::HOOK_TIMEOUT_MAX_DEFAULT,
@@ -159,58 +98,6 @@ fn offer_words(bytes: &[u8], limit: u32) -> Box<[u8]> {
     Box::from(skein_lib::bytes::utf8_prefix(bytes, skein_lib::usize_of(limit)))
 }
 
-/// What a run left and saved, field for field under the payload's ceilings.
-#[must_use]
-#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
-pub fn work(work: &worker::Work) -> (v1::Left, Option<v1::Saved>) {
-    let mut landed = List::with_capacity(u32::try_from(work.landed.len()).expect("bounded repositories"));
-    for head in &work.landed {
-        landed.push(worker_wire::landed_to_record(head)).expect("one head per repository");
-    }
-    let replay_count = u32::try_from(work.replayed.len()).expect("bounded repositories");
-    let mut replayed = List::with_capacity(replay_count);
-    let reserved = v1::Left::ENCODED_AT_ZERO
-        .saturating_add(u64::from(landed.len()).saturating_mul(v1::Landed::ENCODED_AT_ZERO))
-        .saturating_add(u64::from(replay_count).saturating_mul(v1::Replayed::ENCODED_AT_ZERO));
-    let mut room = u64::from(temper_protocol_worker_wire::LEFT_BYTES)
-        .checked_sub(reserved)
-        .expect("the fixed fields of Left fit its envelope");
-    for row in &work.replayed {
-        let mut files = List::with_capacity(u32::try_from(row.conflicts.len()).expect("bounded conflicts"));
-        for path in &row.conflicts {
-            let bytes = v1::Files::ENCODED_AT_ZERO.saturating_add(skein_lib::len_u64(path.len()));
-            let Some(left) = room.checked_sub(bytes) else { break };
-            room = left;
-            files.push(path.clone()).expect("room for each conflict path");
-        }
-        replayed.push(v1::Replayed { tag: row.tag, conflicts: v1::Files { files } }).expect("one row per replay");
-    }
-    let left = v1::Left { landed, replayed };
-    let saved =
-        if work.saved.is_none() && work.documents.is_none() && work.unhanded.is_empty() && work.unhanded_more == 0 {
-            None
-        } else {
-            let rows = match &work.saved {
-                Some(rows) => rows.as_ref(),
-                None => &[],
-            };
-            let mut repositories = List::with_capacity(u32::try_from(rows.len()).expect("bounded repositories"));
-            for row in rows {
-                repositories.push(worker_wire::saved_repository_to_record(row)).expect("one saved row per repository");
-            }
-            let documents = match work.documents.as_deref() {
-                Some(outcome) => Some(landing_to_record(outcome)),
-                None => None,
-            };
-            let mut unhanded = List::with_capacity(v1::CEILINGS.saved_unhanded);
-            for row in &work.unhanded {
-                unhanded.push(worker_wire::unhanded_to_record(row)).expect("bounded unhanded files");
-            }
-            Some(v1::Saved { repositories, documents, unhanded, unhanded_more: work.unhanded_more })
-        };
-    (left, saved)
-}
-
 /// The protocol spells the prepared object id in its full hexadecimal form.
 #[must_use]
 pub fn guides(read: Box<[worker::Guide]>) -> Box<[u8]> {
@@ -237,45 +124,13 @@ pub(crate) fn documents_landing_to_record(landing: &worker::Landing) -> v1::Docu
         worker::Landing::Landed { commit } => v1::DocumentsLanding::Landed(v1::Commit { commit: *commit }),
         worker::Landing::Moved => v1::DocumentsLanding::Moved,
         worker::Landing::Explained { failure } => {
-            v1::DocumentsLanding::Explained(worker_wire::push_failure_to_record(failure))
+            v1::DocumentsLanding::Explained(worker_parts::push_failure_to_record(failure))
         }
         worker::Landing::Failed => v1::DocumentsLanding::Failed,
         worker::Landing::Unchanged => v1::DocumentsLanding::Unchanged,
         worker::Landing::Conflicted { .. } | worker::Landing::Refused => {
             unreachable!("a told documents save has no conflict or admission refusal")
         }
-    }
-}
-
-pub(crate) fn landing_to_record(landing: &worker::Landing) -> v1::Landing {
-    match landing {
-        worker::Landing::Conflicted { files } => {
-            let mut paths = List::with_capacity(u32::try_from(files.len()).expect("bounded conflict paths"));
-            for path in files {
-                paths.push(path.clone()).expect("one path per conflict");
-            }
-            v1::Landing::Conflicted(v1::Files { files: paths })
-        }
-        worker::Landing::Explained { failure } => v1::Landing::Explained(worker_wire::push_failure_to_record(failure)),
-        worker::Landing::Landed { commit } => v1::Landing::Landed(v1::Commit { commit: *commit }),
-        worker::Landing::Moved => v1::Landing::Moved,
-        worker::Landing::Failed => v1::Landing::Failed,
-        worker::Landing::Refused => v1::Landing::Refused,
-        worker::Landing::Unchanged => v1::Landing::Unchanged,
-    }
-}
-
-pub(crate) fn diagnostic_to_record(diagnostic: &worker::PushDiagnostic) -> v1::Diagnostic {
-    v1::Diagnostic { output: diagnostic.output().into(), cut: diagnostic.cut() }
-}
-
-/// A permanent failed preparation by tag; no resource for a transient one.
-#[must_use]
-pub fn preparation(preparation: &worker::Preparation) -> Option<v1::Preparation> {
-    let record = worker_wire::preparation_to_record(preparation);
-    match record {
-        v1::Preparation::Transient => None,
-        v1::Preparation::Missing(_) | v1::Preparation::Refused(_) | v1::Preparation::Conflicted(_) => Some(record),
     }
 }
 

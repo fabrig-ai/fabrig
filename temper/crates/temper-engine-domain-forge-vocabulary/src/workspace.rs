@@ -1,5 +1,6 @@
 //! Worker workspace carriers.
 use alloc::boxed::Box;
+pub use temper_domain_parts::{FilesItem, HandBounds, WaitingFile};
 
 /// A checkout's authoritative forge start, prepared afresh by the worker.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -80,30 +81,6 @@ pub struct DocumentsItem {
     pub writable: bool,
     /// A different, not yet created write ref when reading an offer's source.
     pub destination: Option<Box<[u8]>>,
-}
-
-/// A chat's file directories and waiting file metadata.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct FilesItem {
-    pub received: Box<[u8]>,
-    pub to_hand: Box<[u8]>,
-    pub waiting: Box<[WaitingFile]>,
-    pub hand: HandBounds,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct WaitingFile {
-    pub number: u64,
-    pub name: Box<[u8]>,
-    pub size: u32,
-    pub sha256: [u8; 32],
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct HandBounds {
-    pub file_bytes: u32,
-    pub files: u32,
-    pub bytes: u32,
 }
 
 /// Concrete checkout roots for one assignment; the workstream that owns

@@ -14,6 +14,7 @@ use jig_domain_core::{ProcedureStep, RunCharter};
 use jig_domain_host as host;
 use jig_domain_link::Grant;
 use skein_lib::{ReplyTo, Token, Wall};
+pub use temper_domain_parts::Missing;
 use temper_engine_domain_forge as forge;
 pub use temper_engine_domain_views::approvals::{
     ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, StockNeed, YourReview,
@@ -296,14 +297,6 @@ pub enum Preparation {
     Missing { tag: u64, missing: Missing },
     /// The forge refused this repository's identity.
     Refused { tag: u64 },
-}
-
-/// What the forge lacks for a preparation.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Missing {
-    Repository,
-    Branch,
-    Commit,
 }
 
 /// A repository revision whose charter set was not taken.

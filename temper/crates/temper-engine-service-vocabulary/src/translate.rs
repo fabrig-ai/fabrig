@@ -4,12 +4,15 @@ use alloc::boxed::Box;
 use skein_codec::Reason;
 use skein_forge::api::{Commit, Repository};
 use skein_lib::{List, Map, Reader, Secret, Writer};
+use temper_domain_parts as worker;
 use temper_engine_domain as engine;
+use temper_engine_domain_boundary::worker_workspace;
 use temper_engine_domain_forge as forge;
 use temper_protocol_worker_wire::{
     self as wire,
     v1::{self, Record},
 };
+use temper_service_core::worker_parts;
 
 /// Encode the commandless spec of a kind-9 job. Its pinned checkout travels in Items.
 #[must_use]
@@ -237,143 +240,105 @@ pub fn items(
 }
 
 pub(crate) fn workspace_items(
-    workspace: &engine::ForgeWorkspace,
-    save: bool,
+    source: &engine::ForgeWorkspace,
+    resume: bool,
     confined: bool,
     forges: &crate::forges::Forges,
     tokens: &crate::forge::tokens::Tokens,
     limits: &v1::Limits,
 ) -> Result<Option<v1::Items>, v1::Problem> {
-    if !confined && workspace.repositories.is_empty() && workspace.documents.is_none() && workspace.files.is_none() {
+    match workspace(source, resume, confined, forges, tokens, limits)? {
+        Some(workspace) => Ok(Some(worker_parts::items(&workspace, limits)?)),
+        None => Ok(None),
+    }
+}
+
+#[expect(clippy::manual_map, reason = "step code matches optional workspace fields without closures")]
+pub(crate) fn workspace(
+    source: &engine::ForgeWorkspace,
+    resume: bool,
+    confined: bool,
+    forges: &crate::forges::Forges,
+    tokens: &crate::forge::tokens::Tokens,
+    limits: &v1::Limits,
+) -> Result<Option<worker::Workspace>, v1::Problem> {
+    if !confined && source.repositories.is_empty() && source.documents.is_none() && source.files.is_none() {
         return Ok(None);
     }
     let mut repositories = List::with_capacity(limits.items_repositories);
-    // Refuse at the first failing lookup, item conversion or list insertion, in assignment order.
-    let mut has_copy = false;
-    for repository in &workspace.repositories {
-        has_copy |= repository.copy.is_some();
-        let value = repository_item(repository, save, forges, tokens, limits)?;
+    // Resolve and validate each row before checking room for it. Never read a later row after refusal.
+    for repository in &source.repositories {
+        let value = repository_item(repository, resume, forges, tokens, limits)?;
         repositories.push(value).or(Err(problem(v1::paths::ITEMS_REPOSITORIES)))?;
     }
-    Ok(Some(v1::Items {
+    Ok(Some(worker::Workspace {
         confined,
-        read_goals: has_copy,
-        read_offer_wake: has_copy,
-        offer_answers: has_copy,
-        check_offer_way: has_copy,
-        repositories,
-        rerun: workspace.rerun,
-        hook_timeout_max_seconds: workspace.hook_timeout_max_seconds,
-        documents: match &workspace.documents {
+        repositories: repositories.into_boxed(),
+        rerun: source.rerun,
+        hook_timeout_max_seconds: source.hook_timeout_max_seconds,
+        documents: match &source.documents {
             Some(item) => Some(documents_item(item, forges, tokens, limits)?),
             None => None,
         },
-        files: match &workspace.files {
-            Some(item) => Some(worker_wire::files_item_to_record(item)?),
+        files: match &source.files {
+            Some(item) => Some((**item).clone()),
             None => None,
         },
     }))
 }
+
 fn repository_item(
     repository: &engine::ForgeRepository,
-    save: bool,
+    resume: bool,
     forges: &crate::forges::Forges,
     tokens: &crate::forge::tokens::Tokens,
     limits: &v1::Limits,
-) -> Result<v1::Repository, v1::Problem> {
-    let forge = forges.get(repository.provider.forge).ok_or(problem(v1::paths::REPOSITORY_REMOTE))?;
-    let remote = git_remote(
-        &forge.git,
-        &repository.owner,
-        &repository.name,
-        limits.repository_remote,
-        v1::paths::REPOSITORY_REMOTE,
-    )?;
-    let access = if let engine::ForgeStart::PublishWays { branch, .. } = &repository.start {
-        if repository.copy.is_some()
-            || !repository.prefixes.is_empty()
-            || repository.save.is_some()
-            || repository.push.is_some()
-            || repository.expected.is_some()
-            || repository.landing.is_some()
-            || repository.delivered.is_some()
-            || repository.pin.is_some()
-            || repository.delivers
-        {
-            return Err(problem(v1::paths::REPOSITORY_ACCESS));
-        }
-        v1::Access::CreateOnly(v1::Branch { branch: branch.clone() })
-    } else if repository.prefixes.is_empty() {
-        match &repository.push {
-            Some(push) => v1::Access::Writable(v1::Writable {
-                push: push.clone(),
-                expected: match &repository.copy {
-                    Some(copy) => Some(copy.copy_head),
-                    None => repository.expected,
-                },
-                landing: repository.landing.clone(),
-                delivered: repository.delivered,
-                pin: repository.pin,
-                offer: match &repository.copy {
-                    Some(copy) => Some(v1::Target { branch: copy.offer.clone(), expected: Some(copy.offer_head) }),
-                    None => None,
-                },
-            }),
-            None => v1::Access::ReadOnly,
-        }
-    } else {
-        let mut branches = List::with_capacity(u32::try_from(repository.prefixes.len()).expect("bounded prefixes"));
-        for branch in &repository.prefixes {
-            branches.push(branch.clone()).expect("measured branches");
-        }
-        v1::Access::Prefixes(v1::Prefixes { branches })
-    };
-    let admit = match &access {
-        v1::Access::CreateOnly(_) | v1::Access::Prefixes(_) => true,
-        // Keep the existing ordinary field derivation (including malformed combinations).
-        v1::Access::Writable(_) | v1::Access::ReadOnly => repository.push.is_some(),
-    };
-    Ok(v1::Repository {
-        copy: repository.copy.is_some(),
-        admit,
-        save: if save || repository.copy.is_some() { repository.save.clone() } else { None },
-        tag: repository.tag,
-        name: repository.name.clone(),
+) -> Result<worker::Repository, v1::Problem> {
+    let path = v1::paths::REPOSITORY_REMOTE;
+    let forge = forges.get(repository.provider.forge).ok_or(problem(path))?;
+    let remote = git_remote(&forge.git, &repository.owner, &repository.name, limits.repository_remote, path)?;
+    let qualified = worker_parts::qualified_name(&remote, &repository.name);
+    let item = worker_workspace::repository(
+        repository,
+        resume,
         remote,
-        git: forge.git_program.clone(),
-        start: start(&repository.start, limits)?,
-        access,
-        identity: repository.identity,
-        account: match forge.kind {
-            settings::Kind::GitHub => crate::forge::tokens::account(tokens, forge.number, &repository.owner),
-            settings::Kind::Forgejo => None,
-        },
-    })
+        forge.git_program.clone(),
+        account(forge, tokens, &repository.owner),
+        qualified,
+    )
+    .ok_or(problem(v1::paths::REPOSITORY_ACCESS))?;
+    worker_parts::check_start(&item.start, limits)?;
+    Ok(item)
 }
+
 fn documents_item(
     item: &engine::DocumentsItem,
     forges: &crate::forges::Forges,
     tokens: &crate::forge::tokens::Tokens,
     limits: &v1::Limits,
-) -> Result<v1::DocumentsItem, v1::Problem> {
+) -> Result<worker::DocumentsItem, v1::Problem> {
     let path = v1::paths::DOCUMENTS_ITEM_REMOTE;
     let forge = forges.get(item.provider.forge).ok_or(problem(path))?;
     let remote = git_remote(&forge.git, &item.owner, &item.repository, limits.documents_item_remote, path)?;
-    Ok(v1::DocumentsItem {
+    Ok(worker::DocumentsItem {
         tag: item.tag,
         name: item.name.clone(),
         remote,
         git: forge.git_program.clone(),
         identity: item.identity,
-        account: match forge.kind {
-            settings::Kind::GitHub => crate::forge::tokens::account(tokens, forge.number, &item.owner),
-            settings::Kind::Forgejo => None,
-        },
+        account: account(forge, tokens, &item.owner),
         reference: item.reference.clone(),
         destination: item.destination.clone(),
         start: item.start,
         writable: item.writable,
     })
+}
+
+fn account(forge: &settings::Forge, tokens: &crate::forge::tokens::Tokens, owner: &[u8]) -> Option<u64> {
+    match forge.kind {
+        settings::Kind::GitHub => crate::forge::tokens::account(tokens, forge.number, owner),
+        settings::Kind::Forgejo => None,
+    }
 }
 
 /// Read an entire Bases record and identify only its adopted Git remotes.
@@ -439,134 +404,19 @@ fn git_remote(
     Ok(remote.finish())
 }
 
-fn start(start: &engine::ForgeStart, limits: &v1::Limits) -> Result<v1::Start, v1::Problem> {
-    use engine::ForgeStart;
-    Ok(match start {
-        ForgeStart::Base(branch) => v1::Start::Base(v1::Branch { branch: branch.clone() }),
-        ForgeStart::Branch(branch) => v1::Start::Branch(v1::Branch { branch: branch.clone() }),
-        ForgeStart::Saved(branch) => v1::Start::Saved(v1::Branch { branch: branch.clone() }),
-        ForgeStart::PublishWays { base, .. } => v1::Start::Commit(v1::Commit { commit: *base }),
-        ForgeStart::Commit(commit) => v1::Start::Commit(v1::Commit { commit: *commit }),
-        ForgeStart::Merge { branch, base } => v1::Start::Merge(v1::Merge { branch: branch.clone(), base: *base }),
-        ForgeStart::Replay { branch, from, onto } => {
-            v1::Start::Replay(v1::Replay { branch: branch.clone(), from: *from, onto: *onto })
-        }
-        ForgeStart::Merged { branch, heads } => {
-            let Ok(count) = u32::try_from(heads.len()) else { return Err(problem(v1::paths::MERGED_HEADS)) };
-            if count > limits.merged_heads {
-                return Err(problem(v1::paths::MERGED_HEADS));
-            }
-            let mut held = List::with_capacity(count);
-            for head in heads {
-                held.push(*head).expect("measured heads");
-            }
-            v1::Start::Merged(v1::Merged { branch: branch.clone(), heads: held })
-        }
-    })
-}
 fn problem(path: v1::Path) -> v1::Problem {
     path.problem(Reason::Bound)
 }
 
-/// Each decoded optional part reaches its matching root field.
+/// Decode the typed reports and let the engine interpret their evidence.
 #[must_use]
+#[expect(clippy::manual_map, reason = "step code matches the optional preparation without a closure")]
 pub fn parts(left: Option<v1::Left>, saved: Option<v1::Saved>, preparation: Option<v1::Preparation>) -> engine::Parts {
-    let mut pushed = List::with_capacity(match &left {
-        Some(left) => left.landed.len(),
-        None => 0,
-    });
-    let mut replayed = List::uncapped();
-    if let Some(left) = left {
-        for report in left.replayed.into_boxed() {
-            replayed
-                .push(forge::CopyReplayed { tag: report.tag, conflicts: report.conflicts.files.into_boxed() })
-                .expect("bounded replay reports");
-        }
-        for head in left.landed.into_boxed() {
-            pushed.push(worker_wire::landed_to_domain(head)).expect("bounded heads");
-        }
-    }
-    let mut saved_outcomes = List::uncapped();
-    let mut unhanded = List::with_capacity(match &saved {
-        Some(saved) => saved.unhanded.len(),
-        None => 0,
-    });
-    let (saved, documents, unhanded_more) = match saved {
-        Some(saved) => {
-            for row in saved.unhanded.into_boxed() {
-                unhanded.push(worker_wire::unhanded_to_domain(row)).expect("one output per unhanded file");
-            }
-            let unhanded_more = saved.unhanded_more;
-            let documents = match saved.documents {
-                Some(outcome) => Some(Box::new(copy_landing(outcome))),
-                None => None,
-            };
-            // A report only about documents or chat files does not replace the saved repository set.
-            if saved.repositories.is_empty() && (documents.is_some() || !unhanded.is_empty() || unhanded_more != 0) {
-                (None, documents, unhanded_more)
-            } else {
-                let mut tags = List::with_capacity(saved.repositories.len());
-                for repository in saved.repositories.into_boxed() {
-                    let kept = match repository.landing {
-                        v1::Landing::Landed(_) => true,
-                        v1::Landing::Conflicted(_)
-                        | v1::Landing::Explained(_)
-                        | v1::Landing::Moved
-                        | v1::Landing::Failed
-                        | v1::Landing::Refused
-                        | v1::Landing::Unchanged => repository.from_saved,
-                    };
-                    if kept {
-                        tags.push(repository.tag).expect("bounded tags");
-                    }
-                    saved_outcomes
-                        .push(forge::CopySaved { tag: repository.tag, outcome: copy_landing(repository.landing) })
-                        .expect("bounded saved outcomes");
-                }
-                (Some(tags.into_boxed()), documents, unhanded_more)
-            }
-        }
-        None => (None, None, 0),
-    };
     let preparation = match preparation {
-        Some(v1::Preparation::Missing(missed)) => {
-            let missing = worker_wire::missing_to_domain(missed.missing);
-            Some(engine::Preparation::Missing { tag: missed.tag, missing })
-        }
-        Some(v1::Preparation::Refused(tag)) => Some(engine::Preparation::Refused { tag: tag.tag }),
-        Some(v1::Preparation::Conflicted(value)) => {
-            Some(engine::Preparation::Conflicted { tag: value.tag, head: value.head })
-        }
-        Some(v1::Preparation::Transient) | None => None,
+        Some(record) => Some(worker_parts::decode_preparation(record)),
+        None => None,
     };
-    engine::Parts {
-        pushed: pushed.into_boxed(),
-        documents,
-        saved,
-        preparation,
-        copy: if saved_outcomes.is_empty() && replayed.is_empty() && unhanded.is_empty() && unhanded_more == 0 {
-            None
-        } else {
-            Some(Box::new(forge::CopyWork {
-                saved: saved_outcomes.into_boxed(),
-                replayed: replayed.into_boxed(),
-                unhanded: unhanded.into_boxed(),
-                unhanded_more,
-            }))
-        },
-    }
-}
-
-fn copy_landing(value: v1::Landing) -> forge::CopyLanding {
-    match value {
-        v1::Landing::Conflicted(files) => forge::CopyLanding::Conflicted { files: files.files.into_boxed() },
-        v1::Landing::Explained(failure) => forge::CopyLanding::Explained(worker_wire::push_failure_to_domain(failure)),
-        v1::Landing::Landed(value) => forge::CopyLanding::Landed { commit: value.commit },
-        v1::Landing::Moved => forge::CopyLanding::Moved,
-        v1::Landing::Failed => forge::CopyLanding::Failed,
-        v1::Landing::Refused => forge::CopyLanding::Refused,
-        v1::Landing::Unchanged => forge::CopyLanding::Unchanged,
-    }
+    engine::Parts::from_work(worker_parts::decode_work(left, saved), preparation)
 }
 
 /// Decode the worker's bounded guide report independently of its run answer.
@@ -786,6 +636,28 @@ mod tests {
     }
 
     #[test]
+    fn items_validate_the_first_repository_that_exceeds_capacity_before_refusing_the_list() {
+        use crate::tests::fixtures;
+        let forges = fixtures::forge_table(&fixtures::forges());
+        let tokens = crate::forge::tokens::Tokens::empty();
+        let limits = v1::Limits { items_repositories: 1, merged_heads: 1, ..fixtures::wire_limits() };
+        let first = fixtures::repository(1, b"acme", b"first");
+        let mut second = fixtures::repository(2, b"acme", b"second");
+        second.start =
+            engine::ForgeStart::Merged { branch: b"base".as_slice().into(), heads: Box::new([[1; 32], [2; 32]]) };
+        let mut third = fixtures::repository(3, b"acme", b"third");
+        third.provider.forge = 99; // A lookup error if the third row were visited.
+        let workspace = engine::ForgeWorkspace {
+            repositories: Box::new([first, second, third]),
+            ..engine::ForgeWorkspace::default()
+        };
+        assert_eq!(
+            workspace_items(&workspace, false, false, &forges, &tokens, &limits),
+            Err(problem(v1::paths::MERGED_HEADS))
+        );
+    }
+
+    #[test]
     fn copy_items_encode_the_home_pin_and_each_lease() {
         use crate::tests::fixtures;
         let forges = fixtures::forge_table(&fixtures::forges());
@@ -851,11 +723,35 @@ mod tests {
 
     #[test]
     fn merged_start_refuses_a_head_past_the_configured_bound() {
+        use crate::tests::fixtures;
         const FIRST_HEAD_ONLY: u32 = 1;
         let limits = v1::Limits { merged_heads: FIRST_HEAD_ONLY, ..v1::CEILINGS };
         let merged =
             engine::ForgeStart::Merged { branch: b"base".as_slice().into(), heads: Box::new([[1; 32], [2; 32]]) };
-        assert_eq!(start(&merged, &limits), Err(problem(v1::paths::MERGED_HEADS)));
+        let forges = fixtures::forge_table(&fixtures::forges());
+        let tokens = crate::forge::tokens::Tokens::empty();
+        let mut repository = fixtures::repository(1, b"acme", b"home");
+        repository.start = merged;
+        assert_eq!(
+            repository_item(&repository, false, &forges, &tokens, &limits),
+            Err(problem(v1::paths::MERGED_HEADS))
+        );
+    }
+
+    fn encoded_repository(
+        repository: &engine::ForgeRepository,
+        forges: &crate::forges::Forges,
+        tokens: &crate::forge::tokens::Tokens,
+        limits: &v1::Limits,
+    ) -> v1::Repository {
+        let workspace = engine::ForgeWorkspace {
+            repositories: Box::new([repository.clone()]),
+            ..engine::ForgeWorkspace::default()
+        };
+        let items = workspace_items(&workspace, false, false, forges, tokens, limits).unwrap().unwrap();
+        let [item] = items.repositories.as_slice() else { panic!("one repository item") };
+        let bytes = item.encode(limits).expect("repository within bounds");
+        v1::Repository::decode(limits, &mut Reader::new(&bytes)).expect("wire item")
     }
 
     #[test]
@@ -867,9 +763,7 @@ mod tests {
         for delivered in [None, Some([7; 32])] {
             let mut repository = fixtures::repository(7, b"acme", b"shop");
             repository.delivered = delivered;
-            let item = repository_item(&repository, false, &forges, &tokens, &limits).expect("repository item");
-            let bytes = item.encode(&limits).expect("repository within bounds");
-            let decoded = v1::Repository::decode(&limits, &mut Reader::new(&bytes)).expect("wire item");
+            let decoded = encoded_repository(&repository, &forges, &tokens, &limits);
             let v1::Access::Writable(value) = decoded.access else { panic!("writable repository") };
             assert_eq!(value.delivered, delivered);
             assert_eq!(value.expected, None);
@@ -886,9 +780,7 @@ mod tests {
             let mut repository = fixtures::repository(7, b"acme", b"shop");
             repository.landing = None;
             repository.pin = pin;
-            let item = repository_item(&repository, false, &forges, &tokens, &limits).expect("repository item");
-            let bytes = item.encode(&limits).expect("repository within bounds");
-            let decoded = v1::Repository::decode(&limits, &mut Reader::new(&bytes)).expect("wire item");
+            let decoded = encoded_repository(&repository, &forges, &tokens, &limits);
             let v1::Access::Writable(value) = decoded.access else { panic!("writable repository") };
             assert_eq!(value.pin, pin);
             assert_eq!(value.expected, None);
@@ -908,9 +800,7 @@ mod tests {
         repository.start = engine::ForgeStart::PublishWays { base, branch: branch.into() };
         repository.save = None;
         repository.push = None;
-        let items = repository_item(&repository, false, &forges, &tokens, &limits).expect("publication item");
-        let bytes = items.encode(&limits).expect("encode publication item");
-        let decoded = v1::Repository::decode(&limits, &mut Reader::new(&bytes)).expect("wire item");
+        let decoded = encoded_repository(&repository, &forges, &tokens, &limits);
         assert_eq!(decoded.start, v1::Start::Commit(v1::Commit { commit: base }));
         assert_eq!(decoded.access, v1::Access::CreateOnly(v1::Branch { branch: branch.into() }));
         assert!(decoded.admit && !decoded.copy && decoded.save.is_none());
@@ -949,13 +839,13 @@ mod tests {
         let forges = fixtures::forge_table(&fixtures::forges());
         let tokens = crate::forge::tokens::Tokens::empty();
         let mut repository = fixtures::repository(7, b"acme", b"shop");
-        let writable = repository_item(&repository, false, &forges, &tokens, &limits).unwrap();
+        let writable = encoded_repository(&repository, &forges, &tokens, &limits);
         assert!(writable.admit);
         repository.push = None;
-        let readonly = repository_item(&repository, false, &forges, &tokens, &limits).unwrap();
+        let readonly = encoded_repository(&repository, &forges, &tokens, &limits);
         assert!(!readonly.admit);
         repository.prefixes = Box::new([b"landing/7".as_slice().into()]);
-        let prefixes = repository_item(&repository, false, &forges, &tokens, &limits).unwrap();
+        let prefixes = encoded_repository(&repository, &forges, &tokens, &limits);
         assert!(prefixes.admit);
     }
 
