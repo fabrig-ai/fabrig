@@ -364,6 +364,20 @@ const MODELS: &[StockModel] = &[
         unit: 1_000_000,
         speeds: &[],
     },
+    StockModel {
+        number: 12,
+        provider: 1,
+        name: b"gpt-6.3-astra",
+        shown: Some(b"GPT-6.3 Astra"),
+        effort: Some(b"high"),
+        efforts: &[b"low", b"medium", b"high", b"xhigh", b"max"],
+        input: 8_000,
+        cached: 400,
+        cache_write: Some(10_000),
+        output: 40_000,
+        unit: 1_000_000,
+        speeds: &[],
+    },
 ];
 
 // Keep the numbers and names of retired defaults for stored references.
@@ -403,7 +417,7 @@ fn speeds(rows: &[StockSpeed]) -> Box<[Speed]> {
     values.into_boxed()
 }
 
-/// The stock catalogue: six offered provider models, withdrawn rows for their old
+/// The stock catalogue: seven offered provider models, withdrawn rows for their old
 /// numbers, and the scripted model where its provider runs.
 #[must_use]
 pub fn models(llm: &jig_protocol_config::Llm) -> Box<[CatalogueModel]> {
