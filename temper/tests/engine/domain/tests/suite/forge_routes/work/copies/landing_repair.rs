@@ -151,14 +151,7 @@ fn a_landing_failure_wakes_its_chat_with_both_failures_and_the_accepted_repair_r
         "{words}"
     );
     let candidate = String::from_utf8(engine::commit_text(&receipt.candidate).into_vec()).unwrap();
-    let job = receipt.jobs.first().expect("failed job");
-    assert!(
-        words.contains(&format!(
-            "read_ci what=job commit={candidate} run={} job={} attempt={}",
-            receipt.run.id, job.job, job.attempt
-        )),
-        "{words}"
-    );
+    assert!(words.contains(&candidate), "the brief names the attributed candidate: {words}");
     world.scripted_read_inbox(&repair);
     let repaired = world.run_push_edit(&repair, &branch, REPORT_FILE, b"", 1);
     let offer = admit_delivery(&mut world, &repair, repaired, offer_facts(wire::FinishHook::Same, Some(b"land"), None));
@@ -221,9 +214,11 @@ fn read_applying_repair(world: &mut World, holder: u64, change: u64, offer: u32)
         1,
         engine::Tool::ReadTask { task: change, field: jig_domain_core::reads::TaskTextField::Specification, from: 0 },
     );
-    let rendered = temper_engine_smith::answer(&answer);
-    let words = std::str::from_utf8(rendered.text()).expect("UTF-8 task read");
-    assert!(words.contains(&format!("Repair offer {offer} accepted; applying repair to change {change}.")), "{words}");
+    let engine::CallAnswer::TaskRead(read, Some(progress)) = answer else {
+        panic!("the task read did not carry repair progress: {answer:?}");
+    };
+    assert!(read.is_ok());
+    assert_eq!(progress, forge_top::CopyRepairProgress { change, offer, applying: true });
     reply(world, &run, engine::Parts::none());
 }
 

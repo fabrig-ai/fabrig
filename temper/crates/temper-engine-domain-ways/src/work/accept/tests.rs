@@ -177,12 +177,23 @@ fn an_offer_already_started_names_the_task_it_started() {
 }
 
 #[test]
-fn no_copy() {
-    refusal(1, 2, None, true, None, Why::NoCopy);
-}
-#[test]
-fn ended_copy() {
-    refusal(1, 2, Some(State::Standing), false, None, Why::Ended);
+fn accepting_needs_an_open_copy_with_a_named_offer() {
+    let holder = Holder { project: 1, claimed: false, closed: false, requester: Some(1) };
+    let closing = Holder { closed: true, ..holder };
+    let named = kept(offer(State::Standing), None);
+    let mut unnamed = named.clone();
+    unnamed.offer.as_mut().unwrap().way = None;
+    let call = forge::AcceptOffer { project: 1, task: 2, offer: 2, budget: forge::OpenBudget::AsAllowed };
+    for (copy, holder, expected) in [
+        (None, Some(&holder), Some(Why::NoCopy)),
+        (Some(&named), None, Some(Why::Ended)),
+        (Some(&named), Some(&closing), Some(Why::Ended)),
+        (Some(&unnamed), Some(&holder), Some(Why::NoOffer)),
+        (Some(&named), Some(&holder), None),
+    ] {
+        let result = select(1, call, copy, holder, None, None);
+        assert_eq!(result.err(), expected);
+    }
 }
 #[test]
 fn only_requester() {

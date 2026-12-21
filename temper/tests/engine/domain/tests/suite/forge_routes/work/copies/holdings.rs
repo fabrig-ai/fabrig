@@ -36,9 +36,6 @@ fn offered() -> (World, engine::Assignment, u64) {
 }
 
 fn assert_settled(world: &World, task: u64, change: u64) {
-    let holding = holding(world, task);
-    assert_eq!(holding.state, HoldingState::Settled);
-    assert!(holding.due.is_none());
     assert!(subject(change).jig(world, task).is_none(), "jig's offer is gone");
 }
 

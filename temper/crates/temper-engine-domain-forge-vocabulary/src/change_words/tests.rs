@@ -1014,6 +1014,38 @@ fn landing_repair_words_keep_whole_failure_lines_and_name_missing_facts() {
 }
 
 #[test]
+fn a_copy_landing_failure_names_the_gate_both_tests_and_the_receipts_job_pin() {
+    use super::forge::{ReceiptReport, ReceiptTest, ReceiptTests};
+    use skein_lib::bytes::find;
+
+    let mut failure = repair_failure(SHA1, Some(SHA256));
+    failure.report = ReceiptReport::Tests(ReceiptTests {
+        tests: Box::new([
+            ReceiptTest { key: b"gate.clippy".as_slice().into(), matched: false },
+            ReceiptTest { key: b"test suite::repair".as_slice().into(), matched: false },
+        ]),
+        matched: None,
+        rest: None,
+    });
+    let checked = commit_text(&SHA1);
+    let job = skein_lib::bytes::concat(&[
+        b"Failed job: gate: read_ci what=job commit=",
+        &checked,
+        b" run=4211 job=9001 attempt=1",
+    ]);
+    let reused = commit_text(&SHA256);
+    let reused = skein_lib::bytes::concat(&[b"Gate result reused for landing candidate ", &reused, b"."]);
+    for (candidate, reuses) in [(SHA1, false), (SHA256, true)] {
+        let words = super::copy_landing_words(&failure, candidate, 4096);
+        assert!(words.starts_with(b"Gate: gate\nGate run: 4211 at "));
+        assert!(find(&words, &failure.run.url).is_some());
+        assert!(find(&words, &job).is_some(), "the job uses the receipt's candidate and run ID");
+        assert!(find(&words, b"\nFailed test: gate.clippy\nFailed test: test suite::repair").is_some());
+        assert_eq!(find(&words, &reused).is_some(), reuses);
+    }
+}
+
+#[test]
 fn a_landing_repairs_ci_section_names_its_evidence_and_says_when_its_failure_is_reused() {
     use super::forge_change::Repair;
     use skein_lib::bytes::concat;

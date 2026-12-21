@@ -56,15 +56,15 @@ fn end_lines(world: &World, chat: u64) -> Vec<(&[u8], tasks::NewsClass, bool)> {
         .collect()
 }
 
-fn wake_run(world: &World, chat: u64, line: &str) -> engine::Assignment {
+fn wake_run(world: &World, chat: u64) -> (&engine::Assignment, &[u8]) {
     let run =
         world.assigned.iter().rev().find(|run| run.task == chat && run.attempt > 1).expect("the end woke the chat");
     let messages: Vec<_> = run.messages.iter().filter(|word| word.words.starts_with(b"Your work")).collect();
     let [message] = messages.as_slice() else { panic!("one line in the run's messages: {messages:?}") };
     assert!(matches!(message.kind, tasks::MessageKind::News { class: tasks::NewsClass::Wakes, .. }));
-    assert_eq!(message.words.as_ref(), line.as_bytes());
-    assert_eq!(end_lines(world, chat), [(line.as_bytes(), tasks::NewsClass::Wakes, true)]);
-    run.clone()
+    let line = message.words.as_ref();
+    assert_eq!(end_lines(world, chat), [(line, tasks::NewsClass::Wakes, true)]);
+    (run, line)
 }
 
 fn runs(world: &World, chat: u64) -> usize {
@@ -81,26 +81,24 @@ fn park_after_reading(world: &mut World, run: &engine::Assignment) {
     assert_eq!(live_task(world, run.task).phase, tasks::Phase::Active(tasks::Active::Idle));
 }
 
-fn unlanded(change: u64, reason: &str) -> String {
-    let title = std::str::from_utf8(DELIVERY_TITLE).expect("UTF-8 title fixture");
-    format!("Your work won't land: task {change}, `{title}`, {reason} (offer {FIRST_OFFER}).")
-}
-
 #[test]
 fn a_finish_refusal_wakes_with_the_hooks_tail() {
     const TAIL: &str = "hook refused\u{2028}lint output";
     let (mut world, chat, change, _) = opened(adopted(unadopted().with_finish_job()), wire::FinishHook::Other);
     delegate::refuse_finish_with(&mut world, TAIL.as_bytes());
     wait_end(&mut world, change);
-    let line = unlanded(change, "failed: hook refused lint output");
-    let run = wake_run(&world, chat, &line);
+    let (run, line) = wake_run(&world, chat);
+    let title = std::str::from_utf8(DELIVERY_TITLE).expect("UTF-8 title fixture");
+    let line_text = std::str::from_utf8(line).expect("the end news is text");
+    assert!(line_text.starts_with(&format!("Your work won't land: task {change}, `{title}`, failed: hook refused")));
+    assert!(line_text.ends_with(&format!("lint output (offer {FIRST_OFFER}).")));
     let refusal = format!("Finish job refused: {TAIL}");
     assert!(run.messages.iter().any(|word| {
         word.words.as_ref() == refusal.as_bytes()
             && matches!(word.kind, tasks::MessageKind::News { class: tasks::NewsClass::Kept, .. })
     }));
     let holdings = live_task(&world, chat).connector_holdings();
-    assert!(holdings.iter().any(|holding| holding.line.as_ref() == line.as_bytes()));
+    assert!(holdings.iter().any(|holding| holding.line.as_ref() == line));
     world.close();
 }
 

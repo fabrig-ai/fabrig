@@ -218,3 +218,22 @@ fn line(
         words: bytes::concat(&[&before, &text, between, &detail, &after]),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn endings_fold_a_hook_tail_to_one_line_for_the_quiet_holding() {
+        for (tail, expected) in [
+            ("hook refused\u{2028}lint output", "hook refused lint output"),
+            ("hook refused\u{2029}lint output", "hook refused lint output"),
+            ("hook refused\n錯誤", "hook refused 錯誤"),
+            ("hook refused lint output", "hook refused lint output"),
+        ] {
+            let notice =
+                Notice { chat: 12, subscription: 5, class: forge::Class::Wakes, words: tail.as_bytes().into() };
+            assert_eq!(single_line(notice).words.as_ref(), expected.as_bytes(), "{tail:?}");
+        }
+    }
+}
