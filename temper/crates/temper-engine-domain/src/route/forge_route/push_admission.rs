@@ -409,6 +409,52 @@ mod tests {
     }
 
     #[test]
+    fn only_a_gathering_checks_the_delivered_goals() {
+        use crate::route::ways::tests::way_view_fixture;
+        use temper_engine_step_kit::goal_hold;
+
+        const HAND: &[u8] = b"land";
+        const GATHER: &[u8] = b"milestone";
+        const WHY: &[u8] = b"way `milestone` makes its goals from documents/goals.md, which you haven't written";
+        let (mut domain, mut env) = way_view_fixture(Some(&[]));
+        env.limits.tasks.spec_bytes = 16_384;
+        let context = goal_hold::holder(Box::new([]));
+        let base = [5; 32];
+        let copy = forge::CopyRecord::new(context.task, forge::tag(1, 1), base);
+        forge::step(
+            &mut domain.forge,
+            &env.with(env.limits.forge),
+            forge::Event::Restore { record: forge::Stored::Copy(Box::new(copy)) },
+            &mut Queue::uncapped(),
+        );
+        let asking =
+            Asking { channel: CHANNEL, run: Token::new(context.task), attempt: Token::new(ATTEMPT), number: 1 };
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        let bad = goals::Delivery::Fault(goals::GoalsFault { line: 2, why: b"an unknown goal".as_slice().into() });
+        for (way, delivered, refusal) in
+            [(GATHER, goals::Delivery::None, Some(WHY)), (HAND, goals::Delivery::None, None), (HAND, bad, None)]
+        {
+            let facts = forge::OfferFacts {
+                wake: false,
+                finish: forge::FinishHook::None,
+                hook: None,
+                title: b"Checked edit".as_slice().into(),
+                body: Box::default(),
+                way: Some(way.into()),
+            };
+            let exit = offer_exit(&mut domain, &env, &mut decision, &context, asking, &facts, delivered, None, base);
+            if let Some(words) = refusal {
+                assert_eq!(exit.unwrap_err().as_ref(), words);
+            } else {
+                let exit = exit.expect("a handed change takes no goals");
+                assert_eq!(exit.way.as_ref(), HAND);
+                assert!(exit.goals.is_empty());
+            }
+        }
+        crate::tests::accept_step(&mut domain, &env, decision);
+    }
+
+    #[test]
     fn a_push_is_admitted_only_after_its_record_commits() {
         let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
         let branch = b"temper/7";
