@@ -157,6 +157,42 @@ const RED_HEADER: &[u8] =
 const RED_TEST_LINES: &[u8] = b"test::a\ntest::b";
 const RED_RUN_LINE: &[u8] = b"Run: https://forge.example/runs/7";
 
+#[test]
+fn documents_news_formats_the_snapshot_and_its_correction() {
+    use super::forge::{DocumentEdit, DocumentsChange, EditedDocument, News};
+
+    const BEFORE: [u8; 32] = [0x12; 32];
+    const AFTER: [u8; 32] = [0x34; 32];
+    const CUT_AT_WORKER: u64 = 231;
+    const PATCH: &[u8] = b"--- a/contracts.md\n+++ b/contracts.md\n@@ -1 +1 @@\n-A decision\n+A review\n";
+    const HEADING: &[u8] = b"The goal's documents moved to 343434343434 from 121212121212: ";
+    const SNAPSHOT: &[u8] = b". Your documents directory holds the commit its run started at; the change follows.\n\n";
+    for (file, edit, patch, cut, summary, tail) in [
+        (
+            b"contracts.md".as_slice(),
+            DocumentEdit::Changed,
+            PATCH,
+            CUT_AT_WORKER,
+            b"contracts.md changed".as_slice(),
+            b"[231 bytes cut]".as_slice(),
+        ),
+        (b"notes.md", DocumentEdit::Added, b"", 0, b"notes.md added", b""),
+    ] {
+        let news = News::Documents {
+            before: BEFORE,
+            after: AFTER,
+            change: Box::new(DocumentsChange {
+                files: Box::new([EditedDocument { name: file.into(), edit }]),
+                patch: patch.into(),
+                cut,
+            }),
+        };
+        let expected = word_parts(&[HEADING, summary, SNAPSHOT, patch, tail]);
+        let bound = u32::try_from(expected.len()).expect("bounded correction fixture");
+        assert_eq!(news_words(&news, bound), expected, "{edit:?}");
+    }
+}
+
 fn news_lines(lines: &[&[u8]]) -> Box<[u8]> {
     let mut bytes = lines.len().saturating_sub(1);
     for line in lines {

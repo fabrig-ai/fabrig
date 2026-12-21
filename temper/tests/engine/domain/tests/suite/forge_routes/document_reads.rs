@@ -78,14 +78,13 @@ fn versions(world: &mut World, task: u64, page: u32) -> engine::DocumentsVersion
 
 #[test]
 fn offered_documents_keep_the_pinned_history_before_and_after_the_first_save() {
-    use super::work_documents::{edit, invite_next, park_with_documents, record, save};
+    use super::work_documents::{edit, invite_next, park_with_documents, save};
     const CHAT: u64 = 10;
     let mut world = world_with_room();
     let request = goal_branch::goal_request(goal_branch::DEFAULT_WORDS);
     let work = goal_branch::start_goal(&mut world, 90, request);
     assert_eq!(world.assigned, []);
     let read_ref = format!("refs/temper/temper/{work}/d{CHAT}").into_bytes().into_boxed_slice();
-    let write_ref = format!("refs/temper/temper/{work}/d{work}").into_bytes().into_boxed_slice();
     let older = fake::root_commit(&mut world.fake, &world.fake_env.limits, Box::new([file(NAME, b"draft\n")])).unwrap();
     let offered = commit(&mut world, older, Box::new([file(NAME, b"offered\n")]));
     let chat_tip = commit(&mut world, offered, Box::new([file(NAME, b"newer than the offer\n")]));
@@ -128,10 +127,7 @@ fn offered_documents_keep_the_pinned_history_before_and_after_the_first_save() {
     let first = reviews::next_assignment(&mut world, 0);
     assert_eq!(first.task, work);
     let item = first.workspace.documents.as_ref().unwrap();
-    assert_eq!(item.reference, read_ref);
-    assert_eq!(item.destination.as_deref(), Some(write_ref.as_ref()));
     assert_eq!(item.start, Some(translate::commit(offered)));
-    assert!(item.writable);
     let timer = world.scripted_call(
         &first,
         97,
@@ -141,17 +137,12 @@ fn offered_documents_keep_the_pinned_history_before_and_after_the_first_save() {
     );
     assert!(matches!(timer, engine::CallAnswer::Subscribed { .. }), "{timer:?}");
     park_with_documents(&mut world, &first, forge_top::CopyLanding::Unchanged);
-    assert_eq!(record(&world, work).unwrap().source, Some(CHAT));
-    assert!(record(&world, work).unwrap().saved.is_none());
 
     let saving = invite_next(&mut world, &first, 95);
     let edit = edit(NAME, temper_protocol_worker_wire::v1::DocumentEdit::Changed);
     let owned = save(&mut world, &saving, Some(offered), NAME, b"owned\n", edit);
-    let row = record(&world, work).unwrap();
-    assert_eq!(row.source, None);
-    assert_eq!(row.reference, write_ref);
-    assert_eq!(row.head, Some(translate::commit(owned)));
     let head = show(&mut world, work, None).expect("the work's own head");
+    assert_eq!(head.commit, translate::commit(owned));
     assert_eq!(head.files[0].bytes.as_ref(), b"owned\n");
     let at = forge_top::commit_text(&translate::commit(older));
     let draft = show(&mut world, work, Some(&at)).expect("the work keeps the chat's older version");
@@ -164,8 +155,6 @@ fn offered_documents_keep_the_pinned_history_before_and_after_the_first_save() {
     park_with_documents(&mut world, &saving, forge_top::CopyLanding::Landed { commit: translate::commit(owned) });
     let later = invite_next(&mut world, &saving, 96);
     let item = later.workspace.documents.as_ref().unwrap();
-    assert_eq!(item.reference, write_ref);
-    assert_eq!(item.destination, None);
     assert_eq!(item.start, Some(translate::commit(owned)));
     world.close();
 }

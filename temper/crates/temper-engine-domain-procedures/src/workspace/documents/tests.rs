@@ -77,6 +77,36 @@ fn designer() -> Preparation {
     }
 }
 
+#[test]
+fn an_offered_documents_checkout_reads_the_source_until_its_first_save() {
+    const SOURCE: u64 = 4;
+    const SOURCE_REF: &[u8] = b"refs/temper/temper/7/d4";
+    const OWN_REF: &[u8] = b"refs/temper/temper/7/d7";
+    const OFFERED: [u8; 32] = [1; 32];
+    const SAVED: [u8; 32] = [2; 32];
+
+    let (mut forge, env, name) = forge_with_hold(forge::DotGoal::Documents);
+    for (source, head, read, destination) in
+        [(Some(SOURCE), OFFERED, SOURCE_REF, Some(OWN_REF)), (None, SAVED, OWN_REF, None)]
+    {
+        let record = forge::Stored::Documents(forge::Documents {
+            work: GOAL,
+            repository: Repository { forge: name.forge, repository: name.repository },
+            reference: OWN_REF.into(),
+            head: Some(head),
+            source,
+            saved: None,
+            ending: None,
+            unsaved_holding: None,
+        });
+        forge::step(&mut forge, &env.with(env.limits.forge), forge::Event::Restore { record }, &mut Queue::uncapped());
+        let item = workspace(&forge, &env, &designer(), GOAL, None, core::slice::from_ref(&name), &[])
+            .expect("an offered plan is writable");
+        assert_eq!((item.reference.as_ref(), item.destination.as_deref(), item.start), (read, destination, Some(head)));
+        assert!(item.writable);
+    }
+}
+
 /// A goal's hold decides where its plan lives: a hold made before documents named `.goal` gives its designer no
 /// documents, and a hold of any other ownership gives it the writable directory `documents`.
 #[test]

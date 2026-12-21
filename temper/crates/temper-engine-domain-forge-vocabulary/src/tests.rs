@@ -51,6 +51,41 @@ fn a_handed_branchs_title_is_fitted_to_the_bound_or_defaults_when_empty() {
 }
 
 #[test]
+fn a_checkout_without_a_push_has_no_save_landing_or_delivery() {
+    use crate::workspace::ForgeStart;
+    use alloc::boxed::Box;
+
+    const BASE: &[u8] = b"main";
+    const RUN: &[u8] = b"temper/7/r7";
+    const SAVE: &[u8] = b"temper/7/s7";
+    let repository = adopted();
+    for (push, save, landing, delivers) in [(None, None, None, false), (Some(RUN), Some(SAVE), Some(BASE), true)] {
+        let item = items::Item {
+            copy: None,
+            delivers: true,
+            provider: repository.provider,
+            name: repository.name.clone(),
+            host: repository.host.clone(),
+            owner: repository.owner.clone(),
+            start: items::Start::Base(BASE.into()),
+            push: Some(RUN.into()),
+            landing: Some(BASE.into()),
+            pin: None,
+            delivered: None,
+            holder: None,
+            credential: Some(1),
+            bytes: 0,
+        };
+        let checkout = routing::workspace_repository(item, push.map(Box::from), SAVE.into()).expect("a checkout");
+        assert_eq!(checkout.start, ForgeStart::Base(BASE.into()));
+        assert_eq!(
+            (checkout.push.as_deref(), checkout.save.as_deref(), checkout.landing.as_deref(), checkout.delivers),
+            (push, save, landing, delivers),
+        );
+    }
+}
+
+#[test]
 fn stored_repository_bytes_count_its_landing() {
     let mut row = adopted();
     let before = stored_bytes(&Stored::Repository(row.clone())).unwrap();
