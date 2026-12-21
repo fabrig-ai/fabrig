@@ -278,12 +278,13 @@ pub(crate) fn file_error(kind: &Op, errno: i32) -> Error {
     named.unwrap_or(Error::Other(errno))
 }
 
-/// Path-only entries from `OpenHow` take only Stat and Close.
+/// Path-only entries from `OpenHow` take only Stat and Close; Linux startup
+/// directory anchors also root `Open` and named `ReadLink` operations.
 pub(crate) fn check_path_access(operation: &Op) {
     for descriptor in path_descriptors(operation).into_iter().flatten() {
         assert!(
             permits_path_flags(operation, status_flags(descriptor.raw())),
-            "only Stat and Close may use a path-only descriptor"
+            "path-only entries permit only Stat and Close; directory anchors also permit Open and ReadLink"
         );
     }
 }
@@ -291,9 +292,11 @@ pub(crate) fn check_path_access(operation: &Op) {
 fn permits_path_flags(operation: &Op, flags: Result<i32, i32>) -> bool {
     let Ok(flags) = flags else { return true };
     // Linux's open_path_root sets O_DIRECTORY, unlike path-only entries.
-    // Open resolves beneath this anchor and checks access to the target.
+    // Open and ReadLink search beneath the anchor without reading the directory.
     flags & system::PATH_ONLY == 0
-        || (cfg!(target_os = "linux") && flags & libc::O_DIRECTORY != 0 && matches!(operation, Op::Open { .. }))
+        || (cfg!(target_os = "linux")
+            && flags & libc::O_DIRECTORY != 0
+            && matches!(operation, Op::Open { .. } | Op::ReadLink { .. }))
 }
 
 fn path_descriptors(operation: &Op) -> [Option<Fd>; 2] {

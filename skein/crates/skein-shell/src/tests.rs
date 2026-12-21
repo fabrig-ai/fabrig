@@ -1,5 +1,8 @@
 use skein_lib::{Time, Wall};
 
+#[cfg(target_os = "linux")]
+mod path_roots;
+
 #[test]
 fn an_iteration_environment_keeps_the_clocks_and_limits() {
     let now = Time::from_nanos(17);

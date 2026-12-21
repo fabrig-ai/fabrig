@@ -16,14 +16,22 @@ fn ordinary_reads_and_path_only_stat_and_close_pass_the_guard() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn a_startup_anchor_can_root_an_open_but_cannot_be_read() {
-    let open = Op::Open { root: FD, path: Box::from(*b"entry"), how: skein_io::kernel::OpenHow::Read };
-    assert_eq!(path_descriptors(&open), [Some(FD), None]);
+fn a_startup_anchor_can_open_and_read_links_but_not_its_data() {
     let anchor = Ok(libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW);
-    assert!(permits_path_flags(&open, anchor), "the startup anchor roots a relative open");
-    assert!(!permits_path_flags(&open, Ok(libc::O_PATH | libc::O_NOFOLLOW)), "a path-only entry is not a root");
-    let read = Op::Read { fd: FD, buf: Box::from([0; 1]), at: 0 };
-    assert!(!permits_path_flags(&read, anchor), "an anchor itself has no data access");
+    for operation in [
+        Op::Open { root: FD, path: Box::from(*b"entry"), how: skein_io::kernel::OpenHow::Read },
+        Op::ReadLink { dir: FD, name: Box::from(*b"entry"), buf: vec![0; skein_io::kernel::READ_LINK_MIN].into() },
+    ] {
+        assert_eq!(path_descriptors(&operation), [Some(FD), None]);
+        assert!(permits_path_flags(&operation, anchor), "the startup anchor roots {operation:?}");
+        assert!(
+            !permits_path_flags(&operation, Ok(libc::O_PATH | libc::O_NOFOLLOW)),
+            "a path-only entry is not a directory anchor"
+        );
+    }
+    for operation in [Op::Read { fd: FD, buf: Box::from([0; 1]), at: 0 }, Op::Sync { fd: FD }, Op::Lock { fd: FD }] {
+        assert!(!permits_path_flags(&operation, anchor), "an anchor itself has no data access: {operation:?}");
+    }
 }
 
 #[test]
