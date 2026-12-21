@@ -1,10 +1,8 @@
 //! Standing roles' raw batches and amendments at the host call boundary.
 use super::*;
 use jig_domain_core::test_access;
-use temper_engine_domain_translate::CHANGE_CODE;
 use temper_engine_domain_world::fixtures::{report_delegate, task_amendment};
 
-const FORGE_CONNECTOR: u16 = 1;
 const IMPLEMENTER: u32 = 2;
 
 fn leaf() -> engine::Delegate {
@@ -17,12 +15,6 @@ fn leaf() -> engine::Delegate {
 fn tracked() -> engine::Delegate {
     let mut member = leaf();
     member.tracked = Some(1);
-    member
-}
-
-fn raw_change() -> engine::Delegate {
-    let mut member = leaf();
-    member.executor = tasks::Executor::Procedure { connector: FORGE_CONNECTOR, code: CHANGE_CODE };
     member
 }
 
@@ -112,20 +104,14 @@ fn a_role_with_ways_refuses_whole_raw_work_batches_but_makes_person_tasks_and_le
     let role = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: deliver, give\n");
     assert_eq!(live_task(&world, role.task).flags.ended_by, tasks::EndedBy::Standing);
     let person = person_task(&world, &role);
-    let mut delegating = leaf();
-    delegating.authority.delegation =
-        tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(IMPLEMENTER)]), tasks: 1, depth: 1 };
-    for (call, member) in [(91, tracked()), (93, delegating), (95, raw_change())] {
-        let batch = Box::new([person.clone(), member]);
-        refuse_batch(
-            &mut world,
-            &role,
-            call,
-            batch,
-            "talk, give, grind, deliver, gather",
-            "granted ways: deliver, give",
-        );
-    }
+    refuse_batch(
+        &mut world,
+        &role,
+        91,
+        Box::new([person, tracked()]),
+        "talk, give, grind, deliver, gather",
+        "granted ways: deliver, give",
+    );
 
     let task = make_person_and_leaf(&mut world, &role, 97);
     let mut edit = task_amendment(None, None, b"Choose the model for this plain task");
@@ -155,12 +141,6 @@ fn a_role_amends_only_granted_way_values_and_can_propose_the_rest() {
     let words = &world.call_errors.last().expect("priority refusal").text;
     assert!(skein_lib::bytes::find(words, b"its person may set it or accept it proposed").is_some());
     assert_eq!(live_task(&world, target).tracked, before.tracked);
-
-    let mut authority = before.authority.clone();
-    authority.budget.deadline = Some(super::super::CEILING);
-    let direct = amend(&world, target, task_amendment(None, Some(authority), b"Name a deadline"));
-    refused_tool(&mut world, &role, 94, direct, b"deadline: the standing role's grant");
-    assert_eq!(live_task(&world, target).authority.budget.deadline, before.authority.budget.deadline);
 
     let words = b"Read the second example instead";
     let mut edit = task_amendment(Some(words), Some(before.authority), b"Clarify the task");

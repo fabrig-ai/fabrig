@@ -533,6 +533,9 @@ mod tests {
         untracked.tracked = None;
         let mut chat = member(Some("outer"), &["fix"]);
         chat.recipes.as_mut().expect("recipes").name = b"chat".as_slice().into();
+        let mut plain = member(None, &[]);
+        plain.recipes = None;
+        plain.work_root = None;
         let advisor = |call: StartCall| StartCall { advisor: Some(true), ..call };
         let mut with_repository = advisor(start(None));
         with_repository.call.repository = Some(b"org/repo".as_slice().into());
@@ -593,7 +596,14 @@ mod tests {
                 "a chat's copy recipe is no work",
                 &chat,
                 control,
-                vec![start(Some("fix"))],
+                vec![start(None)],
+                Err("start: this task is no standing role and has no work with a way".to_owned()),
+            ),
+            (
+                "a plain task has no way",
+                &plain,
+                control,
+                vec![start(None)],
                 Err("start: this task is no standing role and has no work with a way".to_owned()),
             ),
         ] {
