@@ -62,3 +62,16 @@ fn a_failed_follow_check_repairs_before_joining_a_landing_and_a_new_head_checks_
         assert_eq!(decide(&repaired, &f, &heard()).decision, Decision::Ready);
     }
 }
+
+#[test]
+fn an_exact_follow_gate_holds_when_repairs_are_spent() {
+    for way in [Way::Queue, Way::Turn] {
+        let mut c = follow(State::Gating { head: HEAD, asked: Box::new([FOLLOW_CHECK_GATE]) }, way);
+        c.repairs = LIMITS.repairs;
+        let mut f = facts();
+        f.gates = Box::new([GateReport { revision: 0, number: FOLLOW_CHECK_GATE, head: HEAD, status: Status::Failed }]);
+        let held = decide(&c, &f, &heard());
+        assert_eq!(held.decision, Decision::Hold(Cause::Repairs));
+        assert!(matches!(held.change.state, State::Held { hold: crate::Hold { cause: Cause::Repairs, .. }, .. }));
+    }
+}

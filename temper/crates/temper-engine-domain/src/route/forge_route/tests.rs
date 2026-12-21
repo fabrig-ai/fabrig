@@ -264,29 +264,45 @@ fn a_change_on_its_requesters_branch_asks_no_write_holding() {
     use super::forge;
     let (mut domain, env) = two_forges();
     let connector = domain.config.forge_connector;
-    let spec = tasks::Spec {
-        parameters: Box::new([
+    for (case, recipe, asks_write) in [
+        ("legacy marker", Some(tasks::Parameter::Number { name: 11, value: 1 }), false),
+        (
+            "held way",
+            Some(tasks::Parameter::Bytes {
+                name: forge::WAY_CHANGE,
+                value: b"format = 1\n[change]\n".as_slice().into(),
+            }),
+            false,
+        ),
+        ("explicit branch without a held way", None, true),
+    ] {
+        let mut parameters = skein_lib::List::with_capacity(4);
+        for parameter in [
             tasks::Parameter::Resource { name: 1, connector, resource: forge::tag(1, 1) },
-            tasks::Parameter::Bytes { name: 2, value: Box::from(b"main".as_slice()) },
-            tasks::Parameter::Bytes { name: 3, value: Box::from(b"temper/7/g8".as_slice()) },
-            tasks::Parameter::Number { name: 11, value: 1 },
-        ]),
-        ..goal_spec()
-    };
-    let holdings = super::task_holdings(
-        &mut domain,
-        &env,
-        GOAL_PROJECT,
-        GOAL_ROOT,
-        GOAL_CHANGE,
-        tasks::Executor::Procedure { connector, code: super::CHANGE_CODE },
-        &spec,
-        Some(GOAL_TASK),
-        false,
-        &[],
-    )
-    .expect("a change on its requester's branch admitted");
-    assert!(holdings.is_empty(), "the goal keeps its holding instead of handing it down");
+            tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
+            tasks::Parameter::Bytes { name: 3, value: b"temper/7/g8".as_slice().into() },
+        ] {
+            parameters.push(parameter).expect("room for required parameters");
+        }
+        if let Some(recipe) = recipe {
+            parameters.push(recipe).expect("room for the recipe parameter");
+        }
+        let spec = tasks::Spec { parameters: parameters.into_boxed(), ..goal_spec() };
+        let holdings = super::task_holdings(
+            &mut domain,
+            &env,
+            GOAL_PROJECT,
+            GOAL_ROOT,
+            GOAL_CHANGE,
+            tasks::Executor::Procedure { connector, code: super::CHANGE_CODE },
+            &spec,
+            Some(GOAL_TASK),
+            false,
+            &[],
+        )
+        .expect("a change on its requester's branch admitted");
+        assert_eq!(!holdings.is_empty(), asks_write, "{case}");
+    }
 }
 
 const GOAL_PROJECT: u32 = 5;
@@ -5113,46 +5129,35 @@ fn a_follow_entry_keeps_the_account_from_its_changes_held_notice() {
 fn follow_parameter_admission_names_missing_wrong_requester_and_live_commits() {
     use super::forge;
     let (mut domain, env, context) = change_start_fixture();
-    follow_fixture(&mut domain, &env, context.project, &[SHA1, SHA256]);
     let follows = forge::ChangeFollows { follow: 3, commits: Box::new([SHA1]) };
     let missing = forge::ChangeFollows { follow: 3, commits: Box::new([[0x11; 32]]) };
-    let words = temper_engine_domain_procedures::follow::check(
-        &domain.forge,
-        context.project,
-        tasks::Party::Task(33),
-        &missing,
-        None,
-        &[],
-    )
-    .unwrap_err();
-    assert!(words.starts_with(b"follows: 111111111111") && words.ends_with(b"the follow's queue lacks this commit"));
-    let words = temper_engine_domain_procedures::follow::check(
-        &domain.forge,
-        context.project,
-        tasks::Party::Task(34),
-        &follows,
-        None,
-        &[],
-    )
-    .unwrap_err();
-    assert!(words.starts_with(b"follows: abcdef012345") && words.ends_with(b"the requester is not that follow's task"));
-    let mut change = change_row(None);
-    change.task = context.task;
-    change.repository = skein_forge::api::Repository { forge: 1, repository: 1 };
-    change.follows = Some(follows.clone());
-    restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(change)));
-    let words = temper_engine_domain_procedures::follow::check(
-        &domain.forge,
-        context.project,
-        tasks::Party::Task(33),
-        &follows,
-        None,
-        &[],
-    )
-    .unwrap_err();
-    assert!(
-        words.starts_with(b"follows: abcdef012345") && words.ends_with(b"another live follow change names this commit")
-    );
+    for (queue, live, requester, requested, prefix, reason) in [
+        (false, false, 33, &follows, b"follows: abcdef012345", b": the follow has no queue".as_slice()),
+        (true, false, 33, &missing, b"follows: 111111111111", b": the follow's queue lacks this commit"),
+        (true, false, 34, &follows, b"follows: abcdef012345", b": the requester is not that follow's task"),
+        (true, true, 33, &follows, b"follows: abcdef012345", b": another live follow change names this commit"),
+    ] {
+        if queue && domain.forge.follow_row(context.project, follows.follow).is_none() {
+            follow_fixture(&mut domain, &env, context.project, &[SHA1, SHA256]);
+        }
+        if live {
+            let mut change = change_row(None);
+            change.task = context.task;
+            change.repository = skein_forge::api::Repository { forge: 1, repository: 1 };
+            change.follows = Some(follows.clone());
+            restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(change)));
+        }
+        let words = temper_engine_domain_procedures::follow::check(
+            &domain.forge,
+            context.project,
+            tasks::Party::Task(requester),
+            requested,
+            None,
+            &[],
+        )
+        .expect_err("follow provenance refused");
+        assert!(words.starts_with(prefix) && words.ends_with(reason), "{words:?}");
+    }
     assert_eq!(
         temper_engine_domain_procedures::follow::check(
             &domain.forge,

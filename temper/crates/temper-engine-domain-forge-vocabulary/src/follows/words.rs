@@ -247,13 +247,8 @@ mod tests {
             notice_owed: false,
         }
     }
-    #[test]
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the word-builder test inspects UTF-8 cuts in its ASCII fixtures and generated ellipses"
-    )]
-    fn briefs_cut_message_rest_before_files_keep_heads_and_merge_blocks() {
-        let names = Words {
+    fn names() -> Words {
+        Words {
             follow: 1,
             source: b"org/vsr".as_slice().into(),
             branch: b"main".as_slice().into(),
@@ -261,7 +256,31 @@ mod tests {
             target_branch: b"main".as_slice().into(),
             pages: b"https://forge.example".as_slice().into(),
             paths: Box::new([b"src".as_slice().into(), b"include".as_slice().into()]),
-        };
+        }
+    }
+
+    #[test]
+    fn a_follow_brief_distinguishes_unknown_files_from_known_paths() {
+        const BOUND: u32 = 4096;
+        let names = names();
+        let known: Box<[Box<[u8]>]> = Box::new([b"src/a.c".as_slice().into()]);
+        for (files, expected) in [
+            (None, b"Files: unknown; the forge's comparison was incomplete.".as_slice()),
+            (Some(known), b"Files in the follow's paths:\n- src/a.c\n"),
+        ] {
+            let part = FollowEntry { files, more_files: 0, ..entry(2) };
+            let words = build(&[part], &names, BOUND).expect("the brief fits");
+            assert!(words.ends_with(expected), "file list: {words:?}");
+        }
+    }
+
+    #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the word-builder test inspects UTF-8 cuts in its ASCII fixtures and generated ellipses"
+    )]
+    fn briefs_cut_message_rest_before_files_keep_heads_and_merge_blocks() {
+        let names = names();
         let entries = [entry(2), entry(3)];
         let full = build(&entries, &names, 4096).unwrap();
         let spec_bytes = u32::try_from(full.len()).unwrap();

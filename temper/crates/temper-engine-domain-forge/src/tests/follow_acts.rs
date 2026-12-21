@@ -84,6 +84,27 @@ fn a_merge_needs_consecutive_entries_within_its_bound() {
 }
 
 #[test]
+fn a_producing_follow_entry_cannot_be_held_or_merged() {
+    let (mut d, [a, b, _], _) = queued();
+    let mut row = d.follow_row(PROJECT, FOLLOW).expect("the configured follow").clone();
+    for entry in &mut row.queue {
+        if entry.after == a {
+            entry.state = FollowState::Producing;
+        }
+    }
+    step(&mut d, &env(), Event::Follow { row }, &mut Queue::uncapped());
+
+    for act in [
+        FollowAct::Hold { after: a, reason: b"too late".as_slice().into() },
+        FollowAct::Merge { afters: Box::new([a, b]) },
+    ] {
+        assert_eq!(d.follow_act(PROJECT, FOLLOW, act.clone()), Err(FollowRefusal::AlreadyStarted), "{act:?}");
+    }
+    assert_eq!(FollowRefusal::AlreadyStarted.words(), b"the change has started producing");
+    assert!(d.follow_row(PROJECT, FOLLOW).expect("the configured follow").pending.is_none());
+}
+
+#[test]
 fn a_reason_is_bounded() {
     let (mut d, [a, ..], _) = queued();
     let bound = usize::try_from(LIMITS.follow_reason_bytes).expect("a small bound");

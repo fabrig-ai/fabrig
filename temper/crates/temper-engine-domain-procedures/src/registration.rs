@@ -837,3 +837,6 @@ fn change_person(builder: &tasks::RunContext, parent: &jig_domain_contract::ops:
         None
     }
 }
+
+#[cfg(test)]
+mod tests;

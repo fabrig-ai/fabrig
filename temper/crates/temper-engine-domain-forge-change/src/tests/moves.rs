@@ -183,6 +183,30 @@ fn a_clean_update_with_broken_ci_is_repaired_as_a_semantic_conflict() {
 }
 
 #[test]
+fn a_red_head_spends_only_its_repair_allowance() {
+    let f = Facts { requester_branch: true, ci: Ci { head: HEAD, status: Status::Failed }, ..facts() };
+    let limits = Limits { repairs: 3, ..LIMITS };
+    let now = at(1);
+    for (used, decision) in [(2, Decision::Delegate(Delegate::Repair(Repair::Ci))), (3, Decision::Hold(Cause::Repairs))]
+    {
+        let c = Change { repairs: used, ..change(State::Checking { head: HEAD }) };
+        let next = step(&c, &f, &heard(), now, &limits);
+        assert_eq!(next.decision, decision, "repairs already taken: {used}");
+        assert_eq!(next.change.repairs, limits.repairs, "repairs already taken: {used}");
+        let state = next.change.state;
+        if used < limits.repairs {
+            assert_eq!(state, State::Repairing { requested: true, why: Repair::Ci }, "repairs already taken: {used}");
+        } else {
+            assert_eq!(used, limits.repairs);
+            let State::Held { hold, .. } = state else { panic!("repairs already taken: {used}, {state:?}") };
+            assert_eq!(hold.cause, Cause::Repairs);
+            assert_eq!(hold.since, now);
+            assert_eq!(hold.judged, None);
+        }
+    }
+}
+
+#[test]
 fn a_failed_ci_head_is_repaired_then_checked_again() {
     let mut f = facts();
     f.branch = None;
@@ -196,9 +220,14 @@ fn a_failed_ci_head_is_repaired_then_checked_again() {
     f.ci.status = Status::Failed;
     let repair = go(&open.change, &f, &heard());
     assert_eq!(repair.decision, Decision::Delegate(Delegate::Repair(Repair::Ci)));
-    // The repair pushes a head whose checks pass; only the merge writes after it.
+    // The repair finishes at a new head, but its CI has not answered yet.
     at_head(&mut f, NEW);
+    f.ci.status = Status::Pending;
     let pushed = go(&repair.change, &f, &Heard { delegate: Status::Passed, ..heard() });
+    assert_eq!(pushed.change.state, State::Checking { head: NEW });
+    assert_eq!(pushed.change.last_head, Some(NEW));
+    assert!(matches!(pushed.decision, Decision::Wait { .. }));
+    f.ci.status = Status::Passed;
     let decisions = land(pushed.change, f);
     assert_eq!(effects(&decisions), 1, "{decisions:?}");
 }

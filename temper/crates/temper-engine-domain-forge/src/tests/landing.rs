@@ -3430,6 +3430,30 @@ fn read_absent_prefix(d: &mut Domain) -> Box<[Request]> {
 }
 
 #[test]
+fn a_member_heard_ended_leaves_as_cancelled() {
+    const LANDING: u64 = 61;
+    const ENTRY: u64 = 91;
+    let mut d = preparing_landing();
+    let heard =
+        LandingHeard { ended: Box::new([fixtures::CHANGE]), ..preparing_heard(Some(policy::Preparation::Absent)) };
+    outputs(&mut d, Event::StepLanding { task: LANDING, entry: ENTRY, heard });
+    read_preparing_member(&mut d);
+    let requests = read_absent_prefix(&mut d);
+    let mut left = false;
+    for request in &requests {
+        left |= matches!(
+            request,
+            Request::LandingDecision {
+                task: LANDING,
+                decision: policy::Decision::Leave { why: policy::Leave::Cancelled, .. },
+                ..
+            }
+        );
+    }
+    assert!(left, "an ended member leaves as cancelled: {requests:?}");
+}
+
+#[test]
 fn a_start_read_failure_wakes_the_landing_without_a_decision() {
     use skein_forge::api::{Error, Op, Read};
     let mut d = preparing_landing();

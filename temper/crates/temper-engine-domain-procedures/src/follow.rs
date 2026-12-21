@@ -1011,3 +1011,6 @@ pub fn refused(flights: &mut Flights, task: u64, step: u64, why: &Why) -> Option
     }
     Some(words.into_boxed())
 }
+
+#[cfg(test)]
+mod tests;

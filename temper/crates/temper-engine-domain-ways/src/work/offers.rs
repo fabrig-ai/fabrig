@@ -870,6 +870,15 @@ mod tests {
     }
 
     #[test]
+    fn a_follow_accepts_the_named_or_default_stock_change() {
+        for name in [Some(b"change".as_slice()), None] {
+            let way = follow_change(b"project 2", &Catalog::Stock, name).expect("stock change is offered");
+            assert_eq!(way.name.as_ref(), b"change");
+            assert_eq!(way.start.as_ref(), b"change");
+        }
+    }
+
+    #[test]
     fn a_follow_refuses_unoffered_agent_landing_and_agent_default_ways() {
         const AGENT: &[u8] = b"way `goal` starts with an agent; a follow's changes start a way whose start is a change";
         const GOAL: &[u8] = b"headline = 'Investigate'\nstart = 'look'\n[tasks.look]\nexecutor = { agent = 'port' }\n";
@@ -895,8 +904,12 @@ mod tests {
         let offered =
             Box::new(method::read_ways_toml(b"offer = ['goal']\ndefault = 'goal'\n").expect("valid catalogue"));
         let catalog = Catalog::Own { ways: offered, row: &row, source: Box::default() };
-        let refused = words(follow_change(b"project 2", &catalog, None));
-        assert_eq!(refused.as_ref(), AGENT);
+        for (name, expected) in
+            [(None, AGENT), (Some(b"port".as_slice()), b"way `port` isn't offered in project 2; it offers goal")]
+        {
+            let refused = words(follow_change(b"project 2", &catalog, name));
+            assert_eq!(refused.as_ref(), expected);
+        }
     }
 
     const LAND_SHIP_FIX_BUILD: &[(&str, &[u8])] =

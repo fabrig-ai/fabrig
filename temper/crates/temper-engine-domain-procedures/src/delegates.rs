@@ -1165,6 +1165,8 @@ fn terminal(
 }
 
 #[cfg(test)]
+mod authority_tests;
+#[cfg(test)]
 mod landing_words;
 
 #[cfg(test)]

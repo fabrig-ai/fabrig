@@ -58,12 +58,13 @@ fn ended(outcome: JobOutcome) -> h::What {
 /// Each claim and each ended attempt is one event; an end waits for the branch read that pairs its head.
 #[test]
 fn a_merge_jobs_attempts_are_recorded_by_claim_and_by_end_with_the_read_back_head() {
-    for outcome in [
-        JobOutcome::Failed { class: h::JobFailure::Run },
-        JobOutcome::Timeout,
-        JobOutcome::Cancelled,
-        JobOutcome::Lost,
-        JobOutcome::Conflict,
+    for (outcome, branch, pushed) in [
+        (JobOutcome::Done, PUSHED, Some(PUSHED)),
+        (JobOutcome::Failed { class: h::JobFailure::Run }, fixtures::HEAD, None),
+        (JobOutcome::Timeout, fixtures::HEAD, None),
+        (JobOutcome::Cancelled, fixtures::HEAD, None),
+        (JobOutcome::Lost, fixtures::HEAD, None),
+        (JobOutcome::Conflict, fixtures::HEAD, None),
     ] {
         let mut d = merging();
         let first = heard(&mut d, attempt(1, None));
@@ -77,19 +78,23 @@ fn a_merge_jobs_attempts_are_recorded_by_claim_and_by_end_with_the_read_back_hea
             "the end waits for its read-back: {outcome:?}"
         );
         assert!(!d.change(fixtures::CHANGE).unwrap().job.as_ref().unwrap().written);
-        let second = read_back(&mut d, Some(fixtures::HEAD));
+        let second = read_back(&mut d, Some(branch));
         let [end] = second.as_ref() else { panic!("one end: {second:?}") };
         assert_eq!(end.what, ended(outcome));
-        assert_eq!(end.head, None, "an unmoved branch pairs no head");
-        assert_eq!(end.attempt, 1);
+        assert_eq!(end.head, pushed, "only a moved branch pairs a head: {outcome:?}");
+        assert_eq!((end.operation, end.attempt), (claim.operation, claim.attempt));
         assert_eq!(read_back(&mut d, Some(PUSHED)).as_ref(), &[], "an end is written once");
+        if outcome == JobOutcome::Done {
+            continue;
+        }
         let retry = heard(&mut d, attempt(2, None));
         let [claim] = retry.as_ref() else { panic!("a written end leaves only the next claim: {retry:?}") };
-        assert_eq!(claim.attempt, 2);
+        assert_eq!((claim.operation, claim.attempt), (JOB, 2));
         assert_eq!(heard(&mut d, attempt(2, Some(JobOutcome::Done))).as_ref(), &[]);
         let done = read_back(&mut d, Some(PUSHED));
         let [end] = done.as_ref() else { panic!("one end: {done:?}") };
         assert_eq!(end.what, ended(JobOutcome::Done));
+        assert_eq!((end.operation, end.attempt), (claim.operation, claim.attempt));
         assert_eq!(end.head, Some(PUSHED), "the pushed head is the one the branch read back");
     }
 }

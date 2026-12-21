@@ -15,6 +15,9 @@ use temper_protocol_worker_wire::{self as wire, v1};
 
 pub const CODE: u32 = forge::FLAKE_TRIALS_CODE;
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Subject {
     pub project: u32,

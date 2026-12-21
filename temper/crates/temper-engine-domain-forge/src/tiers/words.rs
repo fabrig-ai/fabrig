@@ -198,3 +198,53 @@ fn remaining(observations: &[u8], words: &[u8]) -> Box<[u8]> {
     }
     remaining.into_boxed()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skein_forge::api::{Event, Run, RunState};
+
+    #[test]
+    fn execution_part_words_name_the_commit_branch_and_observed_run() {
+        const TIP: [u8; 32] = [7; 32];
+        const PROBED: [u8; 32] = [6; 32];
+        for (part, commit, branch, expected) in [
+            (
+                TierAttemptPart::Whole,
+                TIP,
+                b"temper/tier/slow.2".as_slice(),
+                b"Judged run: commit 0707070707070707070707070707070707070707070707070707070707070707, branch temper/tier/slow.2".as_slice(),
+            ),
+            (
+                TierAttemptPart::Rerun,
+                TIP,
+                b"temper/tier/slow.2".as_slice(),
+                b"Failed-test rerun: commit 0707070707070707070707070707070707070707070707070707070707070707, branch temper/tier/slow.2".as_slice(),
+            ),
+            (
+                TierAttemptPart::Probe,
+                PROBED,
+                b"temper/tier/slow.2.1".as_slice(),
+                b"Bisection probe: commit 0606060606060606060606060606060606060606060606060606060606060606, branch temper/tier/slow.2.1".as_slice(),
+            ),
+        ] {
+            let run = Run {
+                id: 71,
+                number: 3,
+                workflow: b"slow.yml".as_slice().into(),
+                commit,
+                event: Event::Dispatch,
+                actor: 7,
+                state: RunState::Running,
+                conclusion: None,
+                url: b"https://forge.example/run/3".as_slice().into(),
+                created: skein_lib::Time::ZERO,
+                jobs: Box::new([]),
+            };
+            let planned = part_identity(label(part), commit, branch, None);
+            let observed = part_identity(label(part), commit, branch, Some(&run));
+            assert_eq!(planned.strip_prefix(expected), Some(b"\n".as_slice()));
+            assert_eq!(observed.strip_prefix(expected), Some(b", forge run 3 https://forge.example/run/3\n".as_slice()));
+        }
+    }
+}

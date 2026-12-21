@@ -53,6 +53,61 @@ fn a_staged_read_refusal_names_the_call_before_rendering() {
 }
 
 #[test]
+fn a_delegate_with_no_follow_queue_answers_without_creating_a_task() {
+    use jig_domain_core::tasks;
+    const FOLLOWS: &[u8] = b"3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    const REFUSAL: &[u8] = b"follows: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: the follow has no queue";
+    let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
+    let key = CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 };
+    let right = Token::new(1);
+    let context = test_access::core(&domain.engine).tasks.run_context(task).expect("claimed task");
+    let mut flight = Flight::new(
+        key,
+        b"port".as_slice().into(),
+        b"delegate".as_slice().into(),
+        FlightRender::PersonRoles(Box::new([])),
+    );
+    flight.project = Some(context.project);
+    domain.host_calls.begin_render(right, flight).expect("delegate flight");
+    let member = crate::Delegate {
+        wake_mark: false,
+        recipe: None,
+        recipes: None,
+        charter: None,
+        charter_scope: tasks::CharterScope::Project,
+        deadline: tasks::Deadline::Named,
+        tracked: None,
+        label: 0,
+        flags: tasks::Flags::PLAIN,
+        budget: jig_domain_core::people::Budget::Named,
+        executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: 1 },
+        spec: tasks::Spec {
+            parameters: Box::new([tasks::Parameter::Bytes { name: 18, value: FOLLOWS.into() }]),
+            ..context.spec.clone()
+        },
+        contract: tasks::Contract::Change {
+            connector: domain.config.forge_connector,
+            kind: 1,
+            words: env.limits.tasks.result_bytes,
+            choices: Box::new([]),
+        },
+        authority: context.authority.clone(),
+        llm: None,
+        symbolic_grants: Box::new([]),
+        dependencies: Box::new([]),
+        wake: None,
+    };
+    crate::route::delegate_call(&mut domain, &env, ReplyTo::new(right), key, Box::new([member]));
+    let Some(Work::Engine(core::Event::Hosting(Hosting::Answered { to, answer: Some(call) }))) = domain.work.pop()
+    else {
+        panic!("the refused delegation answers its caller");
+    };
+    assert_eq!(to.into_token(), right);
+    assert_eq!(call.answer, SettledAnswer::Host { error: true, body: REFUSAL.into() });
+    assert!(domain.work.is_empty(), "the refused delegation does not reach task creation");
+}
+
+#[test]
 fn a_batch_records_one_questions_notice_if_any_member_asked() {
     const NOTICE: &[u8] = b"Ignored questions: questions always go up.";
     let limits = crate::tests::resume_fixture::limits();

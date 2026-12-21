@@ -251,6 +251,43 @@ fn resetting_kind_four_keeps_the_files_copy_idle_time() {
 }
 
 #[test]
+fn retired_landing_rows_leave_the_stock_policy_in_force_at_start() {
+    let mut d = restored(&LIMITS, None, None);
+    let [main, goal] = stock_project_rule();
+    let retired = [
+        setting(2, Value::Rule(LandingRule { ci: false, up_to_date: false, pull_request: false, ..main.clone() })),
+        setting(4, Value::Landing),
+        setting(5, Value::Gates),
+    ];
+    for record in retired {
+        step(&mut d, &env(), Event::Restore { record }, &mut Queue::uncapped());
+    }
+    start(&mut d, &env());
+    assert_eq!(d.landing_way(PROJECT), LandingWay::Queue);
+    assert_eq!(d.train_batch(REPO, MAIN), 1);
+    assert!(d.temper_dir_sign_off_in_force(PROJECT));
+    assert!(d.repository_gates(PROJECT, REPO).is_none());
+
+    let repository = d.repository(REPO).expect("restored repository");
+    for (branch, requires_pull) in [(MAIN, true), (b"temper/1/g1".as_slice(), false)] {
+        let requires = d.held_requires(repository, branch, Touched::UNKNOWN);
+        assert_eq!(
+            (requires.pull_request, requires.ci, requires.up_to_date),
+            (requires_pull, requires_pull, requires_pull)
+        );
+        assert!(d.held_gates(&LIMITS, repository, branch, Touched::UNKNOWN).expect("valid branch").is_empty());
+    }
+    let rules = d.landing_rules(PROJECT);
+    assert_eq!(rules.len(), 2, "only the main and goal rules are in force");
+    for (number, stock) in [(1, main), (2, goal)] {
+        let held =
+            rules.iter().find(|held| held.scope == PROJECT && held.number == number).expect("the stock rule survives");
+        assert_eq!(held.rule.pattern, stock.pattern);
+        assert!(held.rule.enforce && held.rule.approvals.is_empty() && held.rule.sets.is_empty());
+    }
+}
+
+#[test]
 fn an_omitted_rule_takes_stock_not_the_stored_override() {
     let mut d = restored(&LIMITS, Some(NO_RULES), None);
     outputs(&mut d, Event::Restore { record: setting(2, Value::Rule(held_rule(false).rule)) });

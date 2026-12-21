@@ -203,6 +203,7 @@ fn standard_holds_fabrig_scale() {
     assert_eq!(limits.hub.outcome_bytes, 131_072);
     assert_eq!(limits.core.notes.scopes, 19);
     assert_eq!(limits.core.documents.lines, 16);
+    assert_eq!(limits.store.joins, 16);
     assert_eq!(limits.core.documents.segments, profile::name_segments(&tasks, &limits.core.authority));
     assert_eq!(limits.hub.inbox, 82);
     let store = limits.store.store;

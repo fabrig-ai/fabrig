@@ -176,3 +176,61 @@ pub fn remaking(row: &mut FollowRow) {
         entry.remake = false;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_owner_remakes_only_the_live_prefix_and_keeps_words_and_holds() {
+        let held = FollowState::HeldByOwner(b"wait".as_slice().into());
+        let ended = FollowState::Ended(b"cancelled independently".as_slice().into());
+        let rows = [
+            (1, FollowState::Producing, true, None, FollowState::NotMade),
+            (2, held.clone(), false, None, held),
+            (3, ended.clone(), false, Some(3), ended),
+            (4, FollowState::WaitsWord, true, Some(4), FollowState::WaitsWord),
+        ];
+        let mut queue = skein_lib::List::with_capacity(4);
+        for (number, state, word, _, _) in &rows {
+            queue
+                .push(FollowEntry {
+                    before: [0; 32],
+                    after: [*number; 32],
+                    pull: None,
+                    commits: Box::new([]),
+                    more_commits: 0,
+                    files: None,
+                    more_files: 0,
+                    change: Some(u64::from(*number)),
+                    state: state.clone(),
+                    word: *word,
+                    remake: false,
+                    notice_owed: false,
+                })
+                .expect("room for a queued landing");
+        }
+        let mut row = FollowRow {
+            project: 2,
+            follow: 1,
+            source: Repository { forge: 1, repository: 3 },
+            branch: b"main".as_slice().into(),
+            heard: Some([4; 32]),
+            task: Some(5),
+            stopped: None,
+            queue: queue.into_boxed(),
+            skips: Box::new([]),
+            parity: None,
+            questions: Box::new([]),
+            pending: None,
+        };
+        remaking(&mut row);
+        let [first, second, third, fourth] = row.queue.as_ref() else { panic!("the whole queue is retained") };
+        for ((number, _, word, change, state), entry) in rows.into_iter().zip([first, second, third, fourth]) {
+            assert_eq!(entry.after, [number; 32], "the landing stays in queue order");
+            assert_eq!(entry.change, change, "change at landing {number}");
+            assert_eq!(entry.state, state, "state at landing {number}");
+            assert_eq!(entry.word, word, "owner's word at landing {number}");
+        }
+    }
+}

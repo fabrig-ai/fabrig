@@ -139,6 +139,53 @@ mod tests {
     }
 
     #[test]
+    fn a_follow_tool_act_names_the_owner_and_admits_only_its_task() {
+        use forge::settings::{self as s, FollowOwner};
+        const PROJECT: u32 = 2;
+        const FOLLOW: u32 = 1;
+        const OWNER: u64 = 70;
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        domain.forge.restore_begin(env.wall);
+        let source = skein_forge::api::Repository { forge: 1, repository: 3 };
+        let target = skein_forge::api::Repository { forge: 1, repository: 4 };
+        let enlisted = s::SettingKey { kind: 12, scope: PROJECT, number: FOLLOW, slot: s::SettingSlot::Change };
+        for (owner, project, caller, expected) in [
+            (FollowOwner::Task(OWNER), PROJECT, OWNER, None),
+            (FollowOwner::Task(OWNER), PROJECT, 71, Some(b"follow 1 is not yours: its owner is task 70".as_slice())),
+            (FollowOwner::Task(OWNER), 3, OWNER, Some(b"no such follow")),
+            (FollowOwner::Person(1), PROJECT, OWNER, Some(b"follow 1 is not yours: its owner is person 1")),
+        ] {
+            let follow = s::Follow {
+                source: s::FollowSource { repository: source, branch: b"main".as_slice().into(), paths: Box::new([]) },
+                target: s::FollowTarget { repository: target, branch: b"main".as_slice().into() },
+                owner,
+                start: s::FollowStart::Owner,
+                way: None,
+                check: s::FollowCheck {
+                    workflow: b"check.yml".as_slice().into(),
+                    artifact: b"result".as_slice().into(),
+                    format: temper_engine_domain_forge_tiers::Format::Lines,
+                },
+            };
+            let record = forge::Stored::Setting(s::SettingRow {
+                key: enlisted,
+                edit: s::Edit::Set(s::SizedValue { size: 128, value: s::Value::Follow(follow) }),
+            });
+            forge::step(
+                &mut domain.forge,
+                &env.with(env.limits.forge),
+                forge::Event::Restore { record },
+                &mut Queue::uncapped(),
+            );
+            assert_eq!(
+                owner_refusal(&domain, project, FOLLOW, caller).as_deref(),
+                expected,
+                "{owner:?}, project {project}, caller {caller}"
+            );
+        }
+    }
+
+    #[test]
     fn the_follow_tool_act_does_not_keep_an_application_answer() {
         let (mut domain, env) = crate::tests::resume_fixture::root();
         domain.forge.restore_begin(env.wall);

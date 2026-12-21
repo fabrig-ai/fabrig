@@ -81,11 +81,6 @@ fn assert_contains(world: &mut World, head: u64, base: u64) {
 
 #[test]
 fn a_lost_update_is_made_again_and_holds_no_one() {
-    assert_eq!(
-        forge_top::effect_shape(11),
-        Some((forge_top::EffectForm::Transition, forge_top::Recovery::Idempotent)),
-        "jig's class must permit the update's recovery"
-    );
     let (mut world, goal, task, head, base, _) = pending_update(None);
     world.lose_writes = 1;
     let updated = checking(&mut world, task, head, 1);

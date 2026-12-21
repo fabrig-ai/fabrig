@@ -76,7 +76,6 @@ fn fail_at_commit(world: &mut World, task: u64) {
 #[test]
 fn jigs_failed_landing_releases_its_branch_and_the_next_lands() {
     let (mut world, change, failed) = proving();
-    let ready = world.store.change(change).expect("member change").change.state;
     let holdings = task_row(&world, failed).expect("proving task").holdings.clone();
     fail_at_commit(&mut world, failed);
     for _ in 0..STEPS {
@@ -88,8 +87,6 @@ fn jigs_failed_landing_releases_its_branch_and_the_next_lands() {
     }
     let row = world.root.forge().landing(failed).expect("failed landing kept");
     assert_eq!(row.landing.phase, forge_top::LandingPhase::Cancelled);
-    assert_eq!(world.store.change(change).expect("member change").change.state, ready);
-    assert!(matches!(ready, change::State::Ready { .. }));
 
     for _ in 0..STEPS {
         // The proof can wait on its next timer; in Turn the forge client also

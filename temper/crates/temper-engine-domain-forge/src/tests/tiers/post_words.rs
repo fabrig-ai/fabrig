@@ -100,6 +100,13 @@ fn comment_words() {
         ),
         (owns.clone(), VERDICT, "", usize::MAX, "Red: slow run 3 blames this landing for x, y."),
         (
+            p::Blame::Owns(tests(&[b"suite.beta"])),
+            VERDICT,
+            "https://forge/run",
+            usize::MAX,
+            "Red: slow run 3 blames this landing for suite.beta.\n\nRun: https://forge/run",
+        ),
+        (
             p::Blame::Owns(p::Failures::Many),
             VERDICT,
             "",

@@ -110,3 +110,100 @@ pub(super) fn keep(d: &mut Domain, row: &mut TierRow, forge_run: Option<&Run>, f
         crate::landing_log::keep_attempts(d, row.repository, batch.into_boxed(), out);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skein_forge::api::{Event, Repository, RunJob, RunState};
+
+    const REPOSITORY: Repository = Repository { forge: 1, repository: 2 };
+    const TIER: &[u8] = b"slow";
+    const TIER_RUN: u64 = 2;
+    const TIP: [u8; 32] = [7; 32];
+    const PROBED: [u8; 32] = [6; 32];
+    const ATTEMPT: u32 = 1;
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the test constructs and selects attempt lines")]
+    fn each_tier_part_keeps_its_api_job_pin() {
+        let mut d = crate::tests::domain();
+        let mut row = super::super::empty(REPOSITORY, TIER.into());
+        row.record.run = Some(p::Run {
+            number: TIER_RUN,
+            tip: TIP,
+            key: TIP,
+            landings: Box::new([p::Landing { commit: PROBED, key: PROBED }, p::Landing { commit: TIP, key: TIP }]),
+            part: p::Part::Whole,
+            faults: 0,
+            checks: None,
+        });
+        let failed_tests = || -> Box<[p::TestId]> { Box::new([b"suite.red".as_slice().into()]) };
+        let rerun = p::Part::Rerun { failed: failed_tests() };
+        let probe = p::Part::Probe {
+            landing: 0,
+            low: 0,
+            high: 1,
+            tests: p::Selection::Tests(failed_tests()),
+            waiting: Box::new([]),
+            finding: p::Finding {
+                failing: p::Failures::Tests(failed_tests()),
+                flakes: Box::new([]),
+                blamed: Box::new([p::Blame::Cleared, p::Blame::Cleared]),
+            },
+        };
+        let cases = [
+            (p::Part::Whole, TierAttemptPart::Whole, "Judged run", TIP, "07", 71, 3, 81),
+            (rerun, TierAttemptPart::Rerun, "Failed-test rerun", TIP, "07", 72, 4, 82),
+            (probe, TierAttemptPart::Probe, "Bisection probe", PROBED, "06", 73, 5, 83),
+        ];
+        for (part, recorded, label, commit, hex, run_id, number, job_id) in cases {
+            row.record.run.as_mut().expect("tier run").part = part;
+            let url = format!("https://forge.example/run/{number}");
+            let run = Run {
+                id: run_id,
+                number,
+                workflow: b"slow.yml".as_slice().into(),
+                commit,
+                event: Event::Dispatch,
+                actor: 7,
+                state: RunState::Completed,
+                conclusion: Some(Conclusion::Failure),
+                url: url.as_bytes().into(),
+                created: skein_lib::Time::ZERO,
+                jobs: Box::new([RunJob {
+                    id: job_id,
+                    attempt: ATTEMPT,
+                    name: b"test".as_slice().into(),
+                    state: RunState::Completed,
+                    conclusion: Some(Conclusion::Failure),
+                    steps: 0,
+                    step: None,
+                }]),
+            };
+            read(&mut row, &run);
+            keep(&mut d, &mut row, Some(&run), false, &mut Queue::uncapped());
+
+            let kept = d.logged_attempts(REPOSITORY, TIER, TIER_RUN);
+            let mut matching = kept.iter().filter(|attempt| attempt.part == recorded);
+            let kept = matching.next().expect(label);
+            assert!(matching.next().is_none(), "one retained attempt for {label}");
+            assert_eq!(kept.execution.commit, commit, "{label}");
+            assert_eq!((kept.execution.run.id, kept.execution.run.number), (run_id, number), "{label}");
+            assert_eq!(kept.execution.run.url.as_ref(), url.as_bytes(), "{label}");
+            assert_eq!((kept.job.job, kept.job.attempt), (job_id, ATTEMPT), "{label}");
+            assert_eq!(kept.job.name.as_ref(), b"test", "{label}");
+            assert_eq!(kept.outcome, TierJobOutcome::Failed, "{label}");
+            let pin = format!(
+                "{label} job test: attempt 1 failed; read_ci what=job commit={} run={run_id} job={job_id} attempt=1",
+                hex.repeat(32)
+            );
+            let words = core::str::from_utf8(&row.job_observations).expect("UTF-8 job words");
+            assert_eq!(words.lines().filter(|line| *line == pin).count(), 1, "{words}");
+        }
+        assert!(d.logged_attempts(REPOSITORY, TIER, TIER_RUN).iter().map(|a| a.part).eq([
+            TierAttemptPart::Whole,
+            TierAttemptPart::Rerun,
+            TierAttemptPart::Probe,
+        ]));
+    }
+}

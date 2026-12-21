@@ -169,8 +169,39 @@ fn a_whole_pass_reads_the_report_once_and_a_verdict_no_claim_waits_on_reads_none
 fn a_failed_test_returns_the_finding_naming_the_run() {
     let mut d = judging(failures(&[TEST]));
     let number = claimed(&mut d, NEXT_TIP, &[TIER]);
+    let mut row = d.finding(5, number).unwrap().clone();
+    row.goal = Some(CHANGE);
+    row.hander = Some(Filer::Party(7));
+    d.commit_finding(&LIMITS, FindingWrite { row, erase: None }, &mut Queue::uncapped());
     verdict(&mut d, &mut read(FAILED, false));
     assert_back(&d, number, b"its test suite.findings::claimed failed in browser run 2");
+    let row = d.finding(5, number).unwrap();
+    assert!(!row.closed());
+    assert_eq!((row.goal, row.hander), (None, None));
+}
+
+#[test]
+fn a_rerun_verdict_reads_the_whole_run_for_proof() {
+    const OTHER: &[u8] = b"other";
+    const RERUN: u64 = RUN + 1;
+    let mut d = judging_after(p::Part::Rerun { failed: Box::new([OTHER.into()]) }, failures(&[]));
+    let number = claimed(&mut d, NEXT_TIP, &[TIER]);
+    d.tiers.get_mut(&(REPO, TIER.into())).unwrap().result.as_mut().unwrap().run.id = RERUN;
+    verdict(&mut d, &mut |_, read| match read {
+        api::Read::Artifact { run: RUN, .. } => Ok(read_pass(read)),
+        api::Read::Artifact { run: RERUN, .. } => Ok(api::Answer::File {
+            head: NEXT_TIP,
+            path: b"report.xml".as_slice().into(),
+            bytes: ABSENT.into(),
+            truncated: false,
+        }),
+        read => panic!("unexpected proof read: {read:?}"),
+    });
+    let row = d.finding(5, number).unwrap();
+    assert_eq!(
+        row.proved.as_ref().map(|proof| &proof.evidence),
+        Some(&ProofEvidence::Run(ProvedRun { source: TIER.into(), run: 2, test: TEST.into() }))
+    );
 }
 
 #[test]
@@ -271,6 +302,38 @@ fn a_tier_the_project_no_longer_configures_is_a_miss_for_each_claim_waiting_on_i
             assert_waiting(&d, number);
             assert_eq!(claim_of(&d, number).missed.as_ref(), [MissedSource { source: SECOND.into(), run: None }]);
         }
+    }
+}
+
+#[test]
+fn a_trial_landing_is_eligible_only_after_both_tiers_clear() {
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    let at = env().wall;
+    let cleared = LoggedVerdict::Cleared { run: 2, whole: None };
+    for (first, second, expected) in [
+        (LoggedVerdict::Verifying, LoggedVerdict::Verifying, None),
+        (cleared.clone(), LoggedVerdict::Verifying, None),
+        (cleared.clone(), cleared, Some((NEXT_TIP, at))),
+    ] {
+        let log = LandingLog {
+            repository: REPO,
+            recent_main: None,
+            attempts: Box::new([]),
+            landings: Box::new([LoggedLanding {
+                commit: NEXT_TIP,
+                branch: b"main".as_slice().into(),
+                at,
+                changes: Box::new([]),
+                tiers: Box::new([
+                    LoggedTier { tier: TIER.into(), verdict: first },
+                    LoggedTier { tier: SECOND.into(), verdict: second },
+                ]),
+                checks: None,
+            }]),
+        };
+        outputs(&mut d, Event::Restore { record: Stored::LandingLog(log) });
+        assert_eq!(d.cleared_trial_landing(REPO, at, None), expected);
     }
 }
 

@@ -1,6 +1,6 @@
 use crate::{
-    Filer, Finding, FindingCleared, FindingKind, FindingProof, FindingProved, FindingState, Holder, ProofChoice,
-    ProofEvidence, ProvedPerson, Severity,
+    Filer, Finding, FindingCleared, FindingKind, FindingProof, FindingProved, FindingState, FlakeTrials, Holder,
+    ProofChoice, ProofEvidence, ProvedPerson, Severity, findings::news_words,
 };
 use alloc::boxed::Box;
 use skein_lib::Wall;
@@ -93,6 +93,36 @@ fn either_proof_evidence_or_a_clearing_closes_the_finding() {
     {
         assert_eq!(Finding { proved, cleared, ..finding() }.closed(), expected);
     }
+}
+
+#[test]
+fn returned_flake_news_includes_the_reason_and_complete_log() {
+    const ROOM: u32 = 512;
+    const PIN: [u8; 32] = [0x12; 32];
+    const COUNT: u32 = 13;
+    let row = Finding {
+        kind: FindingKind::Flake,
+        why: Some(b"trial 2 failed at 121212121212".as_slice().into()),
+        trials: Some(FlakeTrials {
+            claim: CLAIM,
+            pinned: Some(PIN),
+            count: COUNT,
+            passed: 1,
+            cpu_ms: 75,
+            job: None,
+            waited: false,
+            log: Some(b"seed 17 disagreed\nsecond line".as_slice().into()),
+        }),
+        ..finding()
+    };
+    let news = news_words(&row, true, ROOM);
+    assert!(
+        skein_lib::bytes::find(
+            &news,
+            b"\nBack: trial 2 failed at 121212121212\nTrial log:\nseed 17 disagreed\nsecond line\n"
+        )
+        .is_some()
+    );
 }
 
 #[test]

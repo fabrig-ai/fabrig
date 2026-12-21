@@ -8,7 +8,7 @@ const BLAMED: api::Commit = [10; 32];
 const ALSO_BLAMED: api::Commit = [11; 32];
 const FAILED_ID: &[u8] = b"suite.red";
 
-fn logged_member(d: &mut Domain, commit: api::Commit, pull: u64, fixes: &[u32]) {
+pub(super) fn logged_member(d: &mut Domain, commit: api::Commit, pull: u64, fixes: &[u32]) {
     let mut change = fixtures::opening_row();
     change.task = pull;
     change.pull = Some(pull);
@@ -504,11 +504,20 @@ fn fault_hold_parts_survive_releases_and_saturate_without_reposting() {
 
 #[test]
 fn fault_status_precedes_the_hold_and_the_verdict_replaces_it() {
+    for (conclusion, step, description) in [
+        (api::Conclusion::Cancelled, None, b"held after 3 runner faults, last: cancelled".as_slice()),
+        (api::Conclusion::Failure, Some(0), b"held after 3 runner faults, last: set-up".as_slice()),
+    ] {
+        expect_fault_status_replaced(conclusion, step, description);
+    }
+}
+
+fn expect_fault_status_replaced(conclusion: api::Conclusion, step: Option<u32>, expected: &[u8]) {
     let mut d = dispatched();
     for fault in 0..=RETRIES {
-        completed(&mut d, api::Conclusion::Cancelled, None);
+        completed(&mut d, conclusion, step);
         if fault < RETRIES {
-            let entry = DISPATCH + u64::from(fault) + 1;
+            let entry = (DISPATCH + 1).checked_add(u64::from(fault)).expect("retry entry");
             tier_step(&mut d, entry, false);
             made(&mut d, entry, skein_forge_client::Made::Set);
         }
@@ -522,7 +531,7 @@ fn fault_status_precedes_the_hold_and_the_verdict_replaces_it() {
     };
     assert_eq!(context.as_ref(), b"temper/verdict/browser");
     assert_eq!(check, api::Check::Pending);
-    assert_eq!(description.as_ref(), b"held after 3 runner faults, last: cancelled");
+    assert_eq!(description.as_ref(), expected);
     assert_eq!(link.as_ref(), b"https://forge.example/run/71");
     made(&mut d, STATUS, skein_forge_client::Made::Set);
     assert!(matches!(choice(&tier_step(&mut d, COMMENT, false)), Some(TierDecision::Held { .. })));

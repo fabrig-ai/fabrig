@@ -83,17 +83,35 @@ fn candidate_repair() -> (World, u64, engine::Assignment) {
 
 #[test]
 fn a_real_candidate_failure_delegates_an_own_head_repair_with_its_run_and_jobs() {
+    use temper_engine_domain_forge_change::{Repair, State};
+
     let (world, change, repair) = candidate_repair();
-    assert!(live_task(&world, repair.task).spec.words.starts_with(b"Repair landing gate 0 at "));
-    let context = std::str::from_utf8(ci_words(&repair)).expect("failure context");
-    for words in ["Gate: gate", "Gate run: ", ", base ", "Failed job: test", "Failed step: ", "End of its log:"] {
-        assert!(context.contains(words), "{words}: {context}");
-    }
     let row = super::super::light_rules::change_row(&world, change);
     let own_head = row.change.last_head.expect("own head");
-    assert!(
-        matches!(row.change.state, temper_engine_domain_forge_change::State::Repairing { why: temper_engine_domain_forge_change::Repair::LandingAt { candidate, .. }, .. } if candidate != own_head)
-    );
+    let State::Repairing { why: Repair::LandingAt { candidate, .. }, .. } = row.change.state else {
+        panic!("a candidate repair: {:?}", row.change.state);
+    };
+    assert_ne!(candidate, own_head);
+    let receipt = world
+        .store
+        .rows
+        .values()
+        .find_map(|record| {
+            let Record::Forge { row } = record else { return None };
+            let forge_top::Stored::Receipt { receipt, .. } = row.as_ref() else { return None };
+            (!receipt.passed && receipt.candidate == candidate).then_some(receipt)
+        })
+        .expect("the failing candidate's receipt");
+    let context = std::str::from_utf8(ci_words(&repair)).expect("failure context");
+    let run = std::str::from_utf8(&receipt.run.url).expect("run link");
+    let base = hex(&receipt.base.expect("candidate's base"));
+    let job = receipt.jobs.first().expect("failed job");
+    let job = std::str::from_utf8(&job.name).expect("job name");
+    let logs = std::str::from_utf8(&receipt.logs).expect("retained log");
+    let log_end = logs.lines().rfind(|line| !line.is_empty()).expect("log end");
+    for evidence in [run, &hex(&candidate), &base, job, log_end] {
+        assert!(!evidence.is_empty() && context.contains(evidence), "the repair receives {evidence}: {context}");
+    }
     assert!(
         matches!(&repair.workspace.repositories[0].start, engine::ForgeStart::Branch(branch) if *branch == row.branch)
     );
@@ -137,22 +155,8 @@ fn wait_for_landing_repair(world: &mut World, change: u64, after: Option<u64>) -
     );
 }
 
-fn assert_gate_evidence(brief: &str, receipt: &forge_top::Receipt) {
-    let link = std::str::from_utf8(&receipt.run.url).expect("run link");
-    let run = format!(
-        "Gate run: {} at {}, base {}: {link}",
-        receipt.run.id,
-        hex(&receipt.candidate),
-        hex(&receipt.base.expect("run base"))
-    );
-    assert!(brief.lines().any(|line| line == run), "missing {run}: {brief}");
-    for key in GATE_TESTS.lines() {
-        assert!(brief.lines().any(|line| line == format!("Failed test: {key}")), "missing {key}: {brief}");
-    }
-}
-
 #[test]
-fn a_landing_repair_brief_distinguishes_a_reused_failure_from_the_new_candidate() {
+fn a_later_landing_reuses_a_failed_receipt_without_dispatching_again() {
     let (mut world, change, first, receipt) = reported_failure();
     let branch = first.workspace.repositories[0].push.as_ref().expect("repair branch");
     // The gate ignores docs, so this delivery makes a new commit but not a new check key.
@@ -174,9 +178,14 @@ fn a_landing_repair_brief_distinguishes_a_reused_failure_from_the_new_candidate(
     let dispatches = world.writes.iter().filter(|write| matches!(write, api::Write::Dispatch { .. })).count();
     assert_eq!(dispatches, 1, "the later landing reused the failure, without a new dispatch");
     let brief = std::str::from_utf8(ci_words(&second)).expect("the recipient's CI section");
-    let reused = format!("Gate result reused for landing candidate {}.", hex(&candidate));
-    assert!(brief.lines().any(|line| line == reused), "missing {reused}: {brief}");
-    assert_gate_evidence(brief, &receipt);
+    let link = std::str::from_utf8(&receipt.run.url).expect("the original run link");
+    let base = receipt.base.expect("the original run's base");
+    for evidence in [link, &hex(&receipt.candidate), &hex(&base)] {
+        assert!(brief.contains(evidence), "the second repair is missing original run evidence {evidence}: {brief}");
+    }
+    for key in GATE_TESTS.lines() {
+        assert!(brief.contains(key), "the second repair receives the original failed test {key}: {brief}");
+    }
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! The forge's own statuses and keyed comments.
 use super::*;
-use temper_engine_forge_world::{REPO, translate};
+use temper_engine_forge_world::translate;
 
 fn comments(world: &World, pull: u64) -> Box<[raw::Comment]> {
     let raw::Answer::Comments(comments) = world
@@ -27,30 +27,16 @@ fn status(world: &World, tip: skein_forge::api::Commit) -> Option<raw::Status> {
     };
     statuses.into_vec().into_iter().find(|status| status.context.as_ref() == b"temper/verdict/slow")
 }
-fn comment_body(world: &World, task: u64, run: u64, part: u16, words: &str) -> Box<[u8]> {
-    let purpose = forge_top::purpose::EffectPurpose::Tier { repository: REPO, tier: 0, run, operation: 7, part };
-    let identity = purpose.identity().expect("fixed tier purpose");
-    let pull = change(world, task).pull.expect("member pull");
-    let key = world
-        .writes
-        .iter()
-        .find_map(|write| match write {
-            skein_forge::api::Write::Post { number, key, .. } if *number == pull && key.ends_with(&identity) => {
-                Some(key)
-            }
-            _ => None,
-        })
-        .expect("comment's tag 8, run, operation 7 and part");
-    translate::keyed(key, words.as_bytes())
+fn clears_run_two(comment: &raw::Comment) -> bool {
+    comment.body.split(|byte| *byte == b'\n').any(|line| line.starts_with(b"Cleared by slow run 2."))
 }
-fn assert_comment(world: &World, change_task: u64, run: u64, part: u16, words: &str) {
-    let pull = change(world, change_task).pull.expect("member pull");
-    let expected = comment_body(world, change_task, run, part, words);
-    assert_eq!(
-        comments(world, pull).iter().filter(|comment| comment.body == expected).count(),
-        1,
-        "one keyed {words:?}"
-    );
+fn verdict_comment_key(world: &World, pull: u64, run_url: &str) -> Box<[u8]> {
+    let comments = comments(world, pull);
+    let mut verdicts = comments.iter().filter(|comment| clears_run_two(comment));
+    let comment = verdicts.next().expect("verdict comment");
+    assert!(verdicts.next().is_none(), "one verdict on #{pull}");
+    assert!(comment.body.ends_with(run_url.as_bytes()), "the comment links to the whole run");
+    translate::key_of(&comment.body).expect("the verdict on the forge is keyed")
 }
 fn posted(world: &mut World, number: u64) {
     until(world, RUN_TICKS * 3, "verdict posted", |world| {
@@ -68,10 +54,8 @@ fn green_verdict_status_and_member_comments_resume_once() {
         let second = change(&world, b).pull.expect("member pull");
         if restart {
             until(&mut world, RUN_TICKS * 2, "between two verdict comments", |world| {
-                comments(world, first)
-                    .iter()
-                    .any(|comment| String::from_utf8_lossy(&comment.body).contains("Cleared by slow run 2."))
-                    && comments(world, second).is_empty()
+                comments(world, first).iter().any(clears_run_two)
+                    && !comments(world, second).iter().any(clears_run_two)
                     && restart_cut(world)
             });
             world.restart_same();
@@ -84,12 +68,8 @@ fn green_verdict_status_and_member_comments_resume_once() {
         let url = tier_runs::run_url(&run);
         let verdict = status(&world, merge(&world, b)).expect("tip verdict");
         assert_eq!(verdict.state, raw::Check::Passed);
-        assert_eq!(verdict.description.as_ref(), b"run 2 passed");
         assert_eq!(verdict.link.as_ref(), url.as_bytes());
-        for (part, member) in [(0, a), (1, b)] {
-            assert_comment(&world, member, 2, part, &format!("Cleared by slow run 2.\n\nRun: {url}"));
-            assert_eq!(comments(&world, change(&world, member).pull.expect("member pull")).len(), 1);
-        }
+        assert_ne!(verdict_comment_key(&world, first, &url), verdict_comment_key(&world, second, &url));
     }
 }
 
@@ -103,7 +83,6 @@ fn runner_fault_posts_pending_before_held_then_replaces_it() {
     assert!(!matches!(task(&world, run_task).phase, tasks::Phase::Held { .. }), "status made before hold");
     let pending = status(&world, tip).expect("tip status");
     assert_eq!(pending.state, raw::Check::Pending);
-    assert_eq!(pending.description.as_ref(), b"held after 3 runner faults, last: set-up");
     assert!(!pending.link.is_empty());
     until(&mut world, LANDING_TICKS, "runner held", |world| {
         matches!(task(world, run_task).phase, tasks::Phase::Held { .. })
@@ -135,5 +114,4 @@ fn runner_fault_posts_pending_before_held_then_replaces_it() {
     posted(&mut world, 1);
     let verdict = status(&world, tip).expect("tip status");
     assert_eq!(verdict.state, raw::Check::Passed);
-    assert_eq!(verdict.description.as_ref(), b"run 1 passed");
 }

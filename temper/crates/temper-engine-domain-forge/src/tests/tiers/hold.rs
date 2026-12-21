@@ -35,6 +35,29 @@ fn a_persons_hold_blocks_a_baseline_until_release() {
     assert_eq!(requests(&key_trees(&mut d)), [(1, NEXT_TIP)]);
 }
 #[test]
+fn a_verifying_panel_names_the_partys_tier_hold() {
+    let mut d = restoring(None);
+    held(&mut d);
+    let mut change = fixtures::opening_row();
+    change.change.state = temper_engine_domain_forge_change::State::Landed { merge: NEXT_TIP, since: env().wall };
+    outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(change)) });
+    d.verifications
+        .insert(
+            (REPO, NEXT_TIP),
+            Verification {
+                repository: REPO,
+                commit: NEXT_TIP,
+                changes: Box::new([CHANGE]),
+                tiers: Box::new([TierVerification { tier: TIER.into(), verdict: None, repaired: None }]),
+            },
+        )
+        .expect("verification room");
+    let panel = d.panel(CHANGE, jig_domain_people::ApplicationScope::Project(5), env().wall, &LIMITS).expect("change");
+    let PanelStep::Verifying { tiers, .. } = panel.step else { panic!("verifying panel") };
+    assert!(tiers.iter().any(|line| line.as_ref() == b"browser held by party 19: maintenance"), "{tiers:?}");
+}
+
+#[test]
 fn cancelling_a_person_held_tiers_run_drops_it_without_a_replacement() {
     let mut d = dispatched();
     held(&mut d);

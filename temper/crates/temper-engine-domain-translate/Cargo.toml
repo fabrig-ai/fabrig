@@ -33,6 +33,7 @@ temper-client-view-words.workspace = true
 temper-engine-service-vocabulary.workspace = true
 jig-domain-tasks.workspace = true
 temper-engine-forge-world = { path = "../../tests/engine/forge" }
+temper-engine-step-kit.workspace = true
 jig-tasks-kit.workspace = true
 
 [lints]

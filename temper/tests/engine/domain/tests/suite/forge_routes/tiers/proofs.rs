@@ -105,12 +105,6 @@ fn assert_waiting(world: &World, number: u32) {
     assert!(claim.integrated.is_some());
 }
 
-fn assert_back(world: &World, why: &[u8]) {
-    let finding = current(world);
-    assert_eq!((finding.state, finding.closed(), finding.goal, finding.hander), (FindingState::New, false, None, None));
-    assert_eq!((finding.claim.as_ref(), finding.why.as_deref()), (None, Some(why)));
-}
-
 fn assert_proved(world: &World, source: &[u8], number: u64, claim: u32) {
     let finding = current(world);
     assert_eq!(finding.state, FindingState::Claimed);
@@ -171,8 +165,9 @@ fn a_failed_test_returns_the_finding_to_its_owner() {
     );
     claim(&mut world, &chat, 93, b"failures", TEST);
     judged(&mut world, SLOW, 2);
-    assert_back(&world, b"its test suite.findings::claimed failed in slow run 2");
-    assert_eq!(current(&world).holding.as_ref().expect("returned to the owner").holder, Some(chat.task));
+    let finding = current(&world);
+    assert_eq!(finding.state, FindingState::New);
+    assert_eq!(finding.holding.as_ref().expect("returned to the owner").holder, Some(chat.task));
     world.oracle_settle();
 }
 

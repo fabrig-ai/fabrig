@@ -133,5 +133,9 @@ fn a_failed_landing_tells_its_landed_member_once_and_frees_the_rest_with_its_tra
     }
     assert!(d.train_free(REPO, b"main"));
     assert_eq!(d.first_waiting(REPO, b"main", &[], env().wall), Some(NEXT_CHANGE), "the unlanded member waits again");
+    let waiting = &d.change(NEXT_CHANGE).expect("unlanded member").change;
+    assert!(matches!(waiting.state, change::State::Ready { head, ready_since }
+        if head == fixtures::HEAD && ready_since == since()));
+    assert_eq!(waiting.ready_since, Some(since()), "failure does not move the member to the back of the queue");
     assert!(d.landing_admits(5, &[NEXT_CHANGE]).is_ok(), "the freed train takes its next landing");
 }
