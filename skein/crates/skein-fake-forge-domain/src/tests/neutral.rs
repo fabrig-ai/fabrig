@@ -1,5 +1,7 @@
 //! Drive the typed boundary and its shared raw timers.
 
+mod contents;
+
 use skein_forge::api::{
     Answer, Bypass, Collaborator, Error, Excess, Op, Permission, Protection, Read, Repository, Settings, UserPermission,
 };
