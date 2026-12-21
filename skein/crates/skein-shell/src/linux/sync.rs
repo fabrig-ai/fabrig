@@ -405,8 +405,8 @@ pub fn open_root(path: &Path) -> Result<Fd, i32> {
     open_directory(path, libc::O_RDONLY)
 }
 
-/// A directory anchor for relative opens that does not read the directory
-/// itself. The caller must not use it as a listing cursor.
+/// A directory anchor for relative opens and named link reads that does not
+/// read the directory itself. The caller must not use it as a listing cursor.
 pub fn open_path_root(path: &Path) -> Result<Fd, i32> {
     open_directory(path, libc::O_PATH | libc::O_NOFOLLOW)
 }
