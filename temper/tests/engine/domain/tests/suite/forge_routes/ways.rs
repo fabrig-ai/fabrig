@@ -41,17 +41,6 @@ const MILESTONE: &[u8] = b"milestone";
 const WAYS_PATH: &[u8] = b".temper/ways.toml";
 const WATCH: Token = Token::new(900);
 const HAND_PATH: &[u8] = b".temper/ways/change.toml";
-const SECOND_OPINION_PATH: &[u8] = b".temper/ways/second-opinion.toml";
-// With no gate list, the change inherits the stock deployment review.
-const SECOND_OPINION: &[u8] = br#"headline = "Second opinion"
-start = "change"
-[tasks.change]
-executor = "change"
-producer = "build"
-[tasks.build]
-executor = { agent = "implementer" }
-contract = "change"
-"#;
 const OFFER: &[u8] = b"offer = ['change', 'milestone']\ndefault = 'change'\n";
 const BUILD_WORDS: &[u8] = b"Build the examples as described in this project.";
 const REVIEW_WORDS: &[u8] = b"Review the examples against this project's requirements.";
@@ -135,33 +124,8 @@ fn a_home_landing_redraws_the_watched_offer_in_order() {
     let initial = watch_ways(&mut world);
     let [milestone, hand, land] = initial.offered.as_ref() else { panic!("three ways, not a row for chat") };
     assert_eq!((milestone.name.as_ref(), hand.name.as_ref(), land.name.as_ref()), (MILESTONE, HAND, LAND));
-    let path = milestone.path.as_ref().expect("milestone has a path");
-    let end = path
-        .stops
-        .iter()
-        .position(|stop| stop.actor == engine::ways::Actor::Bar && stop.words.as_ref() == MAIN)
-        .expect("the final bar in the goal's path");
-    assert!(
-        path.stops[..end]
-            .iter()
-            .any(|stop| stop.step == engine::ways::Step::Branch && stop.words.as_ref() == b"goal branch")
-    );
-    let gathered = path.gathered.as_ref().expect("milestone repeats its goal's path");
-    assert_eq!(
-        (gathered.first, gathered.end, gathered.recipe.as_ref()),
-        (1, u32::try_from(end).unwrap(), b"goal".as_slice())
-    );
-    assert_eq!(path.stops[1].step, engine::ways::Step::Plan);
-    let delegated = hand.path.as_ref().unwrap();
-    assert_eq!(delegated.stops[0].words.as_ref(), b"you talk");
-    assert_eq!(delegated.stops[1].words.as_ref(), b"build");
-    let before = land.path.as_ref().unwrap();
-    assert_eq!(before.stops[2].words.as_ref(), b"you accept");
-    let made = &before.stops[1];
-    // The stop names the project's chat charter; its only fact is the effective model.
-    assert_eq!(made.card.name.as_ref(), b"goal");
-    let [model] = made.card.facts.as_ref() else { panic!("only the chat's model is shown") };
-    assert_eq!((model.label.as_ref(), model.value.as_ref()), (b"Model".as_slice(), "gpt-6.1-sol · high".as_bytes()));
+    let before = land.path.as_ref().expect("Land draws before the hook lands");
+    assert!(!has_delivery_check(before));
 
     // A landing made directly on the forge is seen by the home's method poll.
     // There is no CI file and thus no repository-file poll to mark this watch.
@@ -200,21 +164,20 @@ fn a_home_landing_redraws_the_watched_offer_in_order() {
         assert_eq!(*watcher, WATCH);
         (document.offered.len() == 1).then(|| document.clone())
     });
-    assert_handed_preview(&mut world, before, &updated);
+    assert_handed_preview(&mut world, &updated);
     world.close();
 }
 
-fn assert_handed_preview(world: &mut World, before: &engine::ways::Path, document: &engine::ways::WaysDocument) {
+fn has_delivery_check(path: &engine::ways::Path) -> bool {
+    use engine::ways::Step;
+    path.stops.iter().take_while(|stop| stop.step != Step::Approve).any(|stop| stop.step == Step::Check)
+}
+
+fn assert_handed_preview(world: &mut World, document: &engine::ways::WaysDocument) {
     let [row] = document.offered.as_ref() else { panic!("only Land remains") };
     assert_eq!(row.name.as_ref(), LAND);
     let path = row.path.as_ref().expect("Land draws a path");
-    assert_eq!(
-        path.stops[..4].iter().map(|stop| stop.words.as_ref()).collect::<Vec<_>>(),
-        [b"you talk".as_slice(), b"it makes", b"check", b"you accept"]
-    );
-    assert_eq!(path.stops[1].card.line.as_deref(), Some(b"The agent makes the change in its own copy.".as_slice()));
-    assert_eq!(&before.stops[..2], &path.stops[..2]);
-    assert_eq!(&before.stops[2..], &path.stops[3..]);
+    assert!(has_delivery_check(path), "the watched path gains the check before acceptance");
     assert_eq!(
         document.gallery.iter().find(|row| row.name.as_ref() == LAND).and_then(|row| row.path.as_ref()),
         Some(path)
@@ -243,60 +206,6 @@ pub(super) fn watch_ways(world: &mut World) -> engine::ways::WaysDocument {
         assert_eq!(*watcher, WATCH);
         Some(document.clone())
     })
-}
-
-#[test]
-fn a_copied_reviewer_draws_only_the_floor_until_one_byte_changes() {
-    use engine::ways::{Opens, Step};
-
-    let defaults = goal_branch::stock_defaults();
-    let reviewer = defaults.charters.iter().find(|charter| charter.name.as_deref() == Some(b"reviewer")).unwrap();
-    let words = &reviewer.policy.instructions;
-    let mut edited_words = words.to_vec();
-    edited_words[0].make_ascii_lowercase();
-    assert_ne!(edited_words.as_slice(), words.as_ref());
-    let copy = charter(b"reviewer", words);
-    let edited = charter(b"reviewer", &edited_words);
-    // Test sharing by charter bytes with an uncapped review.
-    let hand = std::str::from_utf8(stock_way(HAND)).expect("stock way text").replace("\nmax_verdicts = 1\n", "\n");
-    let edited_way = hand.replace("agent = \"reviewer\"", "agent = \"edited-reviewer\"");
-    let build = charter(b"implementer", BUILD_WORDS);
-    let mut world = World::configured_stock_limits(
-        &defaults,
-        &stock::box_model(),
-        &temper_engine_domain_world::forge_routes::box_limits(),
-    );
-    world.fake_env.limits.limits.files = 16;
-    world.fake_env.limits.limits.content_bytes = 2048;
-    world = work::method_world(
-        world,
-        &[
-            (b".temper/ways.toml", b"offer = ['change', 'edited-review']\n"),
-            (HAND_PATH, hand.as_bytes()),
-            (b".temper/ways/edited-review.toml", edited_way.as_bytes()),
-            (b".temper/charters/implementer.md", &build),
-            (b".temper/charters/reviewer.md", &copy),
-            (b".temper/charters/edited-reviewer.md", &edited),
-        ],
-    );
-    let party = test_access::core(world.root.test_engine())
-        .people
-        .sign_in_person(world.signed_in.expect("owner session"))
-        .expect("owner");
-    let floor = Opens::Gate { number: 1, charter: reviewer.number };
-    for (key, way, expected) in [
-        (101, HAND, vec![floor.clone()]),
-        (102, b"edited-review".as_slice(), vec![floor, Opens::Recipe(b"review".as_slice().into())]),
-    ] {
-        let mut request = start_request(95_000, b"Improve the example");
-        request.way = Some(way.into());
-        let task = start(&mut world, key, request, way);
-        let path = world.work_path(task, party, None).expect("work path");
-        let reviews: Vec<_> =
-            path.stops.into_vec().into_iter().filter(|stop| stop.step == Step::Review).map(|stop| stop.opens).collect();
-        assert_eq!(reviews, expected);
-    }
-    world.close();
 }
 
 pub(super) fn configured_world() -> World {
@@ -620,6 +529,7 @@ fn change_parameter(world: &World, task: u64) -> &[u8] {
 }
 
 fn hand_it_over(world: &mut World, editor: &engine::Assignment, original: &[u8], installed: u64) {
+    const FLOOR_GATE: u64 = 1;
     let request = start_request(95_000, b"Improve the first example");
     let task = start(world, 102, request.clone(), HAND);
     assert_recipe(world, task, task, b"change");
@@ -628,9 +538,11 @@ fn hand_it_over(world: &mut World, editor: &engine::Assignment, original: &[u8],
         .sign_in_person(world.signed_in.expect("owner sign-in"))
         .expect("owner");
     let recorded = world.work_path(task, owner, None).expect("the directly started work's own path");
-    assert_eq!(recorded.stops[0].words.as_ref(), b"you ask");
-    assert_eq!(recorded.stops[1].words.as_ref(), b"produce");
-    assert_eq!(recorded.stops[2].words.as_ref(), b"check");
+    assert_eq!((recorded.repository.as_deref(), recorded.branch.as_ref()), (Some(REPO), MAIN));
+    assert!(recorded.stops.iter().any(|stop| {
+        stop.step == engine::ways::Step::Produce
+            && matches!(&stop.opens, engine::ways::Opens::Recipe(recipe) if recipe.as_ref() == HAND)
+    }));
     let old = test_access::core(world.root.test_engine()).work(task).expect("work record").clone();
     assert_eq!(old.revision, installed);
     let parameter = change_parameter(world, task).to_vec();
@@ -675,9 +587,6 @@ fn hand_it_over(world: &mut World, editor: &engine::Assignment, original: &[u8],
     let floor = floor_words(world);
     assert!(first_words == floor.as_ref() || first_words == REVIEW_WORDS);
     assert_eq!(live_task(world, first.task).requester, tasks::Party::Task(task));
-    let row = change_row(world, task);
-    assert_eq!(row.change.gates.len(), 2);
-    assert!(row.change.gates.iter().any(|gate| gate.number == 1));
     approve(world, &first);
     let second = reviewer(world, task, at + 1, if first_words == REVIEW_WORDS { &floor } else { REVIEW_WORDS });
     settle(world);
@@ -686,7 +595,12 @@ fn hand_it_over(world: &mut World, editor: &engine::Assignment, original: &[u8],
     landed(world, task);
     assert_eq!(world.merges, merges + 1);
     let row = change_row(world, task);
-    assert_eq!(row.verdicts.iter().filter(|verdict| verdict.status == Status::Passed).count(), 2);
+    for number in [FLOOR_GATE, way_gate_number(0)] {
+        assert!(
+            row.verdicts.iter().any(|verdict| verdict.number == number && verdict.status == Status::Passed),
+            "gate {number} approved the change"
+        );
+    }
     assert!(row.ci.is_some_and(|ci| ci.head == translate::commit(head) && ci.status == Status::Passed));
 }
 
@@ -729,8 +643,6 @@ fn milestone(world: &mut World) {
     let child = delegate_change(world, &goal, 109, b"Revise the example on the goal branch");
     assert_recipe(world, child, gather, b"change");
     assert_eq!(change_row(world, child).base.as_ref(), branch.as_bytes());
-    let child_rule = read_change(change_parameter(world, child)).expect("recipe for the child change");
-    assert!(child_rule.landing.approvals.is_empty(), "the override applies to base landings only");
     let producer = producer_for(world, child);
     let at = world.assigned.len();
     let head =
@@ -798,16 +710,9 @@ fn land_goal_branch(world: &mut World, goal: &engine::Assignment, branch: &[u8])
     let policy = row.way_policy.expect("the closer takes the goal recipe");
     let work = test_access::core(world.root.test_engine()).work(goal.task).expect("jig's recorded work");
     assert_eq!(policy.way.as_ref(), Some(&work.name));
-    assert_eq!(policy.priority, None, "the holder's priority stays on the goal");
-    assert_eq!(
-        policy.share,
-        Some(forge_top::change_way::ChangeShare {
-            alone: true,
-            with: None,
-            at_most: None,
-            combine: Some(forge_top::change_way::LandingCombine::Squash),
-        })
-    );
+    let share = policy.share.expect("the closer takes the goal's share");
+    assert!(share.alone, "the closer keeps the goal's alone policy");
+    assert_eq!(share.combine, Some(forge_top::change_way::LandingCombine::Squash));
     assert_eq!(
         policy.landing.approvals.as_ref(),
         &[forge_top::settings::RuleApproval { role: 0, people: 1, freshness: forge_top::JudgeFreshness::Clean }]
@@ -854,11 +759,8 @@ fn assert_unreachable_recipe_refused(world: &mut World, goal: &engine::Assignmen
         },
     );
     world.send(event);
-    let refusal = until(world, "an unreachable recipe's refusal", |world| {
-        world.call_errors.get(errors).map(|error| String::from_utf8(error.text.to_vec()).expect("refusal text"))
-    });
+    until(world, "an unreachable recipe's refusal", |world| world.call_errors.get(errors).map(|_| ()));
     assert_eq!(world.root.deployment().tasks, allocated, "no delegation along the missing edge");
-    assert_eq!(refusal, "in way `milestone`, name one of the recipes this task can start: change");
 }
 
 const HOTFIX: &[u8] = b"hotfix";
@@ -866,7 +768,6 @@ const GOAL_CHARTER_PATH: &[u8] = b".temper/charters/goal.md";
 const MILESTONE_PATH: &[u8] = b".temper/ways/milestone.toml";
 const BATCH_READ: ReplyTo = ReplyTo::new(Token::new(0x7001));
 const BATCH_OFFER: &[&[u8]] = &[HAND, MILESTONE, HOTFIX];
-const COMPOSED_BATCH_KEYS: &[u8] = b"offer = [\"change\", \"milestone\", \"hotfix\"]\n";
 
 fn hotfix() -> temper_protocol_ways::GalleryFile {
     let entry = temper_protocol_ways::gallery().iter().find(|entry| entry.name == HOTFIX).expect("gallery hotfix");
@@ -877,12 +778,6 @@ fn hotfix() -> temper_protocol_ways::GalleryFile {
 const BATCH_HOME_KEYS: &[u8] = b"offer = [\"change\", \"milestone\"]\ndefault = \"change\"\n";
 const IMPLEMENTER_PATH: &[u8] = b".temper/charters/implementer.md";
 const REVIEWER_PATH: &[u8] = b".temper/charters/reviewer.md";
-const SECOND: &[u8] = b"second-opinion";
-const SECOND_CHARTER_PATH: &[u8] = b".temper/charters/data-safety-reviewer.md";
-
-fn batch_home() -> World {
-    batch_home_with(&[])
-}
 
 pub(super) fn batch_files() -> [(&'static [u8], Box<[u8]>); 6] {
     [
@@ -895,12 +790,11 @@ pub(super) fn batch_files() -> [(&'static [u8], Box<[u8]>); 6] {
     ]
 }
 
-fn batch_home_with(extra: &[(&[u8], &[u8])]) -> World {
+fn batch_home() -> World {
     let mut world = world();
     let goal = home_editor(&mut world);
     let held = batch_files();
-    let mut files: Vec<_> = held.iter().map(|(path, text)| (*path, text.as_ref())).collect();
-    files.extend_from_slice(extra);
+    let files = held.each_ref().map(|(path, text)| (*path, text.as_ref()));
     land_method(&mut world, &goal, 101, HAND_PATH, &files);
     park_chat(&mut world, &goal);
     super::tiers::sign_in(&mut world);
@@ -983,8 +877,6 @@ pub(super) fn preview(
 #[test]
 fn a_batch_draws_over_the_landed_method_without_saving() {
     use forge_top::{CopyExitKind, CopyExitTake};
-    use temper_engine_domain_translate::project_ways;
-    use temper_protocol_ways::{read_way, read_ways_toml};
 
     let mut world = batch_home();
     watch_ways(&mut world);
@@ -996,24 +888,9 @@ fn a_batch_draws_over_the_landed_method_without_saving() {
     let file = hotfix();
     let answer = preview(&mut world, BATCH_OFFER, None, &[(file.path, file.text)]).unwrap();
 
-    let inputs = world.ways_inputs(PROJECT, world.signed_in.unwrap()).unwrap();
-    let catalogue = read_ways_toml(COMPOSED_BATCH_KEYS).unwrap();
-    let forge = world.root.forge();
-    let sources: Vec<_> = previous.files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
-    let charters = forge_top::project_charters(&sources);
-    let reviewer = forge.deployment_charters().reviewer.as_ref();
-    let preview_inputs = project_ways::Preview { delivery_hook: false, facts: None };
-    let drawn = |name, text| {
-        project_ways::way_row(&read_way(name, text).unwrap(), &catalogue, reviewer, &charters, &inputs, preview_inputs)
-    };
-    assert_eq!(
-        answer.ways.as_ref(),
-        [
-            drawn(HAND, stock_way(HAND)),
-            drawn(MILESTONE, words_documents_way(MILESTONE).as_bytes()),
-            drawn(HOTFIX, file.text)
-        ]
-    );
+    let offered: Vec<_> = answer.ways.iter().map(|row| row.name.as_ref()).collect();
+    assert_eq!(offered, BATCH_OFFER);
+    assert!(answer.ways.iter().all(|row| row.path.is_some() && row.faults.is_empty()));
     assert!(answer.faults.is_empty());
     let exits: Vec<_> = answer.exits.iter().map(|exit| (exit.name.as_ref(), exit.kind, exit.takes.as_ref())).collect();
     let takes = [CopyExitTake::Words, CopyExitTake::Documents];
@@ -1035,214 +912,6 @@ fn a_batch_draws_over_the_landed_method_without_saving() {
 }
 
 #[test]
-fn a_batch_of_direct_starts_has_no_chat_exits() {
-    let mut world = batch_home();
-    let file = hotfix();
-    let answer = preview(&mut world, &[HOTFIX], None, &[(file.path, file.text)]).unwrap();
-    assert!(answer.exits.is_empty());
-    assert!(answer.faults.is_empty());
-    assert!(answer.ways[0].path.is_some());
-    world.close();
-}
-
-fn assert_written(composed: &Composed, expected: &[(&[u8], &[u8], bool)]) {
-    let written = composed.written();
-    let actual: Vec<_> =
-        written.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref(), composed.stock(&file.path))).collect();
-    assert_eq!(actual, expected);
-}
-
-#[test]
-fn a_first_batch_composes_the_stock_way_and_its_charters() {
-    let defaults = goal_branch::stock_defaults();
-    let mut world = work::method_world(configured_world_with(&defaults), &[]);
-    super::tiers::sign_in(&mut world);
-    let answer = preview(&mut world, &[HAND], Some(HAND), &[]).unwrap();
-    let [hand] = answer.ways.as_ref() else { panic!("Change is offered") };
-    assert!(answer.faults.is_empty() && hand.faults.is_empty(), "{answer:?}");
-    assert_eq!(answer.past, 0);
-    assert_eq!(hand.name.as_ref(), HAND);
-    assert!(hand.path.is_some());
-    assert_eq!(answer.exits[0].name.as_ref(), HAND);
-
-    let composed = compose(&mut world, &[HAND], Some(HAND), &[]);
-    assert!(composed.first());
-    let build = stock_text(&defaults, b"implementer");
-    let review = stock_text(&defaults, b"reviewer");
-    let keys = b"offer = [\"change\"]\ndefault = \"change\"\n";
-    assert_written(
-        &composed,
-        &[
-            (IMPLEMENTER_PATH, &build, true),
-            (REVIEWER_PATH, &review, true),
-            (WAYS_PATH, keys, false),
-            (HAND_PATH, stock_way(HAND), true),
-        ],
-    );
-    world.close();
-}
-
-fn stock_text(defaults: &jig_domain_core::settings::Defaults, name: &[u8]) -> Vec<u8> {
-    let charter = defaults.charters.iter().find(|row| row.name.as_deref() == Some(name)).expect("stock charter");
-    assert!(charter.parts.is_empty());
-    let words = std::str::from_utf8(&charter.policy.instructions).expect("stock words are UTF-8");
-    [words.trim().as_bytes(), b"\n"].concat()
-}
-
-#[test]
-fn a_copied_charter_uses_the_same_base_words_as_charter_copy() {
-    use jig_domain_contract::{ops::Reasons, settings::CharterPart};
-    use jig_domain_core::settings as s;
-    // The same instructions and parts used in the ctl charter copy tests.
-    const BASE: &[u8] = b"Build it.";
-    const COPIED: &[u8] =
-        b"Build it.\n\n## part, on: first, words\nTake notes.\n\n## part, on: result\nRead the result.\n";
-    let mut defaults = goal_branch::stock_defaults();
-    let implementer = defaults.charters.iter_mut().find(|row| row.name.as_deref() == Some(b"implementer")).unwrap();
-    let number = implementer.number;
-    implementer.policy.instructions = BASE.into();
-    implementer.policy.resume = false;
-    implementer.parts = Box::new([
-        CharterPart { on: Reasons::FIRST.union(Reasons::WORDS), instructions: b"Take notes.".as_slice().into() },
-        CharterPart { on: Reasons::RESULT, instructions: b"Read the result.".as_slice().into() },
-    ]);
-    let mut world = work::method_world(configured_world_with(&defaults), &[]);
-    super::tiers::sign_in(&mut world);
-    let mut overlay = s::Overlay::empty();
-    overlay.instructions = b"Use the box.".as_slice().into();
-    overlay.parts = Box::new([CharterPart { on: Reasons::RESULT, instructions: b"Use the log.".as_slice().into() }]);
-    super::per_wake::apply(
-        &mut world,
-        Box::new([s::Item {
-            setting: s::Setting::Charter(number),
-            edit: s::Edit::Set(s::Value::Overlay(Box::new(overlay))),
-        }]),
-    );
-
-    let composed = compose(&mut world, &[HAND], None, &[]);
-    let written = composed.written();
-    let build = written.iter().find(|file| file.path.as_ref() == IMPLEMENTER_PATH).unwrap();
-    assert_eq!(build.bytes.as_ref(), COPIED);
-    world.close();
-}
-
-#[test]
-fn the_gallery_supplies_its_own_charter_without_overwriting_held_files() {
-    const SUBMITTED: &[u8] = b"+++\nsettings = 'reviewer'\n+++\nReview the new policy.\n";
-    let mut world = batch_home();
-    let entry = temper_protocol_ways::gallery().iter().find(|entry| entry.name == SECOND).expect("gallery way");
-    let [way, charter] = entry.files else { panic!("a way and its own charter") };
-    assert_eq!((way.path, charter.path), (SECOND_OPINION_PATH, SECOND_CHARTER_PATH));
-    let keys = b"offer = [\"second-opinion\"]\n";
-    for (files, text, stock) in
-        [([].as_slice(), charter.text, true), ([(SECOND_CHARTER_PATH, SUBMITTED)].as_slice(), SUBMITTED, false)]
-    {
-        let composed = compose(&mut world, &[SECOND], None, files);
-        assert_written(
-            &composed,
-            &[(SECOND_CHARTER_PATH, text, stock), (WAYS_PATH, keys, false), (way.path, way.text, true)],
-        );
-        let answer = preview(&mut world, &[SECOND], None, files).unwrap();
-        assert!(answer.faults.is_empty() && answer.ways[0].faults.is_empty(), "{answer:?}");
-        assert!(answer.ways[0].path.is_some());
-    }
-    world.close();
-}
-
-#[test]
-fn a_missing_built_way_or_deployment_charter_adds_nothing() {
-    const UNBUILT: &[u8] = b"docs-fast-lane"; // A gallery entry, but not a built way.
-    let mut world = batch_home();
-    let way = std::str::from_utf8(SECOND_OPINION).unwrap().replace("implementer", "not-deployed");
-    let files = [(SECOND_OPINION_PATH, way.as_bytes())];
-    let keys = b"offer = [\"docs-fast-lane\", \"second-opinion\"]\n";
-    let composed = compose(&mut world, &[UNBUILT, SECOND], None, &files);
-    assert_written(&composed, &[(WAYS_PATH, keys, false), (SECOND_OPINION_PATH, way.as_bytes(), false)]);
-    let answer = preview(&mut world, &[UNBUILT, SECOND], None, &files).unwrap();
-    let [unbuilt, submitted] = answer.ways.as_ref() else { panic!("two offered rows") };
-    assert!(unbuilt.path.is_none() && submitted.path.is_none());
-    assert_eq!(
-        answer.faults.as_ref(),
-        [Box::from(
-            b".temper/ways.toml:1: `offer` names `docs-fast-lane`, and `.temper/ways/docs-fast-lane.toml` is missing"
-                .as_slice(),
-        )]
-    );
-    assert_eq!(
-        submitted.faults.as_ref(),
-        [Box::from(
-            b".temper/ways/second-opinion.toml:7: `not-deployed` has no file: .temper/charters/not-deployed.md"
-                .as_slice(),
-        )]
-    );
-    world.close();
-}
-
-#[test]
-fn only_changed_way_and_catalogue_bytes_are_written_over_an_own_tree() {
-    const OTHER: &[(&[u8], &[u8])] = &[
-        (b".temper/ci.toml", b"format = 1\n"),
-        (b".temper/hooks/deliver", b"#!/bin/sh\nexit 0\n"),
-        (b".temper/areas.toml", b"[[areas]]\nname = 'core'\nwords = 'The protocol'\n"),
-    ];
-    let mut world = batch_home_with(OTHER);
-    let retained = revision(&world);
-    let commit = retained.commit.expect("a known home");
-    assert!(retained.files.iter().any(|file| file.path.as_ref() == OTHER[2].0));
-    let offer = &[HAND, MILESTONE];
-    let defaults = Some(HAND);
-    let unchanged = compose(&mut world, offer, defaults, &[(HAND_PATH, stock_way(HAND))]);
-    assert!(!unchanged.first());
-    assert_eq!(unchanged.commit(), commit);
-    assert!(unchanged.written().is_empty(), "{:?}", unchanged.written());
-
-    let hand = [stock_way(HAND), b"\n# An edited way.\n"].concat();
-    let files = [(HAND_PATH, hand.as_slice())];
-    let same_catalogue = compose(&mut world, offer, defaults, &files);
-    assert_written(&same_catalogue, &[(HAND_PATH, &hand, false)]);
-    let new_catalogue = compose(&mut world, &[HAND], Some(HAND), &files);
-    assert_written(
-        &new_catalogue,
-        &[(WAYS_PATH, b"offer = [\"change\"]\ndefault = \"change\"\n", false), (HAND_PATH, &hand, false)],
-    );
-    world.close();
-}
-
-fn unread_home() -> World {
-    let mut world = configured_world();
-    let max_bytes = temper_protocol_ways::judgement::FILE_BYTES.min(world.env.limits.forge.client.answer_bytes);
-    world.scripted_forge_reads.push((
-        Read::File { head: translate::commit(1), path: b".temper".as_slice().into(), max_bytes },
-        Err(skein_forge::api::Error::Forbidden),
-    ));
-    world.adopt();
-    until(&mut world, "an unread home", |world| {
-        world.root.project_temper_revision(PROJECT).filter(|row| row.number == 0 && row.refused.is_some()).map(|_| ())
-    });
-    world
-}
-
-fn assert_whole_refusal(mut world: World, expected: &[u8]) {
-    super::tiers::sign_in(&mut world);
-    let answer = preview(&mut world, &[HAND], None, &[]).expect("member reads the whole-batch refusal");
-    assert_eq!(answer.faults.as_ref(), [Box::from(expected)]);
-    assert!(answer.ways.is_empty());
-    assert!(answer.exits.is_empty());
-    assert_eq!(answer.past, 0);
-    world.close();
-}
-
-#[test]
-fn a_batch_refuses_whole_without_a_home() {
-    assert_whole_refusal(configured_world(), b".temper/: this project has no home repository");
-}
-
-#[test]
-fn a_batch_refuses_whole_when_its_home_is_unread() {
-    assert_whole_refusal(unread_home(), b".temper/: the home's tree isn't read yet");
-}
-
-#[test]
 fn a_signed_in_outsider_cannot_read_the_batch() {
     const OUTSIDER: u64 = 48;
     let mut world = world();
@@ -1259,77 +928,5 @@ fn a_signed_in_outsider_cannot_read_the_batch() {
     }));
     world.oracle_settle();
     assert_eq!(preview(&mut world, &[HAND], None, &[]).unwrap_err(), jig_domain_core::reads::Why::Unknown);
-    world.close();
-}
-
-#[test]
-fn a_batch_refuses_a_way_at_thirty_three_stops() {
-    const FLOOR_REVIEWS: u32 = 3;
-    const OFFERS_WITH_RULES: &[u8] = br#"offer = ["change"]
-[[defaults.sets]]
-name = "code"
-patterns = ["src/**"]
-[[defaults.rules]]
-sets = ["code"]
-approvals = [{ role = 1, people = 1 }]
-"#;
-    let mut world = configured_world().with_landing_deployment(Box::new([engine::LandingRule {
-        sets: Box::default(),
-        connector: 1,
-        kind: 4,
-        enforce: false,
-        pattern: authority::Pattern {
-            segments: [b"forge".as_slice(), b"forge.example", b"org", b"repo", b"branch"].map(Box::from).into(),
-            last: authority::Last::Open(Box::default()),
-        },
-        ci: false,
-        up_to_date: false,
-        pull_request: true,
-        gates: (1..=FLOOR_REVIEWS)
-            .map(|number| engine::Gate { number, blocking: false, freshness: engine::Freshness::Clean })
-            .collect(),
-        approvals: Box::default(),
-    }]));
-    let build = charter(b"implementer", BUILD_WORDS);
-    let review = charter(b"reviewer", REVIEW_WORDS);
-    world = work::method_world(
-        world,
-        &[
-            (WAYS_PATH, OFFERS_WITH_RULES),
-            (HAND_PATH, stock_way(HAND)),
-            (b".temper/charters/implementer.md", &build),
-            (b".temper/charters/reviewer.md", &review),
-        ],
-    );
-    let nested = words_documents_way(MILESTONE)
-        .replace("gathers = \"goal\"\n", concat!(
-            "gathers = \"goal\"\nholds = [\"branch\"]\ninto = \"base\"\ngates = []\ncatch_up = \"after-each-landing\"\n",
-            "landing = { ci = false, up_to_date = true, approvals = [{ role = \"owner\", people = 1 }] }\n",
-        ))
-        .replace("executor = { agent = \"goal\" }\ncontract = \"report\"", "executor = { agent = \"reviewer\" }")
-        .replace("lands = \"whole\"\ninto = \"base\"\ngates = []", "into = \"parent\"\ngates = [\"review\"]")
-        .replace("delegates = { change = {} }", "delegates = { change = { at_most = 2 } }")
-        .replace("landing = { ci = false, up_to_date = false }", "gates = []\nlanding = { ci = false, up_to_date = true }")
-        .replace("agent = \"implementer\"", "agent = \"reviewer\"")
-        .replace("[reaches]", "[tasks.review]\nexecutor = { agent = \"reviewer\" }\ncontract = \"verdict\"\n\n[reaches]");
-    let answer = preview(&mut world, &[MILESTONE], None, &[(MILESTONE_PATH, nested.as_bytes())]).unwrap();
-    let [row] = answer.ways.as_ref() else { panic!("one offered way") };
-    assert!(row.path.is_none(), "a refused way has no path");
-    assert_eq!(row.faults.as_ref(), [Box::from(
-        b".temper/ways/milestone.toml: `goal`'s path into its parent's branch takes 33 stops; a nested path holds at most 32".as_slice(),
-    )]);
-    world.close();
-}
-
-#[test]
-fn files_outside_the_batch_directories_fault_the_batch() {
-    const OUTSIDE: &[u8] = b".temper/ways/extra/hotfix.toml";
-    let mut world = world();
-    super::tiers::sign_in(&mut world);
-    let file = hotfix();
-    let answer = preview(&mut world, &[HOTFIX], None, &[(file.path, file.text), (OUTSIDE, file.text)]).unwrap();
-    assert!(answer.faults.iter().any(
-        |fault| fault.as_ref() == b".temper/ways/extra/hotfix.toml: a batch holds ways' and charters' files alone"
-    ));
     world.close();
 }

@@ -90,3 +90,36 @@ pub fn told_documents(
         unadmitted(b"no documents push awaits its end")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn documents_pushes_require_the_assigned_writable_ref() {
+        const REF: &[u8] = b"refs/temper/temper/7/d7";
+        const BRANCH: &[u8] = b"temper/7/g7";
+        const FORGE: u16 = 1;
+        const REPO: u32 = 2;
+        const OTHER_REPO: u32 = 3;
+        let bound = temper_engine_step_kit::start::limits().forge.name_bytes;
+        let name = forge::Name { forge: FORGE, repository: REPO, what: branch_what(REF, bound).unwrap() };
+        let tag = forge::tag(FORGE, REPO);
+        let wrong_ref = b"this documents reference is not assigned to the task's attempt".as_slice();
+        for (destination, tag, reference, refusal) in [
+            (None, tag, REF, b"this task's attempt has no writable documents assignment".as_slice()),
+            (Some(name.clone()), tag, BRANCH, wrong_ref),
+            (Some(name), forge::tag(FORGE, OTHER_REPO), REF, wrong_ref),
+        ] {
+            let proposal = DocumentsPush {
+                tag,
+                reference,
+                expected: None,
+                documents_parent: None,
+                commit: [1; 32],
+                change: forge::DocumentsChange::default(),
+            };
+            assert_eq!(documents_name(destination, bound, &proposal), Err(refusal), "{tag} {reference:?}");
+        }
+    }
+}

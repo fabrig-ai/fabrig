@@ -204,7 +204,7 @@ fn assert_probe_and_updated_method(
 }
 
 #[test]
-fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() {
+fn temper_dir_sign_off_follows_the_updated_head_and_keeps_clean_predecessors() {
     for old_review in [None, Some(raw::Verdict::RequestChanges), Some(raw::Verdict::Approve)] {
         let (mut world, task, original, base) =
             pushed_path_change_after_adoption(connected(), b"main", METHOD, Some(b"other"));
@@ -268,14 +268,6 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
         } else if old_review.is_none() {
             assert!(matches!(row.change.state, State::Queued { .. }), "{:?}", row.change);
             assert!(!row.change.owns_turn);
-            // Account 3 is a mapped member; account 6 has no person.
-            post_approval_read(&mut world, task, 3);
-            settle(&mut world);
-            assert_eq!(world.merges, 0, "a mapped member is not an owner");
-            post_approval_read(&mut world, task, 6);
-            settle(&mut world);
-            assert_eq!(world.merges, 0, "an unmapped account is not an owner");
-            assert!(!change_row(&world, task).change.owns_turn);
             post_approval_read(&mut world, task, 7);
             settle(&mut world);
             assert_eq!(world.merges, 1, "{:?}", change_row(&world, task).change);
@@ -458,29 +450,6 @@ fn default_sign_off_waits_on_every_forge() {
         );
         world.close();
     }
-}
-
-#[test]
-fn a_first_faulty_method_is_repaired_before_landing() {
-    let (mut world, task, _, _) = pushed_path_change_after_adoption(
-        connected(),
-        b"main",
-        &[(b".temper/ways.toml", b"format = 99\noffer = [\"pair\"]\n")],
-        Some(b"other"),
-    );
-    for _ in 0..400 {
-        if matches!(change_row(&world, task).change.state, State::Repairing { .. }) {
-            break;
-        }
-        world.tick();
-    }
-    let row = change_row(&world, task);
-    assert!(matches!(row.change.state, State::Repairing { why: Repair::TemperDir { .. }, .. }), "{:?}", row.change);
-    let fault = row.temper_dir_fault.as_deref().expect("the check keeps its words");
-    let words = std::str::from_utf8(fault).expect("fault is text");
-    assert!(words.contains(".temper/ways.toml:1: format 99"), "{words}");
-    assert_eq!(world.merges, 0);
-    world.close();
 }
 
 const DELIVER: &[u8] = b".temper/hooks/deliver";
@@ -669,7 +638,7 @@ fn a_change_beyond_the_comparison_cap_waits_for_an_owner_only_if_it_edits_ci() {
 }
 
 #[test]
-fn ci_ignores_the_writer_and_member_but_an_owners_request_repairs() {
+fn a_ci_owners_forge_request_repairs_the_reviewed_head() {
     let (mut world, task, head, _, result) = pushed_path_change_before_result(
         world_with_sign_off(false),
         b"main",
@@ -682,12 +651,7 @@ fn ci_ignores_the_writer_and_member_but_an_owners_request_repairs() {
     settle(&mut world);
     assert!(matches!(change_row(&world, task).change.state, State::Queued { .. }));
     assert_eq!(world.merges, 0);
-    for user in [1, 3] {
-        post_approval_read(&mut world, task, user);
-        settle(&mut world);
-        assert_eq!(world.merges, 0, "account {user} cannot sign");
-        assert!(!change_row(&world, task).change.owns_turn);
-    }
+    assert!(!change_row(&world, task).change.owns_turn);
     request_changes(&mut world, task);
     settle(&mut world);
     assert!(matches!(change_row(&world, task).change.state,

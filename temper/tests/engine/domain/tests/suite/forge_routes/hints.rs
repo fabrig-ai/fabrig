@@ -189,6 +189,9 @@ fn a_named_issue_still_gets_its_hint_reads_and_wakes_its_change() {
 
 #[test]
 fn subscribed_ci_and_unknown_change_facts_keep_their_wakes() {
+    use skein_lib::Duration;
+    // Keep the CI reply in flight past the one-second hint turn.
+    const CI_REPLY_SECONDS: u64 = 2;
     let mut world = hint_world();
     let head = translate::commit(world.branch(b"temper/b"));
     world.event(forge::Event::Subscribe {
@@ -203,10 +206,16 @@ fn subscribed_ci_and_unknown_change_facts_keep_their_wakes() {
         },
     });
     world.run_for(1);
-    assert_eq!(
-        hint(&mut world, Change::Commit(head)),
-        [51],
-        "only the subscriber wakes before unchanged head CI answers"
+    world.slow_calls(Duration::from_secs(CI_REPLY_SECONDS));
+    let checks = Op::Read(Read::Checks { commit: head });
+    assert_eq!(hint(&mut world, Change::Commit(head)), [51], "only the subscriber wakes on delivery");
+    assert!(world.awaiting_forge_reply(&checks), "the hinted CI is in flight");
+    world.slow_calls(Duration::ZERO);
+    world.run_for(CI_REPLY_SECONDS);
+    assert!(!world.awaiting_forge_reply(&checks), "the CI read answered");
+    assert!(
+        !world.take_seen().iter().any(|request| matches!(request, forge::Request::WakeProcedure { .. })),
+        "unchanged CI does not wake the owner or wake the subscriber again"
     );
 
     let mut row = world.change(51).clone();
@@ -218,7 +227,7 @@ fn subscribed_ci_and_unknown_change_facts_keep_their_wakes() {
     row.change.state = temper_engine_domain_forge_change::State::Producing { requested: false };
     world.event(forge::Event::Change { row });
     assert_eq!(hint(&mut world, Change::Item(2)), [52], "an unpushed change has no pull");
-    assert_eq!(hint(&mut world, Change::Commit(head)), [51], "only the subscriber wakes; an unpushed change has no CI");
+    assert_eq!(hint(&mut world, Change::Commit(head)), [51], "an unpushed change has no CI input of its own");
     assert_eq!(hint(&mut world, Change::Item(0)), [51, 52], "unnamed item concerns only changes with heads");
     assert_eq!(hint(&mut world, Change::Commit([0; 32])), [51, 52], "unnamed commit concerns only changes with heads");
     for (number, topic, change, expected) in [
@@ -253,8 +262,8 @@ fn subscribed_ci_and_unknown_change_facts_keep_their_wakes() {
     unknown.change.task = 54;
     unknown.change.last_head = Some([54; 32]);
     world.event(forge::Event::Change { row: unknown });
-    assert_eq!(hint(&mut world, Change::Item(98)), [54], "a pushed change with unknown pull still matches");
-    assert_eq!(hint(&mut world, Change::Commit([98; 32])), [54], "a pushed change with unknown base still matches");
+    assert_eq!(hint(&mut world, Change::Item(98)), [54], "the change with an unknown pull gets the item wake");
+    assert_eq!(hint(&mut world, Change::Commit([98; 32])), [54], "only the unknown base gives a fallback wake");
 }
 
 fn waiting_step(world: &mut World, entry: u64) {

@@ -170,7 +170,6 @@ fn stale_unsaved_documents_settle_at_the_first_receipt() {
     await_report(&mut world, &first);
     park_with_documents(&mut world, &first, forge_top::CopyLanding::Moved);
     let run = invite_next(&mut world, &first, 188);
-    assert_eq!(holding(&world, run.task).state, HoldingState::Delivered);
     assert!(subject().jig(&world, run.task).expect("jig has the offer").state.heard.is_none());
     world.scripted_read_inbox(&run);
     assert_settled(&world, run.task);

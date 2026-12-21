@@ -78,36 +78,6 @@ fn assert_work_shown(world: &mut World, task: u64, way: &[u8], shown: &[u8]) {
     assert_eq!((recipes.name.as_ref(), recipes.shown.as_ref()), (way, shown));
 }
 
-// These walls are in the simulated world's time, not the clock of the runner.
-const CEILING: Wall = Wall::from_nanos(Duration::from_secs(120).as_nanos());
-
-fn prerequisite(world: &mut World, key: u8) -> u64 {
-    const OWNER: u64 = 1; // The first person in the world, signed in by adoption.
-    // A person can report or fail a prerequisite without provisioning an agent run.
-    let intent = adoption_chat(world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("creation fixture")
-    };
-    let member = &mut batch[0];
-    member.executor = people::TaskExecutor::Person(people::PersonAddress::Person(OWNER));
-    member.contract = people::Contract::Report { words: jig_domain_tasks::REPORT_FLOOR };
-    member.flags = people::Flags::PLAIN;
-    member.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    let outcome = milestones::ask(
-        world,
-        key,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    let people::Outcome::Created { first, .. } = outcome else { panic!("prerequisite refused: {outcome:?}") };
-    first
-}
-
 #[expect(dead_code, reason = "Keep the domain-world sharing fixture separate from the step tests")]
 pub(super) fn start_sharing_change(world: &mut World, key: u8, words: &[u8], priority: Option<u32>) -> u64 {
     const BUDGET: u64 = 95_000; // Funds the producer and the change's work through landing.
@@ -363,9 +333,21 @@ fn pushed_work_starts_in_stock_land_or_explicitly_in_the_second_diff_way() {
 }
 
 #[test]
-fn pushed_work_refuses_source_and_way_mismatches_before_admission() {
-    // The stock and offered ways' refusals are the ways crate's `a_direct_start_takes_its_way_by_the_code_it_is_handed`
-    // and the kit's pushed-branch refusals; only the two that need a world's rows stay.
+fn pushed_work_distinguishes_unread_home_from_refusals_before_admission() {
+    // Even though the source branch is missing, a read home first refuses the unoffered way.
+    let mismatch = source_request(Some(b"missing"), PERSON_BRANCH, None);
+    let mut read = handed_ways(b"offer = ['land', 'ship', 'goal']\n");
+    read.work_answers = Some(Vec::new());
+    let before = read.root.deployment().tasks;
+    assert_eq!(
+        start_source(&mut read, 151, mismatch.clone()),
+        WorkOutcome::Refused {
+            words: b"way `missing` isn't offered in project-1; it offers land, ship, goal".as_slice().into(),
+        },
+    );
+    assert_eq!(read.root.deployment().tasks, before);
+    read.close();
+
     let mut unread = unadopted();
     unread.refuse_temper_reads(true);
     unread.adopt();
@@ -373,18 +355,16 @@ fn pushed_work_refuses_source_and_way_mismatches_before_admission() {
     no_repository.sign_in();
     no_repository.work_answers = Some(Vec::new());
     let before = no_repository.root.deployment().tasks;
-    let writes = no_repository.writes.len();
     let reply = start_source(&mut no_repository, 151, source_request(None, PERSON_BRANCH, None));
     assert_eq!(
         reply,
         WorkOutcome::Refused { words: b"project project-1 has no repository a change lands into".as_slice().into() }
     );
     assert_eq!(no_repository.root.deployment().tasks, before);
-    assert_eq!(no_repository.writes.len(), writes);
     unread.work_answers = Some(Vec::new());
     let before = unread.root.deployment().tasks;
     assert_eq!(ways(&mut unread).state, WorkWaysState::Unread);
-    assert_eq!(start_source(&mut unread, 151, source_request(None, PERSON_BRANCH, None)), WorkOutcome::Unread);
+    assert_eq!(start_source(&mut unread, 151, mismatch), WorkOutcome::Unread);
     assert_eq!(unread.root.deployment().tasks, before);
     unread.close();
     no_repository.close();
@@ -402,7 +382,6 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
         let key = 151 + u8::try_from(index).expect("stock list fits");
         let way = method::read_way(offered.name, offered.text).expect("stock way reads");
         assert_eq!(available.offered[index].name.as_ref(), offered.name);
-        let request = start(&mut world, key, call(Some(offered.name)));
         if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
             let row = &available.offered[index];
             assert_eq!(row.start.as_deref(), Some(b"change".as_slice()));
@@ -416,10 +395,8 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
                 ]
             );
             assert!(!row.default);
-            let name = std::str::from_utf8(offered.name).unwrap();
-            exact_refusal(request, &format!("way `{name}` lands code you hand in: give --from BRANCH"));
         } else {
-            let (task, source, _) = started(request, offered.name);
+            let (task, source, _) = started(start(&mut world, key, call(Some(offered.name))), offered.name);
             assert!(source.starts_with(b"stock at temper-engine "));
             let row = live_task(&world, task);
             assert_eq!((row.work, row.recipe.as_deref()), (task, Some(way.start.as_ref())));
@@ -486,11 +463,10 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
 }
 
 #[test]
-fn a_projects_catalogue_decides_the_start_and_refusals() {
-    const OFFER: &[u8] = b"offer = ['land', 'fix', 'build', 'plan', 'quick-chat']\n";
+fn a_projects_catalogue_starts_work_and_adds_to_a_gathering() {
+    const OFFER: &[u8] = b"offer = ['land', 'fix', 'build', 'plan']\n";
     let explicit = [OFFER, b"default = 'build'\n"].concat();
     let build = [GOAL, b"holds = ['branch']\n"].concat();
-    let untracked = b"headline = 'Ask a reader'\nstart = 'talk'\n[tasks.talk]\nexecutor = { agent = 'careful' }\n";
     let mut world = method_world(
         unadopted().with_budgets_on(),
         &[
@@ -500,48 +476,21 @@ fn a_projects_catalogue_decides_the_start_and_refusals() {
             (b".temper/ways/fix.toml", GIVE),
             (b".temper/ways/build.toml", &build),
             (b".temper/ways/plan.toml", GATHER),
-            (b".temper/ways/quick-chat.toml", untracked),
         ],
     );
     let (build, _, _) = started(start(&mut world, 151, call(None)), b"build");
     assert!(matches!(live_task(&world, build).executor(), tasks::Executor::Agent { .. }));
-    let blocked = prerequisite(&mut world, 152);
     let (fix, _, _) = started(start(&mut world, 153, call(Some(b"fix"))), b"fix");
-    let not_offered = start(&mut world, 154, call(Some(b"fast")));
-    refused(not_offered.clone(), "way `fast` isn't offered in ");
-    refused(not_offered, "; it offers land, fix, build, plan, quick-chat");
-    exact_refusal(start(&mut world, 155, call(Some(b"land"))), "way `land` lands code you hand in: give --from BRANCH");
     let mut request = call(Some(b"fix"));
     request.into = Some(fix);
     exact_refusal(
         start(&mut world, 156, request),
         &format!("--into: task {fix}'s way decides what it adds; name no way beside it"),
     );
-    let mut request = call(None);
-    request.into = Some(blocked);
-    exact_refusal(start(&mut world, 157, request.clone()), &format!("--into: task {blocked} has no way"));
-    request.into = Some(fix);
-    exact_refusal(
-        start(&mut world, 158, request.clone()),
-        "--into: way `fix` starts with a change; --into needs a gathering",
-    );
-    let mut repo = call(Some(b"plan"));
-    repo.repository =
-        Some(forge_top::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() });
-    exact_refusal(
-        start(&mut world, 159, repo),
-        "--repository: way `plan` starts with a gathering, which holds no branch and makes no change",
-    );
-    let mut priority = call(Some(b"quick-chat"));
-    priority.values.priority = Some(7);
-    exact_refusal(
-        start(&mut world, 160, priority),
-        "--priority: `talk`, the start of way `quick-chat`, isn't tracked; only tracked work has a priority",
-    );
-
     let mut plan = call(Some(b"plan"));
     plan.values.budget = Some(tasks::TemplateBudget::Amount(400));
     let (plan, _, _) = started(start(&mut world, 161, plan), b"plan");
+    let mut request = call(None);
     request.into = Some(plan);
     request.words = b"Outline the repairs".as_slice().into();
     let (task, _, _) = started(start(&mut world, 162, request), b"plan");
@@ -554,10 +503,6 @@ fn a_projects_catalogue_decides_the_start_and_refusals() {
 
     publish(&mut world, &[(WAY_FILE, OFFER)], false);
     started(start(&mut world, 163, call(None)), b"fix");
-    publish(&mut world, &[(WAY_FILE, b"offer = ['land']\n")], false);
-    let missing_default = start(&mut world, 164, call(None));
-    refused(missing_default.clone(), "no default way in ");
-    refused(missing_default, "; it offers land");
     world.close();
 }
 

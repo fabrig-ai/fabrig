@@ -21,6 +21,7 @@ const FILE_BYTES: u32 = 196_608;
 const WAITING_BYTES: u32 = 327_680;
 const INCOMING: Duration = Duration::from_secs(30);
 const A: &[u8] = b"a.txt";
+const HIDDEN: &[u8] = b".invalid";
 const B: &[u8] = b"b.txt";
 const PNG: &[u8] = b"shot.png";
 const NAME_WORDS: &[u8] =
@@ -158,7 +159,7 @@ fn starts_refuse_names_before_sizes_and_waiting_bounds() {
     let over_waiting = WAITING_BYTES - FILE_BYTES + 1;
     // Each row is one start, after the rows before it.
     let rows: [(&str, &[u8], u32, FileAnswer); 9] = [
-        ("a leading dot", b".x", FILE_BYTES + 1, refused(NAME_WORDS)),
+        ("a leading dot", HIDDEN, FILE_BYTES + 1, refused(NAME_WORDS)),
         ("a slash", b"a/b", FILE_BYTES + 1, refused(NAME_WORDS)),
         ("a name too long", &long, FILE_BYTES + 1, refused(NAME_WORDS)),
         ("a control character", b"a\x1fb", FILE_BYTES + 1, refused(NAME_WORDS)),
@@ -243,48 +244,51 @@ fn the_first_piece_at_the_incoming_bound_drops_the_upload_and_its_bytes() {
 fn a_whole_upload_keeps_its_pieces_and_holds_the_chat_with_its_line() {
     let bytes = shot();
     let item = WaitingFile { number: 1, name: PNG.into(), size: size(&bytes), sha256: sha256::digest(&bytes) };
-    // Each row is a chat's state when the file is sent, and the words its agent is told.
-    let rows: [(&str, bool, &[u8], &[u8]); 3] = [
-        ("between turns", false, b"received", b"Your person sent shot.png, 150000 bytes: it is received/shot.png."),
+    let mut story = Sending::new();
+    assert_eq!(story.start(PNG, &bytes), sent(1, 0, false));
+    assert!(story.d.waiting_file_items(TASK).is_empty(), "an incoming file is not offered");
+    for (index, piece) in bytes.chunks(PIECE).enumerate() {
+        let end = index * PIECE + piece.len();
+        assert_eq!(story.piece(1, index * PIECE, piece), sent(1, end, end == SHOT), "piece {index}");
+    }
+    assert_eq!(story.pieces(1), bytes.chunks(PIECE).map(<[u8]>::to_vec).collect::<Vec<_>>());
+    let row = story.d.waiting_files.get(&(TASK, 1)).expect("the file waits");
+    assert_eq!((row.received, row.sha256, row.admitted.is_some()), (size(&bytes), item.sha256, true));
+    assert_eq!(story.d.waiting_file_items(TASK).as_ref(), core::slice::from_ref(&item));
+
+    let line = b"Your person sent shot.png, 150000 bytes: it is received/shot.png.";
+    let holding = row.holding.as_ref().expect("the waiting file has a holding");
+    assert_eq!((holding.line.as_ref(), holding.holding.generation), (line.as_slice(), 1));
+    assert!(story.requests.contains(&Request::Up(Up::Topics(TopicUp::Hold {
+        task: TASK,
+        subject: CopyHoldingKind::SentFile(1).subject(),
+        generation: 1,
+        line: line.as_slice().into(),
+        wakes: true,
+    }))));
+}
+
+#[test]
+fn a_sent_files_holding_names_where_and_when_it_arrives() {
+    let mut story = Sending::new();
+    let bytes = shot();
+    let rows: [(&[u8], &[u8], bool, &[u8], &[u8]); 3] = [
+        (A, b"", true, b"received", b"Your person sent a.txt, 0 bytes: it reaches received/a.txt at your next turn."),
         (
-            "during a turn",
+            PNG,
+            &bytes,
             true,
             b"received",
             b"Your person sent shot.png, 150000 bytes: it reaches received/shot.png at your next turn.",
         ),
-        (
-            "past a repository named received",
-            false,
-            b"received-2",
-            b"Your person sent shot.png, 150000 bytes: it is received-2/shot.png.",
-        ),
+        (PNG, &bytes, false, b"received-2", b"Your person sent shot.png, 150000 bytes: it is received-2/shot.png."),
     ];
-    for (label, during_turn, received, line) in rows {
-        let mut story = Sending::new();
+    for (name, bytes, during_turn, received, expected) in rows {
         story.chat.during_turn = during_turn;
         story.chat.received = received.into();
-        assert_eq!(story.start(PNG, &bytes), sent(1, 0, false), "{label}");
-        assert!(story.d.waiting_file_items(TASK).is_empty(), "{label}: an incoming file is not offered");
-        for (index, piece) in bytes.chunks(PIECE).enumerate() {
-            let end = index * PIECE + piece.len();
-            assert_eq!(story.piece(1, index * PIECE, piece), sent(1, end, end == SHOT), "{label}: piece {index}");
-        }
-        assert_eq!(story.pieces(1), bytes.chunks(PIECE).map(<[u8]>::to_vec).collect::<Vec<_>>(), "{label}");
-        let row = story.d.waiting_files.get(&(TASK, 1)).expect("the file waits");
-        assert_eq!((row.received, row.sha256, row.admitted.is_some()), (size(&bytes), item.sha256, true), "{label}");
-        let holding = row.holding.as_ref().expect("the waiting file has a holding");
-        assert_eq!((holding.line.as_ref(), holding.holding.generation), (line, 1), "{label}");
-        assert!(
-            story.requests.contains(&Request::Up(Up::Topics(TopicUp::Hold {
-                task: TASK,
-                subject: CopyHoldingKind::SentFile(1).subject(),
-                generation: 1,
-                line: line.into(),
-                wakes: true,
-            }))),
-            "{label}: jig is offered the holding"
-        );
-        assert_eq!(story.d.waiting_file_items(TASK).as_ref(), core::slice::from_ref(&item), "{label}: the files item");
+        let number = story.whole(name, bytes);
+        let row = story.d.waiting_files.get(&(TASK, number)).expect("the file waits");
+        assert_eq!(row.holding.as_ref().expect("the file is owed").line.as_ref(), expected);
     }
 }
 
@@ -409,42 +413,34 @@ fn the_sent_record_keeps_the_newest_sixty_four_receipts() {
 
 #[test]
 fn a_chat_takes_files_only_from_its_requester_while_it_is_open() {
-    let closed = FileChat { closed: true, ..Sending::new().chat };
-    // Each row is a start: whether the task holds a copy, the chat the root joined, the sender, and the refusal.
-    let rows: [(&str, bool, Option<FileChat>, Option<u64>, String); 5] = [
-        ("a task that is no chat", true, None, Some(PERSON), format!("task {TASK} holds no copy, so it takes no file")),
+    const COPYLESS: u64 = TASK + 1;
+    let mut story = Sending::new();
+    let open = &story.chat;
+    let closed = FileChat { closed: true, ..open.clone() };
+    // An invalid name must not mask a refusal about the task or the sender.
+    let rows = [
+        ("a task that is no chat", TASK, None, Some(PERSON), format!("task {TASK} holds no copy, so it takes no file")),
         (
             "a chat the forge keeps no copy of",
-            false,
-            Some(Sending::new().chat),
+            COPYLESS,
+            Some(open),
             Some(PERSON),
-            format!("task {TASK} holds no copy, so it takes no file"),
+            format!("task {COPYLESS} holds no copy, so it takes no file"),
         ),
-        (
-            "another person",
-            true,
-            Some(Sending::new().chat),
-            Some(PERSON + 1),
-            format!("only person {PERSON} sends chat {TASK} files"),
-        ),
-        (
-            "a party that is no person",
-            true,
-            Some(Sending::new().chat),
-            None,
-            format!("only person {PERSON} sends chat {TASK} files"),
-        ),
-        ("a closed chat", true, Some(closed), Some(PERSON), format!("chat {TASK} is closed")),
+        ("another person", TASK, Some(open), Some(PERSON + 1), format!("only person {PERSON} sends chat {TASK} files")),
+        ("a party that is no person", TASK, Some(open), None, format!("only person {PERSON} sends chat {TASK} files")),
+        ("a closed chat", TASK, Some(&closed), Some(PERSON), format!("chat {TASK} is closed")),
     ];
-    for (label, copy, chat, person, words) in rows {
-        let mut story = Sending::new();
-        if !copy {
-            story.d.copies = Map::with_capacity(1);
-        }
+    for (label, task, chat, person, words) in rows {
+        let mut out = Queue::uncapped();
         let upload =
-            FileUpload::Start(crate::SendFile { task: TASK, name: A.into(), size: 0, sha256: sha256::digest(b"") });
-        assert_eq!(story.upload_as(person, chat.as_ref(), upload), refused(words.as_bytes()), "{label}");
-        assert_eq!(story.numbers(), Vec::<u64>::new(), "{label}");
+            FileUpload::Start(crate::SendFile { task, name: HIDDEN.into(), size: 0, sha256: sha256::digest(b"") });
+        assert_eq!(
+            intake(&mut story.d, &story.env, person, upload, chat, &mut out),
+            refused(words.as_bytes()),
+            "{label}"
+        );
+        assert!(story.d.waiting_files.is_empty(), "{label}: no upload waits");
     }
 }
 
@@ -469,7 +465,7 @@ fn closing_a_chat_erases_its_waiting_files_and_their_pieces() {
     story.piece(2, 0, &bytes[..PIECE]);
     assert_eq!(story.numbers(), [1, 2]);
     let mut out = Queue::uncapped();
-    close(&mut story.d, TASK, &mut out);
+    copy_branch::released(&mut story.d, &story.env, TASK, &mut out);
     story.requests.extend(tests::collected(out).into_vec());
     assert_eq!(story.numbers(), Vec::<u64>::new());
     assert_eq!(story.pieces(2), Vec::<Vec<u8>>::new());

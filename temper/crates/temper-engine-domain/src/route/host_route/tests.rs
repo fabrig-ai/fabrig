@@ -53,6 +53,30 @@ fn a_staged_read_refusal_names_the_call_before_rendering() {
 }
 
 #[test]
+fn a_batch_records_one_questions_notice_if_any_member_asked() {
+    const NOTICE: &[u8] = b"Ignored questions: questions always go up.";
+    let limits = crate::tests::resume_fixture::limits();
+    let domain = Domain::new(crate::tests::resume_fixture::config(7), &limits).expect("bounded domain");
+    let call = crate::ChangeCall::words(b"Fix the example".as_slice().into(), None);
+    let marked = crate::ChangeCall { questions_ignored: true, ..call.clone() };
+    for (batch, expected) in [
+        ([&call, &call], None),
+        ([&marked, &call], Some(NOTICE)),
+        ([&call, &marked], Some(NOTICE)),
+        ([&marked, &marked], Some(NOTICE)),
+    ] {
+        let FlightRender::Change(choice) = change_choice(&domain, 1, &batch) else {
+            panic!("a batch of changes has change reply context")
+        };
+        match (choice.ignored.as_ref(), expected) {
+            ([], None) => {}
+            ([notice], Some(expected)) => assert_eq!(notice.as_ref(), expected),
+            (notices, expected) => panic!("expected {expected:?}; got {notices:?}"),
+        }
+    }
+}
+
+#[test]
 fn a_change_refusal_keeps_the_named_producer_words() {
     const PRODUCER: u32 = 12;
     const NAME: &[u8] = b"one change";

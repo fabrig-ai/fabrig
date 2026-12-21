@@ -122,6 +122,42 @@ fn only_a_procedure_or_an_agent_that_holds_or_directs_is_work_outside_a_way() {
     }
 }
 
+#[test]
+fn a_roles_raw_batch_identifies_the_first_member_that_is_work() {
+    const CHARTER: u32 = 5; // The charter of the step kit's plain delegate.
+    let forge = adopted();
+    let mut role = goal_hold::holder(Box::new([]));
+    role.project = READ_ONLY;
+    role.ended_by = tasks::EndedBy::Standing;
+    role.work_root = None;
+    role.recipes = None;
+
+    let leaf = crate::work_members::tests::member(tasks::Deadline::Named, None);
+    let person = Delegate { executor: tasks::Executor::Person(tasks::PersonAddress::Role(0)), ..leaf.clone() };
+    let tracked = Delegate { tracked: Some(0), ..leaf.clone() };
+    let mut directing = leaf.clone();
+    directing.authority.delegation =
+        tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(CHARTER)]), tasks: 1, depth: 1 };
+    let change = Delegate {
+        executor: tasks::Executor::Procedure {
+            connector: CONNECTOR,
+            code: temper_engine_domain_translate::CHANGE_CODE,
+        },
+        ..leaf.clone()
+    };
+    for (case, members, expected) in [
+        ("a plain leaf", [leaf.clone()].as_slice(), None),
+        ("a tracked leaf", [tracked.clone()].as_slice(), Some(1)),
+        ("a directing leaf", [directing].as_slice(), Some(1)),
+        ("a change", [change.clone()].as_slice(), Some(1)),
+        ("two work members", [tracked, change].as_slice(), Some(1)),
+    ] {
+        let mut batch = Vec::from([person.clone()]);
+        batch.extend_from_slice(members);
+        assert_eq!(run(&forge, CONNECTOR, &role, &batch), expected, "{case}");
+    }
+}
+
 fn in_flags(conversation: bool) -> tasks::Flags {
     tasks::Flags { conversation, ..tasks::Flags::PLAIN }
 }

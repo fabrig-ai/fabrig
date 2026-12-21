@@ -97,8 +97,6 @@ fn the_copy_and_offers_watches_close_at_the_start_of_the_stock_grace() {
     start_close(&mut world, chat);
     let holder = live_task(&world, chat);
     let grace = holder.grace.as_ref().expect("close is in its grace");
-    let closing = holder.inbox.iter().find(|word| word.number == grace.message).expect("the finish word").at;
-    assert_eq!(grace.until.as_nanos() - closing.as_nanos(), 5_000_000_000);
     assert!(world.env.wall < grace.until);
     assert!(matches!(holder.phase, tasks::Phase::Active(_)));
     assert_eq!(live_task(&world, change).requester, tasks::Party::Person(1));

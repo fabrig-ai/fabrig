@@ -537,8 +537,9 @@ fn a_repair_holding_takes_jigs_notices_only_for_its_chat_generation_and_change()
 
 #[test]
 fn a_repair_holding_signals_its_chat_at_its_due_by_what_the_chat_has_heard() {
-    use crate::findings::{HOLDING_RAISE_AFTER, holding_next_due};
+    use crate::findings::holding_next_due;
     use jig_domain_contract::ops::DeferUntil;
+    const SIX_HOURS: u64 = 6 * 60 * 60 * 1_000_000_000;
     let since = env().wall;
     let due = holding_next_due(since);
     let later = |nanos: u64| Wall::from_nanos(since.as_nanos() + nanos);
@@ -548,7 +549,7 @@ fn a_repair_holding_signals_its_chat_at_its_due_by_what_the_chat_has_heard() {
     // Each row: the holding as kept, the instant, then the signal to the chat's holder, whether jig is offered the
     // holding again, and the holding after (its state, its next signal, whether it was raised).
     let next = holding_next_due(due);
-    let rows: [DueRow; 8] = [
+    let rows: [DueRow; 9] = [
         (
             "before it is due",
             delivered.clone(),
@@ -567,24 +568,25 @@ fn a_repair_holding_signals_its_chat_at_its_due_by_what_the_chat_has_heard() {
         ),
         ("an offer jig refused", blocked.clone(), due, None, true, (delivered.clone(), Some(next), false)),
         (
-            "an offer unheard for six hours",
+            "one nanosecond before the six-hour raise",
             delivered.clone(),
-            later(HOLDING_RAISE_AFTER),
-            None,
+            later(SIX_HOURS - 1),
+            Some(since),
             false,
-            (delivered, None, true),
+            (delivered.clone(), Some(holding_next_due(later(SIX_HOURS - 1))), false),
         ),
+        ("an offer unheard for six hours", delivered.clone(), later(SIX_HOURS), None, false, (delivered, None, true)),
         (
             "a refused offer unheard for six hours",
             blocked.clone(),
-            later(HOLDING_RAISE_AFTER),
+            later(SIX_HOURS),
             None,
             false,
             (blocked, None, true),
         ),
-        ("a heard holding", heard.clone(), later(2 * HOLDING_RAISE_AFTER), None, false, (heard, None, false)),
-        ("a deferred holding", deferred.clone(), later(2 * HOLDING_RAISE_AFTER), None, false, (deferred, None, false)),
-        ("a settled holding", settled.clone(), later(2 * HOLDING_RAISE_AFTER), None, false, (settled, None, false)),
+        ("a heard holding", heard.clone(), later(2 * SIX_HOURS), None, false, (heard, None, false)),
+        ("a deferred holding", deferred.clone(), later(2 * SIX_HOURS), None, false, (deferred, None, false)),
+        ("a settled holding", settled.clone(), later(2 * SIX_HOURS), None, false, (settled, None, false)),
     ];
     for (what, state, now, signal, offered, (expected, next, raised)) in rows {
         let (mut domain, row) = waiting();

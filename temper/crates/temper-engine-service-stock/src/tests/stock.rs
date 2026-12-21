@@ -116,6 +116,14 @@ fn stock_brings_copy_chat_written_change_and_flake_trial_executors() {
 }
 
 #[test]
+fn stock_chat_has_five_seconds_to_close() {
+    let engine = engine(&generated());
+    let defaults = crate::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
+    let chat = defaults.templates.iter().find(|template| template.number == 1).expect("stock chat template");
+    assert_eq!(chat.grace, Some(skein_lib::Duration::from_secs(5)));
+}
+
+#[test]
 fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_models_and_run() {
     use jig_domain_core::settings::{CharterCapabilities, Current, Edit, Item, Overlay, Setting, Value};
     use jig_domain_tasks::{Tools, WakePolicy};

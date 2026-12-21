@@ -467,3 +467,106 @@ max_verdicts = 1
     assert_eq!(review.opens, ways::Opens::Recipe(b"review".as_slice().into()));
     assert_eq!(review.card.name.as_ref(), b"reviewer");
 }
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "compare the stops around the delivery check by their labels")]
+fn the_delivery_hook_adds_a_check_before_accepting_the_diff() {
+    use ways::Step;
+
+    let land = fixture(b"land");
+    let defaults = stock_ways_toml();
+    let inputs = inputs();
+    let mut without_hook = None;
+    for (delivery_hook, expected) in [
+        (
+            false,
+            [(Step::Ask, b"you talk".as_slice()), (Step::Produce, b"it makes"), (Step::Approve, b"you accept")]
+                .as_slice(),
+        ),
+        (
+            true,
+            &[
+                (Step::Ask, b"you talk".as_slice()),
+                (Step::Produce, b"it makes"),
+                (Step::Check, b"check"),
+                (Step::Approve, b"you accept"),
+            ],
+        ),
+    ] {
+        let path = way_row(&land, &defaults, None, &[], &inputs, Preview { delivery_hook, facts: None }).path.unwrap();
+        let prefix: Box<[_]> = path
+            .stops
+            .iter()
+            .take_while(|stop| stop.step != Step::Approve)
+            .chain(path.stops.iter().find(|stop| stop.step == Step::Approve))
+            .map(|stop| (stop.step.clone(), stop.words.as_ref()))
+            .collect();
+        assert_eq!(prefix.as_ref(), expected);
+        let makes = path.stops.iter().find(|stop| stop.step == Step::Produce).unwrap();
+        assert_eq!(makes.card.line.as_deref(), Some(b"The agent makes the change in its own copy.".as_slice()));
+        let ordinary_stops: Box<[_]> = path
+            .stops
+            .iter()
+            .filter(|stop| stop.card.line.as_deref() != Some(b"It runs when the agent offers the change."))
+            .map(|stop| (stop.step.clone(), stop.words.clone(), stop.opens.clone()))
+            .collect();
+        if delivery_hook {
+            assert_eq!(without_hook.as_ref(), Some(&ordinary_stops));
+        } else {
+            without_hook = Some(ordinary_stops);
+        }
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the assertion selects the producer card by step")]
+fn a_project_chat_card_names_the_project_charter_but_shows_its_settings_model() {
+    use jig_domain_contract::parts::WorkspacePolicy;
+    use jig_domain_contract::settings::Model;
+    use jig_domain_core::{
+        ProjectCharter,
+        documents::{Offered, Text},
+        reads::{CharterFacts, ModelFacts},
+    };
+    use jig_domain_tasks::{Tools, WakePolicy};
+
+    let mut facts = owner_facts();
+    facts.models = List::with_capacity(1);
+    facts.charters = List::with_capacity(1);
+    facts.offer = List::with_capacity(1);
+    facts.offer.push(Offered { model: 0, accounts: List::uncapped() }).unwrap();
+    let model = Model {
+        name: b"chat model".as_slice().into(),
+        efforts: Box::new([b"high".as_slice().into()]),
+        ..Model::hole()
+    };
+    facts.models.push(ModelFacts { index: 0, model: model.clone(), shown: None, withdrawn: false }).unwrap();
+    facts
+        .charters
+        .push(CharterFacts {
+            number: 12,
+            name: Some(b"goal".as_slice().into()),
+            workspace: WorkspacePolicy { tools: Tools(0), inspect: true, modify: true, shell: false },
+            agents: false,
+            instructions: Text { bytes: b"Make the change.".as_slice().into(), cut: false },
+            model,
+            alternatives: Box::default(),
+            rest: false,
+            wake: WakePolicy::DEFAULT,
+        })
+        .unwrap();
+    let project = ProjectCharter {
+        name: b"planner".as_slice().into(),
+        settings: b"goal".as_slice().into(),
+        instructions: b"Plan the change.".as_slice().into(),
+        parts: Box::default(),
+        runs: None,
+    };
+    let defaults = read_ways_toml(b"offer = ['land']\n[chat]\nexecutor = { agent = 'planner' }\ncontract = 'report'\nholds = ['copy']\nconversation = true\n").unwrap();
+    let preview = Preview { facts: Some(&facts), ..PREVIEW };
+    let path = way_row(&fixture(b"land"), &defaults, None, &[project], &inputs(), preview).path.unwrap();
+    let makes = path.stops.iter().find(|stop| stop.step == ways::Step::Produce).unwrap();
+    assert_eq!(makes.card.name.as_ref(), b"planner");
+    let [model] = makes.card.facts.as_ref() else { panic!("the model is the only fact on this stop") };
+    assert_eq!((model.label.as_ref(), model.value.as_ref()), (b"Model".as_slice(), "chat model · high".as_bytes()));
+}

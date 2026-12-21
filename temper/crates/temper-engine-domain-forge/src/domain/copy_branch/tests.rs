@@ -82,6 +82,45 @@ fn a_link_takes_the_accepted_offers_wake_at_the_decision_wall() {
 }
 
 #[test]
+fn finishing_a_land_first_start_releases_its_checkpoint_but_keeps_its_change() {
+    const GOAL: u64 = 13;
+    const OFFER: u32 = 1;
+    let landing = crate::OfferLanding { way: b"land".as_slice().into(), recipe: Box::default(), spend: None };
+    let (mut d, mut out) = linked_with(Some(landing), false, Wall::EPOCH);
+    for (key, started, expected) in
+        [(1, None, CopyOfferState::Standing), (2, Some(GOAL), CopyOfferState::Started { task: GOAL })]
+    {
+        let key = [key; 16];
+        let start = crate::MilestoneStart {
+            offer: OFFER,
+            project: 1,
+            person: 1,
+            sign_in: 1,
+            key,
+            digest: [0; 32],
+            budget: None,
+            milestone: 0,
+            way: b"goal".as_slice().into(),
+            after: None,
+            documents: None,
+            goals: Box::default(),
+            made: Box::default(),
+            refusal: None,
+            landing: Some(CHANGE),
+        };
+        d.save_milestone_start(HOLDER, start, &mut out);
+        assert_eq!(d.copy(HOLDER).unwrap().offer(OFFER).unwrap().state, CopyOfferState::Starting { task: CHANGE });
+        d.finish_milestone_start(HOLDER, OFFER, started, &mut out);
+        let row = d.copy(HOLDER).unwrap();
+        assert_eq!(row.offer(OFFER).unwrap().state, expected);
+        assert!(row.milestone_start(OFFER).is_none());
+        assert!(d.milestone_accept(1, key).is_none(), "the completed accept no longer owns an unfinished key");
+        let linked = row.change.expect("the preliminary landing keeps going");
+        assert_eq!((linked.task, linked.offer, linked.landed), (CHANGE, OFFER, false));
+    }
+}
+
+#[test]
 fn a_linked_changes_end_tells_its_chat_in_the_class_its_offers_wake_gives() {
     use crate::Class;
     let accepted = Wall::from_nanos(42);

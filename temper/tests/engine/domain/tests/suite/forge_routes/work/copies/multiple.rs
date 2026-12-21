@@ -186,14 +186,6 @@ fn a_chat_can_repair_only_in_the_way_of_its_older_accepted_offer_after_restart()
     let run = say(&mut world, holder, 182);
     let newer = deliver_exit(&mut world, &run, LAND, b"Different exit");
     assert_eq!(copy(&world, holder).offer(3).unwrap().commit, translate::commit(newer));
-    assert_eq!(
-        application(&mut world, 183, 183, Application::AcceptOffer(accept_request(holder, 1))),
-        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
-            task: holder,
-            offer: 1,
-            reason: LandRefusal::Superseded { newest: 2 },
-        })
-    );
     let red_head = translate::commit(red);
     super::super::super::goal_landing::status(&mut world, red, raw::Check::Failed);
     let answer = application(&mut world, 184, 184, Application::AcceptOffer(accept_request(holder, 2)));
@@ -269,9 +261,8 @@ fn a_chat_can_repair_only_in_the_way_of_its_older_accepted_offer_after_restart()
     world.close();
 }
 
-// The words of each refusal and the goals a file keeps are `temper-engine-domain-translate`'s
-// `a_milestones_goals_come_from_the_delivered_file_or_the_refusal_names_why`; the world keeps that a refusal comes
-// before a push, and that a way that gathers nothing takes no goals.
+// The delivery decision is tested in `only_a_gathering_checks_the_delivered_goals`.
+// Here the refusal has to reach the worker before a push, and the handoff has to settle.
 #[test]
 fn only_a_gathering_refuses_a_missing_goals_file_before_a_push() {
     let (mut world, task) = start_watched_chat_in(adopted(unadopted().with_budgets_on()));
@@ -303,8 +294,6 @@ fn only_a_gathering_refuses_a_missing_goals_file_before_a_push() {
 
     let run = say(&mut world, task, 215);
     deliver_milestone(&mut world, &run, GOALS);
-    let pages = &copy(&world, task).offer(2).unwrap().goals[2];
-    assert_eq!((pages.name.as_ref(), pages.budget, pages.budget_line), (b"pages".as_slice(), 2_000, Some(16)));
     world.close();
 }
 

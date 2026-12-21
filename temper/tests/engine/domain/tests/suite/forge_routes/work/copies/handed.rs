@@ -7,6 +7,7 @@ use temper_engine_domain_world::{forge_routes::box_limits, starting::stock_defau
 
 const PIECE: usize = 65_536;
 const SIZE: usize = 150_000;
+const READ_INSIDE: usize = 7;
 const READ: ReplyTo = ReplyTo::new(Token::new(0x4850));
 const NEXT: u8 = COPY_START + 1;
 const NAME: &[u8] = b"a.bin";
@@ -171,7 +172,6 @@ fn handed_bytes_stay_whole_across_restart_and_read_from_the_requested_offset() {
     let file = File::new(NAME, SIZE, 0x5c);
     assert_eq!(piece(&mut world, &run, &file, 0), wire::Answer::Kept);
     assert_eq!(piece(&mut world, &run, &file, PIECE), wire::Answer::Kept);
-    assert_eq!(read(&mut world, run.task, 1, 0), Ok(HandedFileResult::Unknown), "a file is kept only whole");
     assert_eq!(piece(&mut world, &run, &file, PIECE * 2), handed(1));
 
     let incoming = File::new(b"b.bin", SIZE, 0xf2);
@@ -179,10 +179,8 @@ fn handed_bytes_stay_whole_across_restart_and_read_from_the_requested_offset() {
     world.crash_restart(1);
     world.sign_in();
     assert_eq!(piece(&mut world, &run, &incoming, PIECE), refuse(ORDER));
-    for from in [0, 7, PIECE, PIECE * 2, SIZE] {
-        assert_eq!(read(&mut world, run.task, 1, from), Ok(expected_piece(&file, from)));
-    }
-    assert_eq!(read(&mut world, run.task, 1, SIZE + 1), Ok(HandedFileResult::Unknown));
+    read_whole(&mut world, run.task, 1, &file);
+    assert_eq!(read(&mut world, run.task, 1, READ_INSIDE), Ok(expected_piece(&file, READ_INSIDE)));
     assert_eq!(read(&mut world, run.task, 2, 0), Ok(HandedFileResult::Unknown));
     keep(&mut world, &run, &incoming, 2);
     world.close();
@@ -212,7 +210,6 @@ fn a_closing_chat_refuses_hands_and_its_release_erases_kept_files() {
     world.drain_cut();
     assert!(world.root.forge().copy(run.task).is_none());
     assert_eq!(kept(&world, run.task), [] as [&forge_top::HandedFileRecord; 0]);
-    assert_eq!(pieces(&world, run.task, 1), [] as [&[u8]; 0]);
     world.close();
 }
 

@@ -313,3 +313,41 @@ pub fn applied(change: Change, outcome: &people::Outcome, name: &[u8]) -> Option
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_role_file_makes_its_charter_a_follower() {
+        const TRIAGER: &[u8] = b"triager";
+        let files = [
+            forge::DotTemperFile {
+                path: b".temper/charters/triager.md".as_slice().into(),
+                bytes: b"Read and label open issues.".as_slice().into(),
+            },
+            forge::DotTemperFile {
+                path: b".temper/roles/issue-triage.toml".as_slice().into(),
+                bytes: b"charter = 'triager'\nbrief = 'Triage issues.'\nbudget = '25'\n".as_slice().into(),
+            },
+        ];
+        let mut row = forge::DotTemperRevision {
+            project: 1,
+            number: 1,
+            home: skein_forge::api::Repository { forge: 1, repository: 1 },
+            commit: Some([1; 32]),
+            method: true,
+            delivery_hook: false,
+            files: Box::default(),
+            roles: Box::default(),
+            observed: 1,
+            refused: None,
+        };
+        for (files, names) in [(&files[..0], &[][..]), (&files[..1], &[][..]), (&files[..], &[Box::from(TRIAGER)][..])]
+        {
+            row.files = files.into();
+            assert_eq!(has_files(&row), !names.is_empty());
+            assert_eq!(followers(&row).as_ref(), names);
+        }
+    }
+}

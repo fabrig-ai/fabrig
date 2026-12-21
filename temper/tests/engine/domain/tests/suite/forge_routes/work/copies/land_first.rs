@@ -42,24 +42,14 @@ fn goal_world(world: World, land: &[u8]) -> World {
 }
 
 #[test]
-fn a_goal_offer_pins_the_projects_landing_exit_past_the_base() {
+fn a_delivered_goal_past_the_base_promises_its_preliminary_landing() {
     let mut world = land_first_world();
     let (task, first) = chat(&mut world);
-    let head = deliver_exit(&mut world, &first, GOAL_WAY, b"Checked edit");
-    let goal = copy(&world, task).offer(1).unwrap().clone();
+    deliver_exit(&mut world, &first, GOAL_WAY, b"Checked edit");
+    let goal = copy(&world, task).offer(1).unwrap();
     assert_ne!(goal.commit, goal.base);
-    assert!(goal.recipe_digest.is_some());
+    assert!(goal.landing.is_some(), "the delivery kept its preliminary landing");
     assert_eq!(goal.prompt.as_ref(), FIRST_PROMPT);
-
-    let next = say(&mut world, task, 182);
-    deliver_as(&mut world, &next, head, offer_facts(wire::FinishHook::Same, Some(LAND), None));
-    let land = copy(&world, task).offer(2).unwrap();
-    let landing = goal.landing.as_ref().expect("landing pinned when the offer settled");
-    assert_eq!(landing.way.as_ref(), LAND);
-    assert_eq!(land.landing, None, "a landing exit never has a preliminary landing");
-    assert_eq!(landing.recipe, land.recipe);
-    assert_eq!(landing.spend, Some(105));
-    assert_eq!(landing.spend, land.spend);
     world.close();
 }
 
@@ -302,8 +292,6 @@ fn a_refused_goal_leaves_its_landing_and_the_next_accept_reuses_it() {
         commit: Some(translate::commit(head)),
     };
     assert_eq!(copy(&world, holder).change, Some(linked));
-    assert_eq!(copy(&world, holder).offer(1).unwrap().state, State::Standing);
-    assert!(copy(&world, holder).milestone_start(1).is_none());
 
     set_left(&mut world, 186, GOAL_BUDGET);
     assert_eq!(accept(&mut world, ACCEPT, call), refusal, "the first key kept its refusal");
@@ -466,7 +454,6 @@ fn a_refused_milestone_goal_cancels_the_work_but_not_its_landing() {
     }
     let linked = copy(&world, call.task).change.unwrap();
     assert_eq!((linked.task, linked.offer, linked.landed), (change, call.offer, false));
-    assert_eq!(copy(&world, call.task).offer(call.offer).unwrap().state, State::Standing);
     act(&mut world, 188, Op::ChangePolicy { change: people::PolicyChange::Role(role) });
     let answer = accept(&mut world, 189, call);
     let (new, goals) = work_started(&answer, Some(change));

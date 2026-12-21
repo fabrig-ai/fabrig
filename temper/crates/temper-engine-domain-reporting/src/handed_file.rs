@@ -94,3 +94,47 @@ fn piece(read: Flight, record: &forge::HandedFileRecord, rows: Option<Box<[Recor
     let offset = usize_of(read.from.checked_sub(start)?);
     if offset == 0 { Some(piece.bytes) } else { Some(piece.bytes.get(offset..)?.into()) }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_handed_piece_starts_at_the_requested_byte() {
+        const TASK: u64 = 11;
+        const NUMBER: u64 = 1;
+        const PIECE: u32 = forge::HANDED_PIECE_BYTES;
+        const INSIDE: u32 = 7;
+        const FIRST: &[u8] = &[0x5c; 65_536];
+        const LAST: &[u8] = b"last piece";
+        let size = PIECE.saturating_add(u32::try_from(LAST.len()).expect("short last piece"));
+        let file = forge::HandedFileRecord {
+            task: TASK,
+            number: NUMBER,
+            name: b"a.bin".as_slice().into(),
+            size,
+            sha256: [8; 32],
+            attempt: 1,
+            at: 0,
+            received: size,
+        };
+        let rows = [
+            (0, 0, FIRST, FIRST),
+            (INSIDE, 0, FIRST, FIRST.get(usize_of(INSIDE)..).expect("within first piece")),
+            (PIECE, 1, LAST, LAST),
+            (PIECE.saturating_add(INSIDE), 1, LAST, b"ece"),
+        ];
+        for (from, index, stored, expected) in rows {
+            let read = Flight { to: Token::new(1), task: TASK, number: NUMBER, from };
+            let row = forge::Stored::HandedPiece {
+                task: TASK,
+                number: NUMBER,
+                index,
+                piece: forge::ChatFilePiece { bytes: stored.into() },
+            };
+            let rows = Box::new([Record::Forge { row: Box::new(row) }]);
+            let bytes = piece(read, &file, Some(rows)).expect("the requested piece");
+            assert_eq!(bytes.as_ref(), expected, "offset {from}");
+        }
+    }
+}

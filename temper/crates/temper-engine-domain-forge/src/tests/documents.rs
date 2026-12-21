@@ -60,6 +60,22 @@ fn a_documents_end_confirms_only_the_admitted_commit_and_is_idempotent() {
 }
 
 #[test]
+fn a_first_documents_push_requires_an_absent_lease_and_parent() {
+    let mut d = domain();
+    let name = reference();
+    for (lease, parent) in [(Some(FIRST), None), (None, Some(FIRST)), (Some(FIRST), Some(FIRST))] {
+        let mut out = Queue::uncapped();
+        let result =
+            d.admit_documents_push(&LIMITS, &name, lease, parent, NEXT, SENDER, DocumentsChange::default(), &mut out);
+        assert_eq!(
+            result.expect_err("a first push cannot lease an existing commit").as_ref(),
+            b"the expected head is not the documents' lease"
+        );
+        assert!(!d.documents_push_waiting(&name, SENDER));
+    }
+}
+
+#[test]
 fn a_failed_documents_push_stops_fencing_but_waits_for_full_ref_readback() {
     for (outcome, state) in [
         (CopyLanding::Moved, WriteState::Refused),
@@ -470,6 +486,45 @@ fn an_unsaved_documents_holding_survives_failure_and_settles_on_a_noop_delivery(
 }
 
 #[test]
+fn a_moved_documents_ref_settles_on_its_first_receipt() {
+    use jig_domain_contract::{
+        Up,
+        topics::{self, HoldingNews},
+    };
+
+    let mut d = domain();
+    let at = env().wall;
+    let holding = |d: &Domain| d.documents(WORK).unwrap().unsaved_holding.clone().expect("a holding").holding;
+    d.documents_answered(at, &reference(), SENDER, CopyLanding::Moved, &mut Queue::uncapped());
+    let offered = holding(&d);
+    assert_eq!(offered.state, HoldingState::Delivered, "the stale save still has to be heard");
+
+    let mut out = Queue::uncapped();
+    let receiver = u32::try_from(ATTEMPT + 1).expect("the next attempt");
+    d.copy_holding_notice(
+        WORK,
+        CopyHoldingKind::Documents,
+        offered.generation,
+        HoldingNews::Heard { attempt: receiver, at },
+        &mut out,
+    );
+    let settled = holding(&d);
+    assert_eq!(settled.state, HoldingState::Settled);
+    assert_eq!(settled.due, None);
+    let mut retired = false;
+    for request in &out {
+        if let Request::Up(Up::Topics(topics::Up::Settle { task: WORK, subject, generation })) = request
+            && subject.as_ref() == b"unsaved documents"
+            && *generation == offered.generation
+        {
+            retired = true;
+            break;
+        }
+    }
+    assert!(retired, "receipt retires the holding in jig as well");
+}
+
+#[test]
 fn a_pending_correction_survives_restart_and_is_consumed_by_readback() {
     const READER: u64 = 9;
     for confirmed in [true, false] {
@@ -585,7 +640,9 @@ fn start_documents_keeps_the_source_until_the_absent_lease_settles() {
         let name = reference();
         let mut answer = Queue::uncapped();
         w.d.documents_answered(env().wall, &name, SENDER, CopyLanding::Unchanged, &mut answer);
-        assert!(answer.is_empty());
+        let unchanged = w.d.documents(WORK).unwrap();
+        assert_eq!(unchanged.source, Some(CHAT));
+        assert!(unchanged.saved.is_none(), "a no-op does not take ownership of an offered ref");
         for (lease, parent, after) in [
             (Some(offered), None, own),
             (Some(offered), Some(offered), own),
@@ -633,7 +690,9 @@ fn start_documents_keeps_the_source_until_the_absent_lease_settles() {
             tell(&mut w, CopyLanding::Landed { commit: own }, &mut out);
         }
         landed(&w, own);
-        assert_eq!(w.d.documents(WORK).unwrap().source, None);
+        let owned = w.d.documents(WORK).unwrap();
+        assert_eq!(owned.source, None);
+        assert_eq!(owned.reference.as_ref(), REFERENCE);
         let later = w.advance(DRAFT, b"another save");
         admit(&mut w, Some(own), later);
     }

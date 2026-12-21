@@ -570,7 +570,8 @@ mod start_inputs {
     const NO_BRANCH: &str =
         "--repository: way `plan` starts with a gathering, which holds no branch and makes no change";
     const UNTRACKED: &str =
-        "--priority: `talk`, the start of way `plan`, isn't tracked; only tracked work has a priority";
+        "--priority: `talk`, the start of way `quick-chat`, isn't tracked; only tracked work has a priority";
+    const PRIORITY: u32 = 7;
 
     fn recipe(name: &str, executor: RecipeExecutor, tracked: Option<u32>) -> Recipe {
         Recipe {
@@ -604,30 +605,43 @@ mod start_inputs {
                 name: b"repo".as_slice().into(),
             });
         }
-        call.values.priority = priority.then_some(7);
+        call.values.priority = priority.then_some(PRIORITY);
         call
     }
 
+    fn refusal(checked: Result<(), Refusal>) -> Option<String> {
+        match checked {
+            Ok(()) => None,
+            Err(Refusal::Words(words)) => Some(String::from_utf8_lossy(&words).into_owned()),
+            Err(other) => panic!("a refusal in words: {other:?}"),
+        }
+    }
+
     #[test]
-    fn a_start_refuses_a_repository_or_priority_its_start_cannot_use() {
-        let agent = || RecipeExecutor::Agent(RecipeCharter::Deployment(1));
-        let change = || RecipeExecutor::Procedure { connector: FORGE, code: CHANGE_CODE };
-        let gathering = || RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING };
-        // The start's recipe, whether the call names a repository and a priority, and the refusal's words.
-        for (recipe, repository, priority, expected) in [
-            (recipe("milestone", gathering(), None), true, false, Some(NO_BRANCH)),
-            (recipe("talk", agent(), None), false, true, Some(UNTRACKED)),
-            (recipe("talk", agent(), None), false, false, None),
-            (recipe("goal", agent(), Some(0)), false, true, None),
-            (recipe("change", change(), None), true, true, None),
-        ] {
-            let refused = check_inputs(FORGE, b"plan", &recipe, &start(repository, priority));
-            let words = match refused {
-                Ok(()) => None,
-                Err(Refusal::Words(words)) => Some(String::from_utf8_lossy(&words).into_owned()),
-                Err(other) => panic!("a refusal in words: {other:?}"),
-            };
-            assert_eq!(words.as_deref(), expected, "{:?}, repository {repository}, priority {priority}", recipe.name);
+    fn only_a_start_that_uses_a_repository_accepts_one() {
+        let change = RecipeExecutor::Procedure { connector: FORGE, code: CHANGE_CODE };
+        let gathering = RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING };
+        let plan = recipe("milestone", gathering, None);
+        let fix = recipe("change", change, None);
+        for (recipe, repository, expected) in [(&plan, true, Some(NO_BRANCH)), (&plan, false, None), (&fix, true, None)]
+        {
+            let checked = check_inputs(FORGE, b"plan", recipe, &start(repository, false));
+            assert_eq!(refusal(checked).as_deref(), expected, "{:?}, repository {repository}", recipe.name);
+        }
+    }
+
+    #[test]
+    fn only_a_tracked_start_or_change_accepts_priority() {
+        let agent = RecipeExecutor::Agent(RecipeCharter::Deployment(1));
+        let change = RecipeExecutor::Procedure { connector: FORGE, code: CHANGE_CODE };
+        let talk = recipe("talk", agent.clone(), None);
+        let goal = recipe("goal", agent, Some(PRIORITY));
+        let fix = recipe("change", change, None);
+        for (recipe, priority, expected) in
+            [(&talk, true, Some(UNTRACKED)), (&talk, false, None), (&goal, true, None), (&fix, true, None)]
+        {
+            let checked = check_inputs(FORGE, b"quick-chat", recipe, &start(false, priority));
+            assert_eq!(refusal(checked).as_deref(), expected, "{:?}, priority {priority}", recipe.name);
         }
     }
 }

@@ -177,12 +177,23 @@ fn an_offer_already_started_names_the_task_it_started() {
 }
 
 #[test]
-fn no_copy() {
-    refusal(1, 2, None, true, None, Why::NoCopy);
-}
-#[test]
-fn ended_copy() {
-    refusal(1, 2, Some(State::Standing), false, None, Why::Ended);
+fn accepting_needs_an_open_copy_with_a_named_offer() {
+    let holder = Holder { project: 1, claimed: false, closed: false, requester: Some(1) };
+    let closing = Holder { closed: true, ..holder };
+    let named = kept(offer(State::Standing), None);
+    let mut unnamed = named.clone();
+    unnamed.offer.as_mut().unwrap().way = None;
+    let call = forge::AcceptOffer { project: 1, task: 2, offer: 2, budget: forge::OpenBudget::AsAllowed };
+    for (copy, holder, expected) in [
+        (None, Some(&holder), Some(Why::NoCopy)),
+        (Some(&named), None, Some(Why::Ended)),
+        (Some(&named), Some(&closing), Some(Why::Ended)),
+        (Some(&unnamed), Some(&holder), Some(Why::NoOffer)),
+        (Some(&named), Some(&holder), None),
+    ] {
+        let result = select(1, call, copy, holder, None, None);
+        assert_eq!(result.err(), expected);
+    }
 }
 #[test]
 fn only_requester() {
@@ -193,8 +204,28 @@ fn no_such_offer() {
     refusal(1, 3, Some(State::Standing), true, None, Why::NoOffer);
 }
 #[test]
-fn an_unrecorded_number_is_not_superseded_by_the_landing_slot() {
-    refusal(1, 1, Some(State::Standing), true, None, Why::NoOffer);
+fn a_replaced_offer_names_its_own_ways_successor() {
+    const SHIP: &[u8] = b"ship";
+    const SHIP_HEAD: [u8; 32] = [3; 32];
+    let land = forge::CopyOffer { number: 4, ..offer(State::Standing) };
+    let mut copy = kept(land, None);
+    copy.next_offer = 5;
+    copy.offers = Box::new([forge::CopyExitOffer {
+        offer: forge::CopyOffer { number: 3, way: Some(SHIP.into()), commit: SHIP_HEAD, ..offer(State::Standing) },
+        saves_after: 0,
+    }]);
+    copy.older_offers =
+        Box::new([forge::OlderOffer { number: 2, way: Some(SHIP.into()), landing: true, started: None }]);
+    let holder = Holder { project: 1, claimed: false, closed: false, requester: Some(1) };
+    let accept = |offer| {
+        let call = forge::AcceptOffer { project: 1, task: 2, offer, budget: forge::OpenBudget::AsAllowed };
+        select(1, call, Some(&copy), Some(&holder), None, None)
+    };
+    for (number, expected) in [(1, Why::NoOffer), (2, Why::Superseded { newest: 3 })] {
+        assert_eq!(accept(number).unwrap_err(), expected, "offer {number}");
+    }
+    let ship = accept(3).expect("the newer landing offer does not replace ship").offer.offer;
+    assert_eq!((ship.way.as_deref(), ship.commit), (Some(SHIP), SHIP_HEAD));
 }
 #[test]
 fn retired_offer() {
