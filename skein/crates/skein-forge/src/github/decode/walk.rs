@@ -131,6 +131,7 @@ enum Read {
     Login,
     Name,
     Body,
+    WholeBody,
     LongBody,
     LongText,
     Reason,
@@ -238,7 +239,7 @@ fn range_fields(node: super::commits::Node) -> &'static [Field] {
         C::Message => {
             const {
                 &[
-                    field(b"message", Read::Body),
+                    field(b"message", Read::WholeBody),
                     field(b"committer", Read::Container(Role::Document(Node::Range(C::Committer)))),
                 ]
             }
@@ -1003,7 +1004,7 @@ impl Walk {
                             Read::Reason => Request::Text(self.limits.json.string),
                             Read::Text | Read::Secret | Read::LongText => Request::Text(self.limits.string_bytes),
                             Read::Body => Request::Text(self.limits.body_bytes.min(self.limits.string_bytes)),
-                            Read::LongBody => Request::Text(self.limits.body_bytes),
+                            Read::WholeBody | Read::LongBody => Request::Text(self.limits.body_bytes),
                             Read::Presence => Request::Text(0),
                             Read::Payload | Read::Count | Read::Number | Read::Boolean | Read::Container(_) => {
                                 Request::Next
@@ -1068,6 +1069,7 @@ impl Walk {
             | Read::Name
             | Read::Secret
             | Read::Body
+            | Read::WholeBody
             | Read::LongBody
             | Read::LongText
             | Read::Reason
@@ -1103,12 +1105,14 @@ impl Walk {
                 | Read::Name
                 | Read::Secret
                 | Read::Body
+                | Read::WholeBody
                 | Read::LongBody
                 | Read::LongText
                 | Read::Reason,
                 Token::String(text),
             ) => {
                 if field.read != Read::LongBody
+                    && field.read != Read::WholeBody
                     && field.read != Read::Reason
                     && field.read != Read::Login
                     && field.read != Read::Name
@@ -1127,6 +1131,7 @@ impl Walk {
                     | Read::Secret
                     | Read::Presence
                     | Read::Body
+                    | Read::WholeBody
                     | Read::LongBody
                     | Read::LongText
                     | Read::Reason
@@ -1157,6 +1162,7 @@ impl Walk {
                 | Read::Secret
                 | Read::Presence
                 | Read::Body
+                | Read::WholeBody
                 | Read::LongBody
                 | Read::LongText
                 | Read::Reason

@@ -1617,6 +1617,75 @@ fn github_history_keeps_server_order_and_the_next_link() {
 }
 
 #[test]
+fn github_commit_pages_keep_messages_within_the_body_bound() {
+    const BODY: u32 = 4096;
+    const DOCUMENT: u32 = 8192;
+    const CHUNK: u32 = 127;
+    const MESSAGE: &[u8] = &[b'x'; 4097];
+    let mut limits = limits();
+    limits.body_bytes = BODY;
+    limits.json.string = BODY;
+    limits.json.length = DOCUMENT;
+    let [head, parent] = [fixtures::SHA, fixtures::OTHER_SHA].map(|sha| crate::github::id::commit(sha).unwrap());
+    for (read, history) in [
+        (api::Read::History { head, page: 1 }, true),
+        (api::Read::Commits { before: parent, after: head, page: 1 }, false),
+    ] {
+        for length in [BODY, BODY + 1] {
+            let message = MESSAGE.get(..usize::try_from(length).unwrap()).unwrap();
+            let rows = skein_lib::bytes::concat(&[
+                br#"[{"sha":""#,
+                fixtures::SHA,
+                br#"","parents":[{"sha":""#,
+                fixtures::OTHER_SHA,
+                br#""}],"commit":{"message":"new","committer":{"date":"1970-01-01T00:03:02Z"}}},{"sha":""#,
+                fixtures::OTHER_SHA,
+                br#"","parents":[],"commit":{"message":""#,
+                message,
+                br#"","committer":{"date":"1970-01-01T00:03:01Z"}}}]"#,
+            ]);
+            let wire = if history {
+                rows
+            } else {
+                skein_lib::bytes::concat(&[br#"{"total_commits":2,"commits":"#, &rows, b"}"])
+            };
+            let mut call =
+                Call::new(read.clone(), Bounds { answer_bytes: DOCUMENT, body_bytes: BODY, ..bounds() }, true);
+            let Step::Send(exchange) = call.begin().unwrap() else { panic!("commit page request") };
+            let (rows, document) = fixtures::decode_with(exchange.decoder(&limits).unwrap(), &wire, CHUNK, &limits);
+            if length > BODY {
+                assert_eq!(document.unwrap_err(), Malformed::TooLong { field: b"message" });
+                continue;
+            }
+            call.head(false);
+            for row in rows.into_boxed() {
+                assert_eq!(call.heard(Heard::Row(row)), Ok(None));
+            }
+            assert_eq!(
+                call.done(document.unwrap()),
+                ended(Ok(api::Answer::Commits {
+                    commits: Box::new([
+                        api::CommitMessage {
+                            id: head,
+                            time: 182,
+                            parents: Box::new([parent]),
+                            message: Box::from(*b"new")
+                        },
+                        api::CommitMessage {
+                            id: parent,
+                            time: 181,
+                            parents: Box::new([]),
+                            message: Box::from(message)
+                        },
+                    ]),
+                    more: false,
+                }))
+            );
+        }
+    }
+}
+
+#[test]
 fn github_ref_reads_only_the_exact_full_name() {
     const REF: &[u8] = b"refs/temper/temper/1/d2";
     const TARGET: &[u8] = b"/repos/acme/widgets/git/ref/temper/temper/1/d2";
