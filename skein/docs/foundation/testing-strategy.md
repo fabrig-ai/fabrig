@@ -44,9 +44,9 @@ failure is fixed, and a test's shape.
   limits small enough to reach every admission point, and the watermark
   low enough to make new work wait, and inject faults in every state,
   drawn from the seed.
-- **Fakes are step machines too.** A fake shares no types with what it
-  stands in for, checks its client as it goes, and is the same at every
-  tier; only the face it shows changes.
+- **Fakes are step machines too.** A fake uses the kit's neutral
+  vocabulary where there is one, checks its client as it goes, and is
+  the same at every tier; only the face it shows changes.
 - **Two kinds of neighbour.** Peers sit across a wire and meet the code as
   bytes. The kernel sits under io; its fake is skein's simulator, which a
   conformance suite holds to the real kernel.
@@ -101,8 +101,9 @@ with the world as its parent, or a root domain with its children beneath
 it. Each child domain has a world of its own, and so does the root. The
 world plays everything else. It scripts the neighbours that are the
 service's own, taking liberties the real ones do not, and uses fakes for
-the peers and the machine, translating between their vocabularies and
-the domain's as a protocol layer would.
+the peers and the machine. Where a peer has a neutral vocabulary, the
+world joins the fake at its step (4). Where vocabularies differ, the
+world translates as a protocol layer would.
 
 Behaviour is tested here. Domain worlds come first: they can run as soon
 as the domain exists, long before its protocol layer and io.
