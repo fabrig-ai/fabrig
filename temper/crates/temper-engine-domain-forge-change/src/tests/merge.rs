@@ -112,27 +112,38 @@ fn a_merge_job_that_pushed_moves_the_change_on_from_its_merge() {
 /// Job then resolution counts the conflict once.
 #[test]
 fn a_merge_job_that_left_conflicts_makes_a_resolution_of_the_same_base() {
-    let mut c = change(State::Updating { from: HEAD, base: BASE, ready_since: at(0) });
-    c.resolutions = LIMITS.resolutions - 1;
-    let mut f = Facts { merge_job: true, ..facts() };
-    let conflict = Heard { effect: EffectResult::Conflict, ..heard() };
-    let job = decide(&c, &f, &conflict);
-    assert_eq!(job.decision, Decision::Delegate(Delegate::Merge { base: BASE, from: Some(HEAD) }));
-    f.delegate = Some(Delegate::Merge { base: BASE, from: Some(HEAD) });
-    f.base_tip = MERGE;
-    let passed = Heard { delegate: Status::Passed, ..heard() };
-    let resolve = step(&job.change, &f, &passed, at(2), &LIMITS);
-    assert_eq!(resolve.decision, Decision::Delegate(Delegate::Resolve { base: BASE }));
-    assert_eq!(resolve.change.state, State::Resolving { requested: true, base: BASE });
-    assert_eq!(resolve.change.resolutions, LIMITS.resolutions);
-    assert_eq!(resolve.change.since, at(2));
-    f.delegate = Some(Delegate::Resolve { base: BASE });
-    let waiting = decide(&resolve.change, &f, &heard());
-    assert_eq!(waiting.decision, Decision::Wait { until: Some(at(32)) });
-    f.branch = Some(NEW);
-    let pushed = decide(&resolve.change, &f, &passed);
-    assert_eq!(pushed.change.state, State::Checking { head: NEW });
-    assert_eq!(pushed.change.resolutions, LIMITS.resolutions);
+    for (state, effect, mergeable, used, counted) in [
+        (State::First { head: HEAD, ready_since: at(0) }, EffectResult::None, Status::Failed, 0, 1),
+        (
+            State::Updating { from: HEAD, base: BASE, ready_since: at(0) },
+            EffectResult::Conflict,
+            Status::Passed,
+            LIMITS.resolutions - 1,
+            LIMITS.resolutions,
+        ),
+    ] {
+        let mut c = change(state);
+        c.resolutions = used;
+        let mut f = Facts { merge_job: true, mergeable, ..facts() };
+        let conflict = Heard { effect, ..heard() };
+        let job = decide(&c, &f, &conflict);
+        assert_eq!(job.decision, Decision::Delegate(Delegate::Merge { base: BASE, from: Some(HEAD) }));
+        f.delegate = Some(Delegate::Merge { base: BASE, from: Some(HEAD) });
+        f.base_tip = MERGE;
+        let passed = Heard { delegate: Status::Passed, ..heard() };
+        let resolve = step(&job.change, &f, &passed, at(2), &LIMITS);
+        assert_eq!(resolve.decision, Decision::Delegate(Delegate::Resolve { base: BASE }));
+        assert_eq!(resolve.change.state, State::Resolving { requested: true, base: BASE });
+        assert_eq!(resolve.change.resolutions, counted, "used {used} before the conflict");
+        assert_eq!(resolve.change.since, at(2));
+        f.delegate = Some(Delegate::Resolve { base: BASE });
+        let waiting = decide(&resolve.change, &f, &heard());
+        assert_eq!(waiting.decision, Decision::Wait { until: Some(at(32)) });
+        f.branch = Some(NEW);
+        let pushed = decide(&resolve.change, &f, &passed);
+        assert_eq!(pushed.change.state, State::Checking { head: NEW });
+        assert_eq!(pushed.change.resolutions, counted);
+    }
 }
 
 /// A job's terminal failure holds as a resolution's does.

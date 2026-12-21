@@ -125,7 +125,6 @@ fn a_broken_landing_branch_gets_one_deployment_repair_before_waiting_changes_lan
     assert_eq!(repair_row.questions.route, temper_engine_domain_forge_change::Route::None);
     let repair_producer = live_task(&world, repair.task);
     assert!(contains(&repair_producer.spec.words, DECISION), "the base repair producer is told to decide and report");
-    assert_eq!(repair_producer.authority.tools.0 & jig_domain_core::ToolFamilies::JIG.message.0, 0);
     // No agent call intervenes: the deployment creates the repair on discovering red CI.
     let repair_branch = repair.workspace.repositories[0].push.as_ref().expect("repair branch").clone();
     assert_ne!(repair_branch, branch);

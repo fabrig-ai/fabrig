@@ -838,7 +838,7 @@ fn a_goal_branch_making_keeps_its_entry_ahead_of_a_later_projection() {
 }
 
 #[test]
-fn an_offered_start_makes_the_branch_without_marking_its_base_caught_up() {
+fn an_offered_start_makes_the_branch_without_reading_its_base() {
     let mut d = fresh_with_home_read();
     outputs(
         &mut d,
@@ -856,7 +856,43 @@ fn an_offered_start_makes_the_branch_without_marking_its_base_caught_up() {
     let made = fixtures::answer(&mut d, call, Ok(Answer::Branch(BranchCreation::Created)));
     assert!(made.contains(&self::made()), "{made:?}");
     assert_eq!(d.close_base(REPO, GOAL_BRANCH, &LIMITS).as_deref(), Some(b"main".as_slice()));
-    assert_eq!(d.hold(&name(GOAL_BRANCH)).expect("the offered branch's hold").caught_up, None);
+}
+
+#[test]
+fn a_goal_branch_started_at_its_read_base_marks_that_tip_caught_up() {
+    const READ_TIP: Commit = [9; 32];
+    let mut d = fresh_with_home_read();
+    for (branch, task, entry, offered, caught_up) in
+        [(GOAL_BRANCH, GOAL, TAKING, true, None), (b"temper/8/g8".as_slice(), OTHER, CLOSING, false, Some(READ_TIP))]
+    {
+        let resource = name(branch);
+        let hold = if offered {
+            Event::HoldGoal { entry, task, resource: resource.clone(), base: GoalBase::Offered(TIP) }
+        } else {
+            Event::Hold { entry, task, resource: resource.clone(), from: None }
+        };
+        outputs(&mut d, hold);
+        assert_eq!(d.hold(&resource).expect("a hold before the branch is made").caught_up, None);
+        let (call, op) = fixtures::next_call(&mut d);
+        assert_eq!(op, Op::Read(Read::Branch { branch: branch.into() }));
+        let missing = fixtures::answer(&mut d, call, Err(Error::Missing));
+        let saved = if offered {
+            missing
+        } else {
+            let (call, op) = fixtures::next_call(&mut d);
+            assert_eq!(op, Op::Read(Read::Branch { branch: b"main".as_slice().into() }));
+            answer_landing(&mut d, &env(), call, READ_TIP)
+        };
+        let mut saved_hold = None;
+        for request in &saved {
+            if let Request::Save { record: Stored::Hold(hold), .. } = request
+                && hold.name == resource
+            {
+                saved_hold = Some(hold);
+            }
+        }
+        assert_eq!(saved_hold.expect("the making saves its hold").caught_up, caught_up, "offered: {offered}");
+    }
 }
 
 #[test]

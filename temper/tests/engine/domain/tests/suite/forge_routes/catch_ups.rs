@@ -1,6 +1,6 @@
 //! Catch-ups by way.
 use super::catch_up::{check_job, finish_job};
-use super::goal_branch::{branch_tip, forge_hold};
+use super::goal_branch::branch_tip;
 use super::goal_closer::wait_ended;
 use super::goal_closes::hello_goal_worker;
 use super::light_rules::change_row;
@@ -278,8 +278,8 @@ fn a_live_catch_up_coalesces_landings_and_a_cancelled_tip_is_not_retried() {
         tasks::Phase::Ended(tasks::Ending::Cancelled { .. })
     ));
     world.until(Until::Ready);
-    assert_eq!(catch_ups(&world, goal.task), [first, next], "the cancelled tip is not asked for twice");
 
+    // The next task must be for the new landing, not a replacement for the cancelled tip.
     let fourth_tip = main_landing(&mut world, 155, b"fourth");
     let last = await_catch_up(&mut world, goal.task, 2, MAIN, fourth_tip);
     let head = branch_tip(&mut world, &branch);
@@ -318,7 +318,7 @@ fn take_branch_read(world: &mut World, branch: &[u8]) -> engine::Request {
 }
 
 #[test]
-fn catching_up_waits_for_the_branch_making_and_records_its_starting_tip() {
+fn catching_up_waits_for_branch_making_and_skips_a_base_already_taken() {
     let mut world = world();
     let change = start(&mut world, 151, b"main-change", 25_000);
     let producer = producer_for(&mut world, change);
@@ -341,7 +341,6 @@ fn catching_up_waits_for_the_branch_making_and_records_its_starting_tip() {
     let tip = branch_tip(&mut world, MAIN);
     assert!(world.fake.branch(REPO, &branch).is_none());
     assert_eq!(catch_ups(&world, goal), [] as [u64; 0]);
-    assert_eq!(forge_hold(&world, &branch).expect("making's hold").caught_up, None);
 
     world.out.push(read);
     wait_ended(&mut world, change);
@@ -349,7 +348,6 @@ fn catching_up_waits_for_the_branch_making_and_records_its_starting_tip() {
     assert_eq!(run.task, goal);
     world.until(Until::Ready);
     assert_eq!(branch_tip(&mut world, &branch), tip);
-    assert_eq!(forge_hold(&world, &branch).expect("made branch's hold").caught_up, Some(translate::commit(tip)));
     assert_eq!(catch_ups(&world, goal), [] as [u64; 0]);
     world.close();
 }

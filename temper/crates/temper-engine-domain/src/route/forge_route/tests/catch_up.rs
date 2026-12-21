@@ -163,6 +163,21 @@ fn a_tip_the_base_reads_is_attempted_once_and_a_refusal_is_logged_once_without_a
 }
 
 #[test]
+fn an_ended_catch_up_leaves_only_a_different_tip_due() {
+    const ATTEMPTED: Commit = [2; 32];
+    const NEW: Commit = [3; 32];
+    // The change is gone but its attempted tip is still on the held branch.
+    let mut held = held(true, true);
+    let mut row = held.domain.forge.hold(&held.target.name).expect("goal branch's hold").clone();
+    row.caught_up = Some(ATTEMPTED);
+    restore_forge(&mut held.domain, &held.env, forge::Stored::Hold(row));
+    for (tip, expected) in [(ATTEMPTED, None), (NEW, Some(NEW)), (NEW, None)] {
+        held.read(tip);
+        assert_eq!(held.attempted().as_slice(), expected.as_slice(), "base read {tip:?}");
+    }
+}
+
+#[test]
 fn a_refused_delegate_is_logged_with_its_words_and_the_next_tip_is_still_asked() {
     let mut held = held(true, true);
     held.read([2; 32]);
