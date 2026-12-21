@@ -276,17 +276,18 @@ fn a_change_on_its_requesters_branch_asks_no_write_holding() {
         ),
         ("explicit branch without a held way", None, true),
     ] {
-        let spec = tasks::Spec {
-            parameters: [
-                tasks::Parameter::Resource { name: 1, connector, resource: forge::tag(1, 1) },
-                tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-                tasks::Parameter::Bytes { name: 3, value: b"temper/7/g8".as_slice().into() },
-            ]
-            .into_iter()
-            .chain(recipe)
-            .collect(),
-            ..goal_spec()
-        };
+        let mut parameters = skein_lib::List::with_capacity(4);
+        for parameter in [
+            tasks::Parameter::Resource { name: 1, connector, resource: forge::tag(1, 1) },
+            tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
+            tasks::Parameter::Bytes { name: 3, value: b"temper/7/g8".as_slice().into() },
+        ] {
+            parameters.push(parameter).expect("room for required parameters");
+        }
+        if let Some(recipe) = recipe {
+            parameters.push(recipe).expect("room for the recipe parameter");
+        }
+        let spec = tasks::Spec { parameters: parameters.into_boxed(), ..goal_spec() };
         let holdings = super::task_holdings(
             &mut domain,
             &env,

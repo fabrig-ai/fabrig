@@ -193,14 +193,15 @@ fn a_red_head_spends_only_its_repair_allowance() {
         let next = step(&c, &f, &heard(), now, &limits);
         assert_eq!(next.decision, decision, "repairs already taken: {used}");
         assert_eq!(next.change.repairs, limits.repairs, "repairs already taken: {used}");
-        match next.change.state {
-            State::Repairing { requested: true, why: Repair::Ci } if used < limits.repairs => {}
-            State::Held { hold, .. } if used == limits.repairs => {
-                assert_eq!(hold.cause, Cause::Repairs);
-                assert_eq!(hold.since, now);
-                assert_eq!(hold.judged, None);
-            }
-            state => panic!("repairs already taken: {used}, {state:?}"),
+        let state = next.change.state;
+        if used < limits.repairs {
+            assert_eq!(state, State::Repairing { requested: true, why: Repair::Ci }, "repairs already taken: {used}");
+        } else {
+            assert_eq!(used, limits.repairs);
+            let State::Held { hold, .. } = state else { panic!("repairs already taken: {used}, {state:?}") };
+            assert_eq!(hold.cause, Cause::Repairs);
+            assert_eq!(hold.since, now);
+            assert_eq!(hold.judged, None);
         }
     }
 }

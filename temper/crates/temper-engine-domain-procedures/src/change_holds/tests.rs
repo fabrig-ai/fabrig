@@ -293,7 +293,7 @@ fn a_repairs_hold_names_the_used_and_allowed_repairs() {
         restore(&mut forge, &env, forge::Stored::Change(Box::new(row)));
         env.limits.forge.change_policy.repairs = allowed;
         let step = delegates::change_hold_step(&forge, CONNECTOR, &env, task, forge_change::Cause::Repairs, None);
-        assert!(matches!(&step.end, StepEnd::HoldFrom { why: tasks::Hold::Procedure, .. }), "{:?}", step.end);
+        let StepEnd::HoldFrom { why: tasks::Hold::Procedure, .. } = &step.end else { panic!("{:?}", step.end) };
         assert_eq!(delegates::into_hold_account_words(step).as_ref(), words);
     }
 }

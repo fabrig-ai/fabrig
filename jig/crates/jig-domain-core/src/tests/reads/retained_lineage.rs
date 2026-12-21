@@ -28,27 +28,28 @@ fn task_with_stored_lineage(
         raised: Box::new([]),
         words: Box::new([]),
     }));
-    let linked = ancestors
-        .iter()
-        .enumerate()
-        .map(|(index, number)| {
-            let mut ancestor = sample.clone();
-            ancestor.number = *number;
-            ancestor.depth = u32::try_from(ancestors.len() - index - 1).expect("fixture depth");
-            if let Some(requester) = ancestors.get(index + 1) {
-                ancestor.requester = tasks::Party::Task(*requester);
-            }
-            Box::new(ancestor)
-        })
-        .collect();
+    let child_depth = u32::try_from(ancestors.len()).expect("fixture depth");
+    let mut depth = child_depth;
+    let mut requesters = ancestors.iter().skip(1);
+    let mut linked = List::allocated(child_depth);
+    for number in ancestors {
+        depth = depth.checked_sub(1).expect("one depth per ancestor");
+        let mut ancestor = sample.clone();
+        ancestor.number = *number;
+        ancestor.depth = depth;
+        if let Some(requester) = requesters.next() {
+            ancestor.requester = tasks::Party::Task(*requester);
+        }
+        linked.push(Box::new(ancestor)).expect("room for every ancestor");
+    }
     let mut child = sample;
     child.number = CHILD;
     child.requester = tasks::Party::Task(PARENT);
-    child.depth = u32::try_from(ancestors.len()).expect("fixture depth");
+    child.depth = child_depth;
     child.subscriptions = subscriptions;
     let mut row = stored_row(Record::Tasks(tasks::Stored::Ended(Box::new(child))), None);
     row.ancestors = ancestors.into();
-    row.linked = linked;
+    row.linked = linked.into_boxed();
     let Peer::Store(engine_store::Out::Load { load, .. }) =
         read_start(core, limits, 10, crate::reads::Read::Task { task: CHILD })
     else {
@@ -80,7 +81,10 @@ fn a_stored_lineage_shows_the_nearest_ancestors_root_first() {
     for (lines, expected, cut) in [(2, &[MIDDLE, PARENT][..], true), (3, &[ROOT, MIDDLE, PARENT][..], false)] {
         limits.documents.lines = lines;
         let task = task_with_stored_lineage(&mut core, &limits, &[PARENT, MIDDLE, ROOT], Box::new([]));
-        assert_eq!(task.lineage.iter().map(|chip| chip.number).collect::<Vec<_>>(), expected, "{lines} lines");
+        assert_eq!(task.lineage.as_slice().len(), expected.len(), "{lines} lines");
+        for (chip, number) in task.lineage.iter().zip(expected) {
+            assert_eq!(chip.number, *number, "{lines} lines");
+        }
         assert_eq!(task.cut, cut, "{lines} lines");
         core.reclaim();
     }
