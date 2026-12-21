@@ -2,23 +2,17 @@
 
 ## Purpose
 
-The kit's fakes of the neighbours a service meets as bytes: an LLM
-provider, a forge (Forgejo and GitHub), a browser's push service, and a
-checkout's files and git. Each stands in for its neighbour in skein's
-worlds and in smith's, jig's and temper's, and some ship in a product, as
-temper's demo forge and its `temper fake git`. A fake checks its client:
-it refuses what the real neighbour refuses and keeps what it keeps, no
-more. What a fake is for, and its rules, are the foundation's
-(`skein/docs/foundation/testing-strategy.md`, its fakes' section).
+Fakes for skein's and other trees' worlds: an LLM provider, Forgejo and
+GitHub, a browser's push service, and a checkout's files and git. Some ship
+in products, such as temper's demo forge and `temper fake git`. Each fake
+checks its client and keeps what its neighbour keeps, no more. The
+[testing strategy](../../../foundation/testing-strategy.md) sets the rules.
 
 ## Ideas
 
-- **A domain and its faces.** The LLM's and the forge's fakes are step
-  machines on `skein-lib` with vocabularies of their own, knowing no HTTP
-  or JSON; a protocol layer translates a neighbour's wire into one, and a
-  peer in `skein-fake-peers` hosts it on loopback or the simulator's
-  sockets, in plaintext by default. One fake, every tier: only the face
-  changes.
+- **One domain, every tier.** The LLM and forge domains know no HTTP or
+  JSON. Protocol layers translate the wire; peers host them on loopback
+  or simulated sockets, in plaintext by default.
 - **The scripted LLM.** Provider-neutral scripts answer a query by turns,
   chosen by a cue in the system text or the latest request, or
   `otherwise`. A turn may reply in pieces, hold, fail as a provider does,
@@ -33,21 +27,29 @@ more. What a fake is for, and its rules, are the foundation's
 - **The byte peer** decodes each provider dialect into the neutral query,
   checks credentials by bytes, records heads (and bodies on request), and
   serves a configured model list.
-- **The forge domain** is Forgejo-shaped: repositories, permissions, one
-  numbering of issues and pull requests, reviews, statuses, Actions' runs
-  and jobs, merges by style and a merge queue, a wiki, hooks. It refuses
-  what Forgejo refuses. Its CI is driven by cues in the tree or the pull,
-  with seeded pace, reruns, sequences in declared order, and faults.
-- **Its git** lives in the same store, commits named by a count from 1,
-  reached through a typed transport: a shared handle in one process, a
-  private git route from another. Git's own protocol is never served.
-- **Two protocol layers over one domain:** Forgejo's and GitHub's, each its
-  own crate with its own quirks, sharing only a connection core and the
-  git route's types in `skein-fake-forge-http`. GitHub's adds its App,
-  installations and tokens, browser pages as redirects, rulesets, the
+- **The forge store** follows Forgejo's rules, including a shared issue
+  and pull number space. Tree or pull cues drive CI with seeded pace,
+  reruns, ordered sequences and faults.
+- **Raw face:** for HTTP layers, setup plans and fixtures. Raw and its
+  hosts also expose typed git transport, seeding, laying, inspection,
+  repository copy and administration, Apps and installations, hooks, queue
+  writes, wiki, dependencies, label administration and pending reviews.
+  Extra calls include run cancellation, job and artifact listings, and
+  comment deletion.
+- **Neutral face:** domain worlds can speak `skein_forge::api` at the
+  step, addressing a live repository by forge-scoped ID after `Locate`.
+  Forgejo-shaped views project pages and byte bounds, keys and revisions,
+  combined CI, job attempts and log windows. `Excess` can report measured
+  overflow; raw `TooLarge` carries no figures. `InvalidAnswer` guards
+  projection; `BaseMoved`, `Busy`, `NotConnected` and `NotInstalled` are
+  neutral API errors the fake step does not simulate. `Remarks`
+  checks the pull but returns no rows; protection can report a queue rule,
+  but the neutral step does not enqueue.
+- **Git commits** live in the forge store, numbered from 1. A shared
+  handle or private route carries the typed transport, not Git's wire.
+- **Forgejo and GitHub's HTTP layers** share a connection core and git
+  route types. GitHub's adds App credentials, redirects, rulesets, a
   delivery log and signed job-log blobs.
-- **The setup host** plays the real setup plans over the forge's state
-  with no HTTP, for an application's domain world.
 - **Laid, not played.** An owner may lay a repository's state straight
   from facts (commits, branches, items, comments, a head's checks) with no
   call of the boundary, then hand it to another process by image.
@@ -85,9 +87,9 @@ more. What a fake is for, and its rules, are the foundation's
 
 ## Edges
 
-- **Reads:** `skein-forge`'s dialects and pins, `skein-llm`'s codecs and
-  credentials, skein's HTTP server and client, JSON and TLS, and the
-  simulator through the peers' faces.
+- **Reads:** `skein-forge`'s vocabulary, dialects and pins; `skein-llm`'s
+  codecs and credentials; skein's HTTP server and client, JSON and TLS;
+  and the simulator through the peers' faces.
 - **Read by:** skein's worlds (`skein/tests/fake-forge`, `fake-peers`,
   `fake-checkout`, `llm`, `forge/*`); smith's, jig's and temper's worlds
   and real loops; temper's box, which runs the forge and LLM fakes as
@@ -95,11 +97,10 @@ more. What a fake is for, and its rules, are the foundation's
 
 ## Decisions
 
-- One domain behind two forge layers, so a story runs on both; neither
-  layer names the other's crate.
-- The domain knows no JSON; layers translate, so it stands on `skein-lib`.
-- No git over HTTP: a private JSON route is cheaper than packs; a real
-  git bridge waits for a story that needs one.
+- One forge store so a story runs on either dialect; neither HTTP layer
+  names the other's crate.
+- A private JSON git route rather than packs: cheaper until a story needs
+  a real git bridge.
 - A merge queue groups one entry at a time, not batched as github.com does.
 - An LLM answer is keyed by its conversation's opening, not an id the
   caller passes, which the byte peer would read from each dialect.
@@ -114,10 +115,10 @@ more. What a fake is for, and its rules, are the foundation's
 
 - LLM: `skein-fake-llm-domain` (`Domain`, `Script`, `Turn`, `Line`,
   `Capture`), `skein-fake-llm-protocol` (`Service`, `Server`).
-- Forge: `skein-fake-forge-domain` (`Domain`, its scenario functions,
-  `lay`, `promises`), `skein-fake-forge-forgejo`, `skein-fake-forge-github`,
-  `skein-fake-forge-http` (`Connection`), `skein-fake-forge-setup`
-  (`FakeHost`).
+- Forge: `skein-fake-forge-domain` (`Domain`, `neutral`, `lay`, `promises`),
+  `skein-fake-forge-forgejo`, `skein-fake-forge-github`, `skein-fake-forge-http`
+  (`Connection`), and `skein-fake-forge-setup` (`FakeHost` runs setup plans
+  without HTTP).
 - Peers: `skein-fake-peers` (`forge`, `llm`, `oauth`, `push`), with
   `skein-fake-peers-kit` for fixtures.
 - `skein-fake-push`, `skein-fake-checkout`.

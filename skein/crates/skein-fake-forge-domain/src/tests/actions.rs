@@ -450,6 +450,10 @@ fn ci_job(id: u64, run: u64, index: u32, attempt: u32) -> Job {
 }
 
 fn dispatch_harness(config: Config, jobs: &[&[u8]]) -> Harness {
+    Harness::with(config, dispatch_setup(jobs))
+}
+
+pub(super) fn dispatch_setup(jobs: &[&[u8]]) -> Setup {
     let mut configured = setup();
     configured.checks.contexts = Box::new([]);
     configured.workflows = Box::new([crate::api::Workflow {
@@ -466,7 +470,7 @@ fn dispatch_harness(config: Config, jobs: &[&[u8]]) -> Harness {
         silent: 0,
         cue: None,
     }]);
-    Harness::with(config.clone(), configured)
+    configured
 }
 fn dispatch() -> Op {
     write(Write::Dispatch {

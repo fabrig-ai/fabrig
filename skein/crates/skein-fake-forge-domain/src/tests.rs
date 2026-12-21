@@ -11,6 +11,9 @@ mod issues;
 mod lag;
 mod lay;
 mod locate;
+pub(crate) mod neutral;
+mod neutral_actions;
+mod neutral_items;
 mod next;
 mod promises;
 mod protection;
@@ -64,7 +67,7 @@ const LIMITS: Limits = Limits {
 
 /// Calls answered in a second, webhooks in two, and no faults unless a test
 /// asks for them.
-fn calm() -> Config {
+pub(crate) fn calm() -> Config {
     Config {
         limits: LIMITS,
         latency_min: Duration::from_secs(1),
@@ -83,18 +86,18 @@ fn calm() -> Config {
 
 /// The users: the engine and CI write, a person reads, a maintainer writes,
 /// an admin administers, and a stranger has no permission.
-const ENGINE: u64 = 1;
-const PERSON: u64 = 2;
-const CI: u64 = 3;
-const STRANGER: u64 = 4;
-const ADMIN: u64 = 5;
-const MAINTAINER: u64 = 6;
+pub(crate) const ENGINE: u64 = 1;
+pub(crate) const PERSON: u64 = 2;
+pub(crate) const CI: u64 = 3;
+pub(crate) const STRANGER: u64 = 4;
+pub(crate) const ADMIN: u64 = 5;
+pub(crate) const MAINTAINER: u64 = 6;
 
-const REPOSITORY: &[u8] = b"ai/kit";
-const MAIN: &[u8] = b"main";
+pub(crate) const REPOSITORY: &[u8] = b"ai/kit";
+pub(crate) const MAIN: &[u8] = b"main";
 
 /// The first commit of the first repository set up.
-const FIRST: u64 = 1;
+pub(crate) const FIRST: u64 = 1;
 
 #[test]
 fn a_resolved_merge_keeps_both_parents_even_with_an_unchanged_tree() {
@@ -179,7 +182,7 @@ fn a_converging_merge_dag_visits_each_commit_once() {
 
 /// A repository whose `main` holds a readme and a CI cue file, with two
 /// labels, one CI context passing after five seconds, and a subscriber.
-fn setup() -> Setup {
+pub(crate) fn setup() -> Setup {
     Setup {
         id: 2,
         name: copy_of(REPOSITORY),
@@ -204,7 +207,7 @@ fn setup() -> Setup {
     }
 }
 
-fn files(files: &[(&[u8], &[u8])]) -> Box<[File]> {
+pub(crate) fn files(files: &[(&[u8], &[u8])]) -> Box<[File]> {
     let mut list = List::with_capacity(u32::try_from(files.len()).expect("few"));
     for &(path, content) in files {
         list.push(File { path: copy_of(path), content: copy_of(content) }).expect("room");
@@ -212,7 +215,7 @@ fn files(files: &[(&[u8], &[u8])]) -> Box<[File]> {
     list.into_boxed()
 }
 
-fn names(names: &[&[u8]]) -> Box<[Box<[u8]>]> {
+pub(crate) fn names(names: &[&[u8]]) -> Box<[Box<[u8]>]> {
     let mut list = List::with_capacity(u32::try_from(names.len()).expect("few"));
     for &name in names {
         list.push(copy_of(name)).expect("room");
@@ -287,9 +290,9 @@ type Heard = Request;
 
 /// The forge, its environment, room for one step's output, and the webhooks
 /// heard so far.
-struct Harness {
-    domain: Domain,
-    env: Env<Config>,
+pub(crate) struct Harness {
+    pub(crate) domain: Domain,
+    pub(crate) env: Env<Config>,
     out: Queue<Request>,
     hooks: Queue<Heard>,
     /// The calls answered while settling.
@@ -298,12 +301,12 @@ struct Harness {
 }
 
 impl Harness {
-    fn new(config: Config) -> Harness {
+    pub(crate) fn new(config: Config) -> Harness {
         Harness::with(config, setup())
     }
 
     /// A forge with the repository `setup` describes, and the users.
-    fn with(config: Config, setup: Setup) -> Harness {
+    pub(crate) fn with(config: Config, setup: Setup) -> Harness {
         Harness::seeded(config, setup, 7)
     }
 
@@ -332,7 +335,7 @@ impl Harness {
 
     /// Calls the forge as `user`, and waits for the answer, firing what falls
     /// due before it.
-    fn call(&mut self, user: u64, op: Op) -> Result<Answer, Error> {
+    pub(crate) fn call(&mut self, user: u64, op: Op) -> Result<Answer, Error> {
         self.call_on(REPOSITORY, user, op)
     }
 
@@ -364,7 +367,7 @@ impl Harness {
     }
 
     /// Fires every timer, hearing every webhook.
-    fn settle(&mut self) {
+    pub(crate) fn settle(&mut self) {
         for _ in 0_u32..1024 {
             let Some(at) = self.next_fire() else {
                 self.domain.reclaim();
@@ -428,7 +431,7 @@ impl Harness {
         id
     }
 
-    fn inspect(&self, read: &Read) -> Result<Answer, Error> {
+    pub(crate) fn inspect(&self, read: &Read) -> Result<Answer, Error> {
         self.domain.inspect(&self.env.limits, REPOSITORY, read)
     }
 
@@ -476,7 +479,7 @@ impl Harness {
     }
 
     /// A commit on `parent` of its tree with `changes` written.
-    fn commit(&mut self, parent: u64, changes: &[(&[u8], &[u8])]) -> u64 {
+    pub(crate) fn commit(&mut self, parent: u64, changes: &[(&[u8], &[u8])]) -> u64 {
         let mut tree = crate::git::copy_tree(&LIMITS, &self.domain.object(parent).expect("a parent").tree);
         for &(path, content) in changes {
             tree.insert(copy_of(path), copy_of(content)).expect("a tree within the limits");
@@ -490,7 +493,7 @@ impl Harness {
             .expect("a change")
     }
 
-    fn push(&mut self, user: u64, branch: &[u8], commit: u64) -> Result<Answer, Error> {
+    pub(crate) fn push(&mut self, user: u64, branch: &[u8], commit: u64) -> Result<Answer, Error> {
         self.call(user, Op::Git(Git::Push { branch: copy_of(branch), commit, expected: None }))
     }
 

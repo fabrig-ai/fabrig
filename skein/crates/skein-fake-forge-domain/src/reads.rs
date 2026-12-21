@@ -34,9 +34,20 @@ use crate::store::{Repository, names, numbers};
 use crate::{pulls, wiki};
 
 /// What `read` answers on the repository `id`.
+pub(crate) fn read(domain: &Domain, config: &Config, id: Id<Repository>, read: &Read) -> Result<Answer, Error> {
+    read_with_run_rows(domain, config, id, read, None)
+}
+
+/// The neutral run page uses its own row limit instead of the raw page size.
 #[expect(clippy::too_many_lines, reason = "the read dispatcher names every variant of the domain vocabulary")]
 #[expect(clippy::manual_map, reason = "step code spells Option transformations with exhaustive matches")]
-pub(crate) fn read(domain: &Domain, config: &Config, id: Id<Repository>, read: &Read) -> Result<Answer, Error> {
+pub(crate) fn read_with_run_rows(
+    domain: &Domain,
+    config: &Config,
+    id: Id<Repository>,
+    read: &Read,
+    run_rows: Option<u32>,
+) -> Result<Answer, Error> {
     let limits = &config.limits;
     let repository = domain.repositories.get(id).expect("a repository of the forge");
     if repository.gone {
@@ -137,7 +148,11 @@ pub(crate) fn read(domain: &Domain, config: &Config, id: Id<Repository>, read: &
             Ok(Answer::Comments(comments.into_boxed()))
         }
         Read::Runs { workflow, commit, number, page, limit } => {
-            let size = if *limit == 0 { limits.page_size } else { (*limit).min(limits.page_size) };
+            let size = match run_rows {
+                Some(rows) => rows,
+                None if *limit == 0 => limits.page_size,
+                None => (*limit).min(limits.page_size),
+            };
             Ok(crate::actions::runs(repository, workflow.as_deref(), *commit, *number, *page, size))
         }
         Read::GitTree { object, page, limit } => crate::trees::read(domain, repository, limits, *object, *page, *limit),
