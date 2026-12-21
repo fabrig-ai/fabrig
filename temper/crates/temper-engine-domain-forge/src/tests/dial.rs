@@ -854,8 +854,9 @@ fn a_chats_judgement_that_asks_makes_the_card_and_keeps_a_bare_row() {
 fn a_chat_answering_for_its_person_needs_a_slot_in_their_decided_list_but_asking_by_card_does_not() {
     const ASKER: u64 = 12;
     const QUESTION: u64 = 4;
-    let answering =
-        || Some((DecisionAnswer { asker: ASKER, question: QUESTION, head: None }, Box::from(b"Original?".as_slice())));
+    const EXISTING: u32 = 1;
+    const PRIOR_QUESTION: &[u8] = b"Which change is already judged?";
+    let linked = DecisionAnswer { asker: ASKER, question: QUESTION, head: Some(commit_text(&[5; 32])) };
     let event = |always: bool| Event::Decided {
         to: ReplyTo::new(REQUEST),
         key: KEY,
@@ -864,7 +865,7 @@ fn a_chat_answering_for_its_person_needs_a_slot_in_their_decided_list_but_asking
         task: KEY.task,
         always,
         work_classes: None,
-        answering: answering(),
+        answering: Some((linked.clone(), Box::from(b"Original?".as_slice()))),
         call: call(Kind::Retry),
     };
     // (the room the list has, whether the person's words ask, what the forge hands back with the reply)
@@ -880,7 +881,8 @@ fn a_chat_answering_for_its_person_needs_a_slot_in_their_decided_list_but_asking
         env.limits.decided_per_project = rows;
         env.wall = Wall::from_nanos(DECIDED_KEPT_NS + 1);
         let mut d = domain_with_limits(&env.limits);
-        outputs(&mut d, Event::Restore { record: Stored::Decided(Decided { at: env.wall, ..decision(1) }) });
+        let existing = Decided { at: env.wall, question: PRIOR_QUESTION.into(), ..decision(EXISTING) };
+        outputs(&mut d, Event::Restore { record: Stored::Decided(existing) });
         let mut out = Queue::uncapped();
         step(&mut d, &env, event(always), &mut out);
         let mut last = None;
@@ -907,14 +909,15 @@ fn a_chat_answering_for_its_person_needs_a_slot_in_their_decided_list_but_asking
             None => None,
         };
         assert_eq!(kind, question, "rows {rows}, always {always}");
-        let mut kept = false;
-        for (_, row) in &d.decisions {
-            kept |= row.answered.is_some();
+        let prior = d.decisions.get(&(PROJECT, EXISTING)).expect("the prior decision stays");
+        assert_eq!(prior.question.as_ref(), PRIOR_QUESTION, "the call did not replace the prior decision");
+        let kept = d.decisions.iter().find_map(|(_, row)| row.answered.as_ref().map(|link| (row, link)));
+        assert_eq!(kept.is_some(), rows > 1, "the decision is kept only where the list has room");
+        if let Some((row, link)) = kept {
+            assert_eq!(row.party, PARTY);
+            assert_eq!(row.task, KEY.task);
+            assert_eq!((link.asker, link.question), (ASKER, QUESTION));
+            assert_eq!(link.head, linked.head, "the decision retains the pushed head");
         }
-        assert_eq!(
-            kept,
-            rows > 1,
-            "the decision row is kept only where the list has room, and a card is made all the same: rows {rows}"
-        );
     }
 }
