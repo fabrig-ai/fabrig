@@ -1513,9 +1513,9 @@ fn forge_answers_print_commits_at_the_identifier_width() {
             (api::Answer::Commit(*commit), b"".as_slice(), b"".as_slice()),
             (api::Answer::Merged(*commit), b"".as_slice(), b"".as_slice()),
             (
-                api::Answer::File { head: *commit, path: b"file".as_slice().into(), bytes: Box::new([]), truncated: false },
+                api::Answer::File { head: *commit, path: b"file".as_slice().into(), bytes: b"fn main() {}\n".as_slice().into(), truncated: false },
                 b"file at ".as_slice(),
-                b":\n".as_slice(),
+                b":\nfn main() {}\n".as_slice(),
             ),
             (pull_answer(api::State::Open, *commit, None), b"Pull 1 head work commit ".as_slice(), b" base main state open CI passed".as_slice()),
             (pull_answer(api::State::Closed, SHA1_HEAD, Some(*commit)), b"Pull 1 head work commit abcdef0123456789abcdef0123456789abcdef01 base main state closed merged commit ".as_slice(), b" CI passed".as_slice()),
@@ -3374,11 +3374,12 @@ fn a_retained_suggested_decision_renders_its_original_words() {
 
 #[test]
 fn a_chats_answer_refusal_names_its_persons_inbox_question() {
-    refusal_words(
-        tasks::Refusal::PersonAnswers { question: 42 },
-        None,
-        b"Refused: task 99 your person answers question 42 in their inbox",
-    );
+    let problem = tasks::Problem::new(Some(99), tasks::Refusal::PersonAnswers { question: 42 });
+    for refusal in [engine::CallAnswer::MessageRefused(problem.clone()), engine::CallAnswer::ControlRefused(problem)] {
+        let rendered = answer(&refusal);
+        assert_eq!(rendered.text(), b"Refused: task 99 your person answers question 42 in their inbox");
+        assert!(rendered.error());
+    }
 }
 
 #[test]

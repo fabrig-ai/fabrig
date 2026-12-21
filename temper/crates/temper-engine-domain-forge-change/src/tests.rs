@@ -1819,10 +1819,19 @@ fn a_held_change_on_its_requesters_branch_takes_the_head_at_release() {
     assert_eq!(taken.change.state, State::Checking { head: NEW });
     assert_eq!(taken.change.repairs, 0);
     assert_eq!(taken.decision, Decision::None);
-    f.ci = Ci { head: NEW, status: Status::Pending };
-    assert_eq!(decide(&taken.change, &f, &heard()).decision, Decision::Wait { until: Some(at(31)) });
-    f.ci.status = Status::Passed;
-    assert_eq!(decide(&taken.change, &f, &heard()).change.state, State::Gating { head: NEW, asked: Box::new([]) });
+    f.pull = Pull::Open { head: NEW };
+    for (head, status, advances) in
+        [(HEAD, Status::Passed, false), (NEW, Status::Pending, false), (NEW, Status::Passed, true)]
+    {
+        f.ci = Ci { head, status };
+        let next = decide(&taken.change, &f, &heard());
+        if advances {
+            assert!(matches!(next.change.state, State::Gating { head: NEW, .. }));
+        } else {
+            assert_eq!(next.change.state, State::Checking { head: NEW }, "CI {head:?}: {status:?}");
+            assert_eq!(next.decision, Decision::Wait { until: Some(at(31)) }, "CI {head:?}: {status:?}");
+        }
+    }
 }
 
 #[test]

@@ -94,6 +94,19 @@ fn the_stock_directory_holds_seven_files_and_supplies_three_charters() {
 }
 
 #[test]
+fn the_stock_chat_charter_says_to_read_without_starting_work() {
+    let engine = engine(&generated());
+    let chat = engine.charters.iter().find(|charter| charter.number == 17).expect("stock chat");
+    let instructions = core::str::from_utf8(&chat.policy.instructions).expect("chat charter is text");
+    for (rule, words) in [
+        ("read before replying", "Read the checkout and\nits project guide"),
+        ("do not initiate work", "You start nothing yourself."),
+    ] {
+        assert!(instructions.contains(words), "{rule}: {words}");
+    }
+}
+
+#[test]
 fn the_stock_chat_charter_says_where_offers_are_seen_and_how_to_name_them() {
     let instructions = include_str!("../../charters/chat.md").split_whitespace().collect::<Box<[_]>>().join(" ");
     assert!(

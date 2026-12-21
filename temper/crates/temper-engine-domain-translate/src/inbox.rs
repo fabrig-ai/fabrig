@@ -434,6 +434,7 @@ mod tests {
             (1, tasks::MessageKind::QuestionAnswered { question: 42 }, b"", b"Person answered task 2's question 42 in their inbox; task 2 has the answer and does the work"),
             (1, tasks::MessageKind::QuestionAnswered { question: 42 }, b"fruit,count\nGo ahead.", b"Person answered task 2's question 42 in their inbox; task 2 has the answer and does the work:\nfruit,count\nGo ahead."),
             (2, tasks::MessageKind::QuestionEnded { question: 42 }, b"", b"Question 42 ended"),
+            (2, tasks::MessageKind::QuestionOwed, b"Ask your requester.", b"Ask your requester."),
         ];
         for (task, kind, words, expected) in cases {
             let word = tasks::Word {

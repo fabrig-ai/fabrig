@@ -280,6 +280,25 @@ fn checking_holds_name_the_bound_the_execution_clock_reached() {
 }
 
 #[test]
+fn a_repairs_hold_names_the_used_and_allowed_repairs() {
+    let (mut forge, mut env) = restored_change([]);
+    // A lowered allowance can leave more repairs taken than allowed.
+    for (used, allowed, words) in [
+        (3, 3, b"its repairs are spent: 3 of 3 taken".as_slice()),
+        (12, 10, b"its repairs are spent: 12 of 10 taken".as_slice()),
+    ] {
+        let mut row = change_row(None);
+        let task = row.task;
+        row.change.repairs = used;
+        restore(&mut forge, &env, forge::Stored::Change(Box::new(row)));
+        env.limits.forge.change_policy.repairs = allowed;
+        let step = delegates::change_hold_step(&forge, CONNECTOR, &env, task, forge_change::Cause::Repairs, None);
+        assert!(matches!(&step.end, StepEnd::HoldFrom { why: tasks::Hold::Procedure, .. }), "{:?}", step.end);
+        assert_eq!(delegates::into_hold_account_words(step).as_ref(), words);
+    }
+}
+
+#[test]
 fn a_hold_past_questions_names_its_bound() {
     for (open, words) in [
         (&[][..], b"its questions are spent: 4 of 4 taken".as_slice()),

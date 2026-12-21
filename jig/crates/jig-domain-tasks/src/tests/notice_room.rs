@@ -23,6 +23,29 @@ const SLOTS: u32 = 4;
 const ROOMY_BYTES: u32 = 1024;
 const NOTICE: usize = crate::ANSWER_NOTICE_BYTES;
 
+#[test]
+fn an_owed_question_reminder_carries_its_requester_instructions() {
+    let mut h = Harness::new();
+    h.make(vec![task(ROOT, &[])]);
+    for (asks, asked, expected) in [
+        (false, false, None),
+        (true, true, None),
+        (
+            true,
+            false,
+            Some(b"You owe your requester a question: ask your plan with message, as a question, and wait.".as_slice()),
+        ),
+    ] {
+        let row = &mut crate::domain::task_mut(&mut h.domain, ROOT).expect("goal").record;
+        row.spec.asks = asks;
+        row.asked_requester = asked;
+        row.phase = crate::Phase::Active(crate::Active::Idle);
+        h.send(Event::QuestionOwedNotice { task: ROOT, message: QUESTION });
+        let notice = h.domain.task(ROOT).unwrap().inbox.iter().find(|word| word.kind == MessageKind::QuestionOwed);
+        assert_eq!(notice.map(|word| word.words.as_ref()), expected, "asks={asks}, asked={asked}");
+    }
+}
+
 fn delegate(h: &mut Harness, parent: u64, mut child: crate::New) {
     child.funder = Funder::Task(parent);
     let out = h.send(Event::Make {

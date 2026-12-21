@@ -264,29 +264,44 @@ fn a_change_on_its_requesters_branch_asks_no_write_holding() {
     use super::forge;
     let (mut domain, env) = two_forges();
     let connector = domain.config.forge_connector;
-    let spec = tasks::Spec {
-        parameters: Box::new([
-            tasks::Parameter::Resource { name: 1, connector, resource: forge::tag(1, 1) },
-            tasks::Parameter::Bytes { name: 2, value: Box::from(b"main".as_slice()) },
-            tasks::Parameter::Bytes { name: 3, value: Box::from(b"temper/7/g8".as_slice()) },
-            tasks::Parameter::Number { name: 11, value: 1 },
-        ]),
-        ..goal_spec()
-    };
-    let holdings = super::task_holdings(
-        &mut domain,
-        &env,
-        GOAL_PROJECT,
-        GOAL_ROOT,
-        GOAL_CHANGE,
-        tasks::Executor::Procedure { connector, code: super::CHANGE_CODE },
-        &spec,
-        Some(GOAL_TASK),
-        false,
-        &[],
-    )
-    .expect("a change on its requester's branch admitted");
-    assert!(holdings.is_empty(), "the goal keeps its holding instead of handing it down");
+    for (case, recipe, asks_write) in [
+        ("legacy marker", Some(tasks::Parameter::Number { name: 11, value: 1 }), false),
+        (
+            "held way",
+            Some(tasks::Parameter::Bytes {
+                name: forge::WAY_CHANGE,
+                value: b"format = 1\n[change]\n".as_slice().into(),
+            }),
+            false,
+        ),
+        ("explicit branch without a held way", None, true),
+    ] {
+        let spec = tasks::Spec {
+            parameters: [
+                tasks::Parameter::Resource { name: 1, connector, resource: forge::tag(1, 1) },
+                tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
+                tasks::Parameter::Bytes { name: 3, value: b"temper/7/g8".as_slice().into() },
+            ]
+            .into_iter()
+            .chain(recipe)
+            .collect(),
+            ..goal_spec()
+        };
+        let holdings = super::task_holdings(
+            &mut domain,
+            &env,
+            GOAL_PROJECT,
+            GOAL_ROOT,
+            GOAL_CHANGE,
+            tasks::Executor::Procedure { connector, code: super::CHANGE_CODE },
+            &spec,
+            Some(GOAL_TASK),
+            false,
+            &[],
+        )
+        .expect("a change on its requester's branch admitted");
+        assert_eq!(!holdings.is_empty(), asks_write, "{case}");
+    }
 }
 
 const GOAL_PROJECT: u32 = 5;

@@ -200,6 +200,86 @@ fn full_table_observations_name_only_the_live_own_branch_not_a_shared_base() {
 }
 
 #[test]
+fn a_ci_repair_save_pins_its_pull_under_the_goals_hold() {
+    const GOAL: u64 = 7;
+    const GOAL_BRANCH: &[u8] = b"temper/7/g7";
+    const PULL: u64 = 12;
+    let env = tests::env();
+    let name = name(GOAL_BRANCH);
+    let delegate = Some((DELEGATE, change::Delegate::Repair(change::Repair::Ci)));
+    let state = change::State::Repairing { requested: true, why: change::Repair::Ci };
+    for (reported, checked) in [(true, Some(TIP)), (false, None)] {
+        let mut d = tests::domain();
+        let repository = tests::adopted();
+        d.repositories.insert(repository.provider, Box::new(repository)).unwrap();
+        d.heads.insert(name.clone(), BranchHead { name: name.clone(), commit: fixtures::HEAD, owned: true }).unwrap();
+        d.holds
+            .insert(
+                name.clone(),
+                Hold {
+                    name: name.clone(),
+                    task: GOAL,
+                    writer: Some(Writer::Run { task: DELEGATE, attempt: 1 }),
+                    drift: None,
+                    beside: None,
+                    caught_up: None,
+                    start_head: None,
+                    dot_goal: crate::DotGoal::Unrecorded,
+                    design_writers: Box::new([]),
+                },
+            )
+            .unwrap();
+        let mut row = change();
+        row.branch = GOAL_BRANCH.into();
+        row.change.state = state.clone();
+        row.change.last_head = Some(fixtures::HEAD);
+        row.pull = Some(PULL);
+        row.pending = None;
+        row.delegate = delegate.clone();
+        d.changes.insert(TASK, row).unwrap();
+        let mut out = Queue::uncapped();
+        d.admit_push(
+            &env,
+            &name,
+            Some(fixtures::HEAD),
+            TIP,
+            crate::Sender::Attempt { task: DELEGATE, attempt: 1 },
+            &mut out,
+        )
+        .expect("repair's admitted save");
+        if reported {
+            answered(&mut d, &env, DELEGATE, 1, &[(name.clone(), TIP, true)], &mut out);
+        } else {
+            d.holds.get_mut(&name).unwrap().writer = Some(Writer::Lost { task: DELEGATE, attempt: 1 });
+            let owner = Token::new(10);
+            d.lost
+                .insert(
+                    owner,
+                    PendingLost {
+                        task: DELEGATE,
+                        attempt: 1,
+                        name: name.clone(),
+                        state: LostReadState::Asked,
+                        last_answer: None,
+                        kind: LostWriterKind::Slot,
+                    },
+                )
+                .unwrap();
+            lost_read(&mut d, &env, owner, Ok(skein_forge::api::Answer::Commit(TIP)), &mut out);
+        }
+        let hold = d.hold(&name).expect("goal keeps the branch");
+        assert_eq!(hold.task, GOAL, "reported={reported}");
+        assert_eq!(hold.writer, None, "reported={reported}");
+        let repair = d.change(TASK).expect("live landing");
+        let (pull, _, _, head) = repair.review_target().expect("repair brief's pull");
+        assert_eq!((pull, head), (PULL, TIP), "reported={reported}");
+        assert_eq!(repair.change.last_checked, checked, "reported={reported}");
+        assert_eq!(repair.delegate, delegate, "reported={reported}");
+        assert_eq!(repair.change.state, state, "reported={reported}");
+    }
+}
+
+#[test]
 fn lost_read_at_capacity_releases_the_slot_without_claiming_the_tip() {
     let (mut d, env) = full();
     d.changes.insert(TASK, change()).unwrap();

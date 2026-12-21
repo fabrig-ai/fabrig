@@ -772,13 +772,9 @@ fn every_row_of_b2s_tree_reads_whole_on_standard() {
     let joins = temper_engine_domain_world::forge_routes::box_joins();
     let standard = jig_protocol_config::stock().store.joins;
     assert_eq!(joins, standard);
-    assert_eq!(standard, 16, "Standard's stock join bound");
     assert_eq!(world.store.read_joins(), joins, "the real store uses the box allowance");
     let tasks::Party::Person(person) = record(&world, tree.chat).requester else { panic!("the person's chat") };
-    let lines = box_limits().documents.lines;
-    assert_eq!(lines, 16, "the box's document-line bound");
-    assert_eq!(world.env.limits.documents.lines, lines);
-    let lines = usize::try_from(lines).expect("bounded document lines");
+    assert_eq!(world.env.limits.documents.lines, box_limits().documents.lines);
     for expected in read_rows(&tree) {
         // Owner membership permits the person to read all eleven tasks in this tree.
         let document = task_document(world.party_read(reads::Read::Task { task: expected.task }));
@@ -789,23 +785,18 @@ fn every_row_of_b2s_tree_reads_whole_on_standard() {
             assert!(document.delegates.is_empty());
             assert!(document.result.is_some());
         }
-        // Documents display lineage root first; inspect nearest first to verify
-        // that their separate line bound keeps the closest ancestors.
-        let mut lineage = document.lineage.iter().map(|chip| chip.number).collect::<Vec<_>>();
-        lineage.reverse();
-        let expected_lineage = expected.ancestors.iter().take(lines).copied().collect::<Vec<_>>();
-        // Reviewers' five parameters share the lineage's receiving bound.
-        let parameters = record(&world, expected.task).spec.parameters.len();
+        // Standard serves every ancestor and parameter in the person's document.
+        let lineage = document.lineage.iter().map(|chip| chip.number).collect::<Vec<_>>();
+        assert_eq!(lineage.len(), expected.ancestors.len(), "{} document lineage", expected.name);
+        assert!(expected.ancestors.iter().all(|task| lineage.contains(task)), "{} document ancestors", expected.name);
         assert_eq!(
             usize::try_from(document.spec.parameters.len()).expect("bounded parameters"),
-            parameters.min(lines),
+            record(&world, expected.task).spec.parameters.len(),
             "{} document parameters",
             expected.name
         );
-        let parameters_cut = parameters > lines;
-        assert_eq!(document.spec.cut, parameters_cut, "{} spec lists cut", expected.name);
-        assert_eq!(document.cut, expected.ancestors.len() > lines || parameters_cut, "{} document cut", expected.name);
-        assert_eq!(lineage, expected_lineage, "{} nearest document ancestors", expected.name);
+        assert!(!document.spec.cut, "{} spec lists served whole", expected.name);
+        assert!(!document.cut, "{} document served whole", expected.name);
         let (rows, next) = stored_page(&mut world, person, reads::Scope::Task { task: expected.task }, None);
         assert!(next.is_none());
         let [row] = rows.as_ref() else { panic!("one task point") };
@@ -839,7 +830,7 @@ fn every_row_of_b2s_tree_reads_whole_on_standard() {
         let ended = expected.requester.map(|parent| ended_row(&mut world, person, parent, &expected));
         assert!(ended.is_none_or(|count| count <= joins));
         println!(
-            "{}#{}: point={point}, history-first-page={history_page_joins} ({} rows), ended-row={ended:?}; ancestors={:?}; document-cut={}, document-nearest={lineage:?}",
+            "{}#{}: point={point}, history-first-page={history_page_joins} ({} rows), ended-row={ended:?}; ancestors={:?}; document-cut={}, document-lineage={lineage:?}",
             expected.name,
             expected.task,
             history.len(),
@@ -957,12 +948,6 @@ fn a_chats_forged_answer_is_refused_by_name() {
         if problem.why == tasks::Refusal::PersonAnswers { question }),
         "{refused:?}"
     );
-    let rendered = temper_engine_smith::answer(refused);
-    assert!(rendered.error());
-    assert_eq!(
-        rendered.text(),
-        format!("Refused: task {} your person answers question {question} in their inbox", work.task).as_bytes()
-    );
     assert_eq!(record(&world, work.task).questions.len(), 1);
     assert!(!record(&world, work.task).inbox.iter().any(|word| matches!(word.kind, tasks::MessageKind::Answer { .. })));
 
@@ -1032,12 +1017,7 @@ fn an_agreed_goal_finishing_before_asking_is_parked_then_woken_and_asks() {
     let resumed = admitted(&world, task);
     assert!(resumed.attempt > work.attempt);
     assert!(resumed.run.policy.resume);
-    let notice =
-        resumed.messages.iter().find(|word| word.kind == tasks::MessageKind::QuestionOwed).expect("owing notice");
-    assert_eq!(
-        engine::inbox_words(chat.task, notice).as_ref(),
-        b"You owe your requester a question: ask your plan with message, as a question, and wait."
-    );
+    assert!(resumed.messages.iter().any(|word| word.kind == tasks::MessageKind::QuestionOwed), "owing notice");
     assert!(matches!(
         call(
             &mut world,
@@ -1058,21 +1038,22 @@ fn a_stock_chat_reads_an_absent_fix_and_replies_without_a_change() {
     let defaults = defaults();
     let world = World::configured_stock_limits(&defaults, &model(), &box_limits());
     let (mut world, chat) = started_world_with_words(world, &defaults, REQUEST, StartAs::Chat);
-    let words = core::str::from_utf8(&chat.run.policy.instructions).expect("stock chat words");
-    assert!(words.contains("Read the checkout and\nits project guide"));
-    assert!(words.contains("You start nothing yourself."));
     let head =
         fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file", CODE, 1).expect("table printer");
     let answer = super::change_tool::named_read(&mut world, &chat, 93, b"read_branch", br#"{"branch":"main"}"#);
-    let rendered = temper_engine_smith::answer(&answer);
-    let digits = engine::commit_text(&translate::commit(head));
-    assert!(!rendered.error(), "{answer:?}");
-    assert!(rendered.text().windows(digits.len()).any(|part| part == digits.as_ref()));
+    let engine::CallAnswer::ForgeRead(result) = answer else { panic!("main read: {answer:?}") };
+    let Ok(skein_forge::api::Answer::Commit(commit)) = *result else { panic!("main head: {result:?}") };
+    assert_eq!(commit, translate::commit(head));
+    let digits = engine::commit_text(&commit);
     let input = format!(r#"{{"head":"{}","path":"file"}}"#, core::str::from_utf8(&digits).expect("commit hex"));
     let answer = super::change_tool::named_read(&mut world, &chat, 94, b"read_file", input.as_bytes());
-    let rendered = temper_engine_smith::answer(&answer);
-    assert!(!rendered.error(), "{answer:?}");
-    assert!(rendered.text().windows(CODE.len()).any(|part| part == CODE));
+    let engine::CallAnswer::ForgeRead(result) = answer else { panic!("file read: {answer:?}") };
+    let Ok(skein_forge::api::Answer::File { head: read_head, bytes, truncated, .. }) = *result else {
+        panic!("file content: {result:?}")
+    };
+    assert_eq!(read_head, commit);
+    assert!(!truncated);
+    assert_eq!(bytes.as_ref(), CODE);
     // The scripted worker follows the stock instructions using the code it read.
     world.send(protocol::turn(CHANNEL, chat.task, chat.attempt, 1, 0, None, REPLY));
     park_after_turn(&mut world, &chat, None, 1);
