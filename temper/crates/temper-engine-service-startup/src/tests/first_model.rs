@@ -730,7 +730,12 @@ impl StockBox {
 fn claude_alone_runs_the_stock_chat() {
     let mut world = stock_box(OneAccount::Claude);
     world.worker();
-    world.assert_offer(&[(CLAUDE, b"high"), (b"claude-sonnet-5-5", b"high"), (FABLE, b"high")]);
+    world.assert_offer(&[
+        (CLAUDE, b"high"),
+        (b"claude-sonnet-5-5", b"high"),
+        (FABLE, b"high"),
+        (b"claude-opus-5-6", b"high"),
+    ]);
     world.assert_previews(Some(CLAUDE), Some(CLAUDE));
     let task = world.create(1, None);
     let document = world.document(task);
@@ -902,6 +907,7 @@ fn both_accounts_offer_every_model_and_preview_the_users_first_choice() {
         (FABLE, b"high"),
         (ASTRA, b"high"),
         (b"gpt-6.3-astra", b"high"),
+        (b"claude-opus-5-6", b"high"),
     ]);
     world.assert_previews(Some(CLAUDE), Some(CLAUDE));
 }
@@ -937,7 +943,7 @@ fn a_lapsed_login_withdraws_its_offer_and_marks_me_but_keeps_the_tasks_model() {
         window: core::documents::Window { rows: world.driver.env.limits.documents.rows, after: None },
     }));
     world.pump();
-    assert!(world.watched_frame(0).projects.iter().all(|project| project.offer.len() == 3));
+    assert!(world.watched_frame(0).projects.iter().all(|project| project.offer.len() == 4));
     world.driver.send(Event::Party(PartyInput::Delivered { watcher: ME_WATCH }));
     world.pump();
     let before_lapse = world.driver.delivered.len();
@@ -977,7 +983,7 @@ fn init_limits_hold_the_stock_models_and_four_previews_per_project_on_the_wire()
     let mut frame = world.frame();
     let limits = world.driver.env.limits;
     let mut project = frame.projects.as_slice().first().unwrap().clone();
-    assert_eq!(project.offer.len(), 7);
+    assert_eq!(project.offer.len(), 8);
     // Size the goal preview too: a project's chosen goal executor may be resolved
     // to the coding charter. The stock leaves that executor for the person to pick.
     let choice = project.defaults.as_slice().first().unwrap().1.clone();
@@ -1032,7 +1038,7 @@ fn init_limits_hold_the_stock_models_and_four_previews_per_project_on_the_wire()
     let mut seen = 0_u32;
     while let Some(bytes) = skein_codec::piece::split(&mut projects).unwrap() {
         let project = wire::MeProject::decode(&world.client_limits.wire, &mut Reader::new(&bytes)).unwrap();
-        assert_eq!(project.models.len(), 7);
+        assert_eq!(project.models.len(), 8);
         assert_eq!(project.defaults.len(), 4);
         seen = seen.checked_add(1).unwrap();
     }
@@ -1222,7 +1228,11 @@ fn a_release_raises_the_stock_output_past_the_stored_model_changes() {
         })
         .collect();
     raised.sort_unstable();
-    assert_eq!(raised.as_ref(), [2_u32, 3, 5, 6, 7, 9, 10, 11, 12], "the release carries the unchanged stock models");
+    assert_eq!(
+        raised.as_ref(),
+        [2_u32, 3, 5, 6, 7, 9, 10, 11, 12, 13],
+        "the release carries the unchanged stock models"
+    );
 
     let current = test_access::core(world.driver.root.test_engine()).settings.current();
     for (number, value) in &changes {

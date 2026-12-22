@@ -1077,7 +1077,7 @@ fn jig_accepts_stock_settings(mut defaults: jig_domain_core::settings::Defaults,
 #[test]
 fn stock_models_keep_a_five_minute_cache_except_the_scripted_one() {
     let models = crate::stock::models(&with_scripted(engine(&generated()).llm));
-    assert_eq!(models.len(), 12);
+    assert_eq!(models.len(), 13);
     for model in models {
         assert_eq!(model.model.cache_life_ms, if model.model.name.as_ref() == b"demo" { 0 } else { 300_000 });
     }
@@ -1365,6 +1365,7 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
         "claude-fable-5-2",
         "gpt-6.2-astra",
         "gpt-6.3-astra",
+        "claude-opus-5-6",
     ];
     let astra_first: &[&str] = &[
         "claude-opus-5-5",
@@ -1374,6 +1375,7 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
         "gpt-6.1-terra",
         "claude-fable-5-2",
         "gpt-6.3-astra",
+        "claude-opus-5-6",
     ];
     let code_first: &[&str] = &[
         "gpt-6.2-sol",
@@ -1383,8 +1385,10 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
         "claude-fable-5-2",
         "gpt-6.2-astra",
         "gpt-6.3-astra",
+        "claude-opus-5-6",
     ];
-    let fallback: &[&str] = &["claude-sonnet-5-5", "gpt-6.1-terra", "claude-fable-5-2", "gpt-6.3-astra"];
+    let fallback: &[&str] =
+        &["claude-sonnet-5-5", "gpt-6.1-terra", "claude-fable-5-2", "gpt-6.3-astra", "claude-opus-5-6"];
     let single: &[&str] = &["gpt-6.1-sol"];
     for (llm, ordinary, astra_first, code_first) in [
         (single_engine().llm, single, single, single),
@@ -2523,7 +2527,7 @@ fn stock_numbers_each_model_for_good_and_withdraws_retired_models() {
     // A typed caller's leftover table cannot replace the binary's catalogue.
     llm.models = Box::new([fixtures::small_model()]);
     let models = crate::stock::models(&llm);
-    assert_eq!(models.len(), 12);
+    assert_eq!(models.len(), 13);
     for (entry, (number, provider, name, cached, cache_write)) in models.iter().zip([
         (1, 2, "claude-opus-5-5", 200, Some(5_000)),
         (2, 2, "claude-sonnet-5-5", 200, Some(2_500)),
@@ -2537,6 +2541,7 @@ fn stock_numbers_each_model_for_good_and_withdraws_retired_models() {
         (10, 2, "claude-fable-5-2", 200, Some(10_000)),
         (11, 1, "gpt-6.2-astra", 400, Some(10_000)),
         (12, 1, "gpt-6.3-astra", 400, Some(10_000)),
+        (13, 2, "claude-opus-5-6", 200, Some(5_000)),
     ]) {
         assert_eq!(
             (entry.number, entry.model.provider, entry.model.name.as_ref()),
@@ -2556,7 +2561,8 @@ fn stock_numbers_each_model_for_good_and_withdraws_retired_models() {
     assert_eq!(models[7].model.name.as_ref(), b"demo");
     for row in &models[9..] {
         let model = &row.model;
-        assert_eq!((model.price_unit, model.input_price, model.output_price), (1_000_000, 8_000, 40_000));
+        let (input, output) = if row.number == 13 { (4_000, 20_000) } else { (8_000, 40_000) };
+        assert_eq!((model.price_unit, model.input_price, model.output_price), (1_000_000, input, output));
         assert_eq!(model.default_effort(), Some(b"high".as_slice()));
         assert!(model.speed.is_none());
     }
@@ -2582,7 +2588,7 @@ fn the_stock_declares_faster_speeds_without_choosing_them() {
         assert!(catalogue::fits(entry, entry.number));
         assert_eq!(model.speed, None);
         let speeds: &[SpeedRow<'_>] = match model.name.as_ref() {
-            b"claude-opus-5-5" => &[(b"fast", &[], 8_000, 400, 10_000, 40_000)],
+            b"claude-opus-5-5" | b"claude-opus-5-6" => &[(b"fast", &[], 8_000, 400, 10_000, 40_000)],
             b"gpt-6.2-sol" => &[
                 (b"fast", &[b"priority"], 4_000, 200, 5_000, 20_000),
                 (b"ultrafast", &[], 12_000, 600, 15_000, 60_000),
@@ -2611,15 +2617,15 @@ fn the_stock_declares_faster_speeds_without_choosing_them() {
 }
 
 #[test]
-fn all_deployments_have_seven_active_models_and_the_playground_default_is_scripted() {
+fn all_deployments_have_eight_active_models_and_the_playground_default_is_scripted() {
     let bare = engine(&temper_config_shell::init_document(false));
     let models = crate::stock::models(&bare.llm);
     let active: Box<[_]> = models.iter().filter(|entry| !entry.withdrawn).map(|entry| entry.number).collect();
-    assert_eq!(active.as_ref(), [1, 2, 6, 9, 10, 11, 12]);
+    assert_eq!(active.as_ref(), [1, 2, 6, 9, 10, 11, 12, 13]);
     let mut llm = with_scripted(engine(&generated()).llm);
     llm.providers = llm.providers.into_vec().into_iter().filter(|provider| provider.number == 3).collect();
     let models = crate::stock::models(&llm);
-    assert_eq!(models.len(), 12);
+    assert_eq!(models.len(), 13);
     assert_eq!((models[7].number, models[7].model.provider, models[7].model.name.as_ref()), (8, 3, b"demo".as_slice()));
     let defaults = crate::stock::checked(&llm, 10_660).unwrap();
     for charter in &defaults.charters {
