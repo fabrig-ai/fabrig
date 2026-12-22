@@ -859,7 +859,6 @@ pub(crate) fn route_account(
     tag_account(core, env, work, out)
 }
 
-#[expect(clippy::too_many_lines, reason = "the fleet entrance keeps its fences and refusal routing together")]
 pub(crate) fn route_fleet(
     core: &mut Core,
     env: &Env<Limits>,
