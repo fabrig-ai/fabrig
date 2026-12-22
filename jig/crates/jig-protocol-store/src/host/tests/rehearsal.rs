@@ -217,7 +217,7 @@ fn rehearsal_with_paged_jobs_and_snapshots_never_waits_without_work_in_flight() 
 fn rehearsal_jobs_and_snapshots_finish_the_restart_census() {
     let mut world = opened_rehearsal();
     // Follow the snapshot file from sync to close before restart asks for
-    // history (skein/docs/design/data/kv.md, 5 and 6.3).
+    // history (skein/docs/design/data/kv-files.md, "A snapshot").
     let mut snapshot = None;
     let mut closing = false;
     for _ in 0_u32..64 {

@@ -1,4 +1,4 @@
-//! Independent SKVC fixture framing (skein/docs/design/data/kv.md, 3).
+//! Independent SKVC fixture framing (skein/docs/design/data/kv-files.md, "A commit frame").
 type Put = (Box<[u8]>, Box<[u8]>);
 pub(crate) fn commit_keys(raw: &[u8]) -> Option<Vec<Put>> {
     let mut input = skein_lib::Reader::new(raw);
@@ -28,7 +28,7 @@ pub(crate) fn commit_keys(raw: &[u8]) -> Option<Vec<Put>> {
 
 type Row = (Box<[u8]>, Box<[u8]>);
 
-/// One source commit in skein's framed format (skein/docs/design/data/kv.md, 3).
+/// One source commit in skein's framed format (skein/docs/design/data/kv-files.md, "A commit frame").
 pub(crate) fn source_commit(rows: &[Row], position: u64) -> Vec<u8> {
     let mut body = Vec::new();
     for (key, value) in rows {
