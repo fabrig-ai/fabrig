@@ -13,7 +13,7 @@ fn goal_charter() -> run::Charter {
     assignment.run.policy.turns = 9;
     assignment.run.policy.reserve_turns = 2;
     assignment.run.authority.tools = tasks::Tools(jig_domain_core::ToolFamilies::JIG.message.0);
-    crate::charter(&assignment)
+    crate::tests::fixture_charter(&assignment)
 }
 
 /// Spend the ordinary turns through Smith's typed run boundary, take the reserve and send `input` by the message

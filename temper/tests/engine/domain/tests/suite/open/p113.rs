@@ -36,7 +36,7 @@ fn goal(world: &mut World, key: u8, words: &[u8]) -> engine::Assignment {
     let (task, _, _) = starting::started(starting::start(world, key, work), b"p113");
     for _ in 0..STEPS {
         if let Some(run) = world.assigned.iter().find(|run| run.task == task) {
-            return run.clone();
+            return run.assignment.clone();
         }
         world.tick();
     }

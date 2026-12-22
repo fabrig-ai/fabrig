@@ -4,10 +4,11 @@ use super::super::{
     goal_delivery, goal_landing,
 };
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const STEPS: u32 = 1600; // Two rounds plus the client's bounded uncertain-write recovery.
 
-fn running_turn_goal() -> (World, engine::Assignment, Box<[u8]>) {
+fn running_turn_goal() -> (World, ObservedRun, Box<[u8]>) {
     const SLOTS: u32 = 3;
     const HOLDS: u32 = 12;
     let world = World::configured_limits(

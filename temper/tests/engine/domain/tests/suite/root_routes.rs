@@ -3019,7 +3019,7 @@ fn placements(driver: &Driver) -> Vec<(Token, u64, u64)> {
         .delivered
         .iter()
         .filter_map(|delivery| {
-            if let Delivery::Assigned { channel, assignment } = delivery {
+            if let Delivery::Assigned { channel, assignment, .. } = delivery {
                 Some((*channel, assignment.task, assignment.attempt))
             } else {
                 None

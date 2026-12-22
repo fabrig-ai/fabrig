@@ -306,7 +306,6 @@ pub fn assignment_with_settings(
 ) -> temper_engine_domain::Assignment {
     let task = task_record(7);
     temper_engine_domain::Assignment {
-        model_routes: temper_engine_domain::charter_fit::ModelRoutes::empty(),
         requester: task.requester,
         confined: false,
         in_work: false,
@@ -332,7 +331,6 @@ pub fn assignment_with_settings(
             authority: task.authority,
             budget: 20,
         }),
-        sections: Box::new([]),
         messages: Box::new([]),
         saved: Box::new([]),
         workstream: 7,

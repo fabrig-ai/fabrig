@@ -43,10 +43,15 @@ fn document(heading: Option<&[u8]>) -> parts::Document {
 const BUILD: &str = "1a2b3c4d5e6f";
 
 fn root(sections: u32, documents: Box<[parts::Document]>) -> (Domain, Env<Limits>) {
+    root_with_spec_room(sections, documents, 0)
+}
+
+fn root_with_spec_room(sections: u32, documents: Box<[parts::Document]>, spec_bytes: u32) -> (Domain, Env<Limits>) {
     use jig_domain_accounts as accounts;
     use jig_domain_people as people;
 
     let mut limits = resume_fixture::limits();
+    limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(spec_bytes);
     limits.brief.sections = sections;
     limits.forge.brief_sections =
         limits.brief.briefs.checked_mul(limits.brief.sections).unwrap().checked_mul(2).unwrap();
@@ -200,7 +205,7 @@ fn a_missing_document_section_is_titled_with_its_document() {
         assert_eq!(section.kind, BriefKind::Forge(ForgeBriefKind::Document(title.into())));
         assert_eq!(section.body, BriefBody::Missing(why));
     }
-    assert_eq!(crate::budget::section_bytes(&completed), 23 + 33);
+    assert_eq!(crate::budget::gathered_text_bytes(&completed), 0);
     assert!(domain.brief_document_titles.is_empty());
     domain.reclaim();
     assert!(domain.brief_connectors.is_empty());
@@ -451,20 +456,27 @@ fn a_direct_delegates_plan_uses_a_change_section_even_for_a_persons_gate() {
 }
 
 fn make_agent(domain: &mut Domain, env: &Env<Limits>, requester: tasks::Party) -> u64 {
+    make_agent_with_words(domain, env, requester, b"live goal")
+}
+
+fn make_agent_with_words(domain: &mut Domain, env: &Env<Limits>, requester: tasks::Party, words: &[u8]) -> u64 {
     use jig_domain_link as link;
-    use skein_lib::Duration;
+    use skein_lib::{Duration, ReplyTo};
 
     let mut authority = super::held_assignment().run.authority;
     authority.budget.spend = 99;
     authority.models = tasks::Models::All;
-    let task = super::projection_settled::make_task_with_budget(
+    let task = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Task).unwrap();
+    let mut new = super::funded_task(task, 1, tasks::Executor::Agent { charter: 1 }, authority);
+    new.numbers.budget = 99;
+    new.spec.words = words.into();
+    super::projection_settled::start_task(
         domain,
         env,
-        None,
-        tasks::Executor::Agent { charter: 1 },
         requester,
-        authority,
-        99,
+        [ReplyTo::new(Token::new(2)), ReplyTo::new(Token::new(3))],
+        true,
+        new,
     );
     jig_domain_fleet::step(
         &mut test_access::core_mut(&mut domain.engine).fleet,
@@ -826,13 +838,203 @@ fn assert_drops(domain: &mut Domain, env: &Env<Limits>, sections: &[parts::Secti
     assert!(domain.brief_connectors.is_empty());
 }
 
+const CHARTER_TASK_WORDS: &[u8] = &[b'x'; 128];
+const CLAIM_PASSES: u32 = 32;
+
+struct CharterClaim {
+    domain: Domain,
+    env: Env<Limits>,
+    task: u64,
+    attempt: u64,
+    requests: Queue<core::Request>,
+}
+
+fn charter_claim() -> CharterClaim {
+    let (mut domain, env) = root_with_spec_room(1, Box::new([]), CHARTER_TASK_WORDS.len().try_into().unwrap());
+    let task = make_agent_with_words(&mut domain, &env, tasks::Party::Deployment { project: 1 }, CHARTER_TASK_WORDS);
+    let plan = plan_from_engine(&mut domain, &env, task);
+    let attempt = plan.attempt;
+    let (sections, planned) = forge_plan(&mut domain, &env, plan);
+    assert!(sections.is_empty());
+    let out = step(&mut domain, &env, planned);
+    route(&mut domain, &env, out);
+    let Some(Work::Connector(connector, claim @ Up::Parts(parts::Up::Claim { taken: true, .. }))) = domain.work.pop()
+    else {
+        panic!("the workspace was claimed");
+    };
+    let requests = step(&mut domain, &env, core::Event::Connector(connector, claim));
+    CharterClaim { domain, env, task, attempt, requests }
+}
+
+struct CharterOutcome {
+    worker: Box<[crate::WorkerRequest]>,
+    terminal: Option<core::TerminalRecord>,
+}
+
+fn finish_charter_claim(claim: &mut CharterClaim, allowance: u64) -> CharterOutcome {
+    use crate::{Event, Request, StoreInput, StoreRequest};
+
+    let CharterClaim { domain, env, task, attempt, requests } = claim;
+    env.limits.assignment.charter_bytes = allowance;
+    domain.limits.assignment.charter_bytes = allowance;
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::route_engine_requests(domain, env, &mut decision, ::core::mem::replace(requests, Queue::uncapped()));
+    super::accept_test_decision(domain, &env.limits.journal, decision, true);
+
+    let mut out = Queue::uncapped();
+    let mut worker = List::uncapped();
+    let mut terminal = None;
+    let mut claim_committed = false;
+    // Each iteration releases the door and then the journal at a fixed clock.
+    for _ in 0..CLAIM_PASSES {
+        crate::release(domain, env, &mut out);
+        crate::release(domain, env, &mut out);
+        while let Some(request) = out.pop() {
+            if let Request::Store(StoreRequest::Commit { number, writes }) = request {
+                for write in writes {
+                    if !claim_committed
+                        && let crate::Write::Save(crate::Record::Core(core::Record::Tasks(tasks::Stored::Attempt(row)))) =
+                            &write
+                        && (row.task, row.attempt) == (*task, *attempt)
+                    {
+                        crate::release(domain, env, &mut out);
+                        assert!(out.is_empty(), "the claim cannot leave before its commit");
+                        claim_committed = true;
+                    }
+                    if let crate::Write::Save(crate::Record::Core(core::Record::Core(core::CoreRecord::Terminal(
+                        row,
+                    )))) = write
+                    {
+                        assert!(claim_committed, "the failure follows the claim's commit");
+                        assert!(terminal.replace(row).is_none(), "one terminal receipt");
+                    }
+                }
+                crate::try_step(domain, env, Event::Store(StoreInput::Committed { number, fill: 0 })).unwrap();
+            } else if let Request::ToChild(released) = request {
+                crate::try_step(domain, env, Event::Released(released)).unwrap();
+            } else if let Request::Worker(request) = request {
+                worker.push(request).unwrap();
+            } else {
+                panic!("unexpected claim output: {request:?}");
+            }
+        }
+        crate::try_step(domain, env, Event::Resume).unwrap();
+    }
+    assert!(claim_committed, "the attempt was durably claimed");
+    assert!(!domain.journal.stopped());
+    assert!(
+        domain.assignment_parts.is_empty(),
+        "assignment still held: {:?} {:?} {:?}",
+        test_access::core(&domain.engine).fleet.attempt_views(),
+        test_access::core(&domain.engine).runs.proof(*task),
+        worker
+    );
+    assert!(domain.run_workspaces.is_empty());
+    assert_eq!(domain.held_bytes(), 0, "no assignment bytes remain after the decision settles");
+    CharterOutcome { worker: worker.into_boxed(), terminal }
+}
+
+fn delivered_charter(outcome: CharterOutcome, claim: &CharterClaim) -> Box<crate::FittedCharter> {
+    assert_eq!(outcome.worker.len(), 1, "one worker assignment: {:?}", outcome.worker);
+    let Some(crate::WorkerRequest::Deliver(crate::Delivery::Assigned { channel, assignment, fitted })) =
+        outcome.worker.into_iter().next()
+    else {
+        panic!("expected a worker assignment");
+    };
+    assert_eq!((channel, assignment.task, assignment.attempt), (Token::new(7), claim.task, claim.attempt));
+    assert!(outcome.terminal.is_none(), "assignment is not a terminal");
+    fitted
+}
+
+fn charter_wire_bytes(charter: &smith_domain_run::Charter) -> u64 {
+    use smith_protocol_translate::{Endpoint, Endpoints, encode_charter};
+
+    let mut entries = List::with_capacity(1);
+    entries.push(Endpoint { number: 1, dialect: 3, name: b"endpoint".as_slice().into() }).unwrap();
+    let encoded = encode_charter(charter, &smith_charter::v5::CEILINGS, &Endpoints::new(entries)).unwrap();
+    skein_lib::len_u64(encoded.len())
+}
+
+#[test]
+fn a_claim_reaches_the_worker_with_its_brief_already_cut() {
+    const CUT_BYTES: u64 = 24;
+    // Give the same claim room for everything first, to price the uncut brief.
+    let mut roomy = charter_claim();
+    let roomy_result = finish_charter_claim(&mut roomy, u64::MAX);
+    let mut whole = delivered_charter(roomy_result, &roomy);
+    let allowance = whole.charter.owned_bytes().unwrap().max(charter_wire_bytes(&whole.charter)) - CUT_BYTES;
+
+    let mut tight = charter_claim();
+    let tight_result = finish_charter_claim(&mut tight, allowance);
+    let mut fitted = delivered_charter(tight_result, &tight);
+    let [section] = fitted.charter.brief.sections.as_ref() else {
+        panic!("the fitted Task section: {:?}; whole: {:?}", fitted.charter.brief, whole.charter.brief);
+    };
+    assert_eq!(section.title.as_ref(), b"Task");
+    assert!(section.text.starts_with(b"xxxx"));
+    assert!(skein_lib::bytes::find(&section.text, b"[cut ").is_some());
+    assert!(section.text.ends_with(b" bytes; whole: the task's activity]\n"));
+    let [original] = whole.charter.brief.sections.as_ref() else { panic!("the whole Task section") };
+    assert!(section.text.len() < original.text.len());
+    assert_eq!(fitted.gathered_text_bytes, skein_lib::len_u64(original.text.len()));
+    assert!(fitted.charter.owned_bytes().unwrap() <= allowance);
+    assert!(charter_wire_bytes(&fitted.charter) <= allowance);
+    assert_eq!(fitted.charter.llm.context_reference, None);
+    assert_eq!(fitted.routes, whole.routes);
+    fitted.charter.brief.sections = Box::new([]);
+    whole.charter.brief.sections = Box::new([]);
+    assert_eq!(fitted.charter, whole.charter, "fitting only changes the brief");
+}
+
+#[test]
+fn a_claim_whose_fixed_charter_cannot_fit_is_settled_by_the_engine() {
+    let mut roomy = charter_claim();
+    let roomy_result = finish_charter_claim(&mut roomy, u64::MAX);
+    let mut fitted = delivered_charter(roomy_result, &roomy);
+    fitted.charter.brief.sections = Box::new([]);
+    let fixed = fitted.charter.owned_bytes().unwrap();
+    let bound = fixed - 1;
+    let reason = skein_lib::bytes::concat(&[
+        b"charter.fixed_owned: ",
+        skein_lib::Decimal::of(fixed).as_bytes(),
+        b" bytes, bound ",
+        skein_lib::Decimal::of(bound).as_bytes(),
+    ]);
+    let mut refused = charter_claim();
+    let spent = test_access::core(&refused.domain.engine).tasks.task(refused.task).unwrap().numbers.spent;
+    let outcome = finish_charter_claim(&mut refused, bound);
+
+    assert!(outcome.worker.is_empty(), "no worker participated: {:?}", outcome.worker);
+    assert!(refused.domain.claimed_runs.is_empty());
+    let core = test_access::core(&refused.domain.engine);
+    assert!(core.fleet.attempt_views().is_empty());
+    let receipt = outcome.terminal.expect("jig committed a terminal receipt");
+    assert_eq!((receipt.task, receipt.attempt, receipt.cumulative), (refused.task, refused.attempt, 0));
+    let why = reason.as_ref();
+    let class = tasks::Class::Permanent;
+    assert_eq!(receipt.end, tasks::End::FailedWithReason { class, reason: why.into() });
+    let task = core.tasks.task(refused.task).expect("settled task");
+    assert_eq!((task.last_answer(), task.numbers.spent), (Some(refused.attempt), spent));
+    assert_eq!(
+        task.retry_notice(),
+        Some(&tasks::RetryNotice::Failed {
+            class,
+            count: 1,
+            allowance: refused.env.limits.tasks.retries.permanent.retries,
+            reason: Some(why.into()),
+        })
+    );
+}
+
 enum DocumentHandoff {
     Held,
     Lost,
     DifferentSize,
 }
 
-fn prepared_document(handoff: DocumentHandoff) -> (crate::Assignment, u32, Box<[tasks::AttemptRow]>) {
+fn prepared_document(
+    handoff: DocumentHandoff,
+) -> (crate::Assignment, Box<crate::FittedCharter>, u32, Box<[tasks::AttemptRow]>) {
     let (mut domain, env, plan) = plan_document_run(8, Box::new([document(Some(b"Safety"))]));
     let task = plan.task;
     let (sections, answer) = forge_plan(&mut domain, &env, plan);
@@ -887,47 +1089,35 @@ fn prepared_document(handoff: DocumentHandoff) -> (crate::Assignment, u32, Box<[
     }
     route(&mut domain, &env, outputs);
     let prepared = super::prepared_assignment(&mut domain, &env.limits.journal);
-    let assignment = crate::link::assignment(&mut domain, *prepared);
-    assert_eq!(domain.held_bytes(), crate::budget::section_bytes(&assignment.sections));
+    let (assignment, fitted) = crate::link::assignment(&mut domain, *prepared);
+    assert_eq!(domain.held_bytes(), crate::budget::assignment_bytes(&assignment, &fitted));
     assert!(domain.brief_document_titles.is_empty());
     domain.reclaim();
     assert!(domain.brief_connectors.is_empty());
     assert!(domain.forge.briefs_idle());
-    (assignment, size, writes.into_boxed())
+    (assignment, fitted, size, writes.into_boxed())
 }
 
-fn gathered_document(handoff: DocumentHandoff) -> (crate::Assignment, u32) {
-    let (assignment, size, _) = prepared_document(handoff);
-    (assignment, size)
-}
-
-fn titled_document(assignment: &crate::Assignment) -> &crate::BriefSection {
-    let section = assignment.sections.last().expect("document follows core text");
-    assert_eq!(
-        section.kind,
-        BriefKind::Forge(ForgeBriefKind::Document(b"org/rules docs/rules.md, \"Safety\"".as_slice().into()))
-    );
+fn titled_document(fitted: &crate::FittedCharter) -> &smith_domain_run::Section {
+    let section = fitted.charter.brief.sections.last().expect("document follows core text");
+    assert_eq!(section.title.as_ref(), b"Document org/rules docs/rules.md, \"Safety\"");
     section
 }
 
 #[test]
 fn a_gathered_document_keeps_its_kind_and_frees_the_binding_when_prepared() {
-    let (assignment, size) = gathered_document(DocumentHandoff::Held);
-    let section = titled_document(&assignment);
-    assert_eq!(
-        section.body,
-        BriefBody::Text(b"Repository org/rules on forge.example is not adopted.".as_slice().into())
-    );
-    assert_eq!(crate::budget::section_bytes(::core::slice::from_ref(section)), u64::from(size) + 33);
+    let (_, fitted, size, _) = prepared_document(DocumentHandoff::Held);
+    let section = titled_document(&fitted);
+    assert_eq!(section.text.as_ref(), b"Repository org/rules on forge.example is not adopted.");
+    assert_eq!(skein_lib::len_u64(section.text.len()), u64::from(size));
 }
 
 #[test]
 fn an_unavailable_gathered_document_goes_into_the_prepared_run_as_missing() {
     for handoff in [DocumentHandoff::Lost, DocumentHandoff::DifferentSize] {
-        let (assignment, _) = gathered_document(handoff);
-        let section = titled_document(&assignment);
-        assert_eq!(section.body, BriefBody::Missing(brief::GatherMissing::Failed));
-        assert_eq!(crate::budget::section_bytes(::core::slice::from_ref(section)), 33, "only its title is charged");
+        let (_, fitted, _, _) = prepared_document(handoff);
+        let section = titled_document(&fitted);
+        assert_eq!(section.text.as_ref(), b"[read failed]");
     }
 }
 
@@ -1117,7 +1307,7 @@ fn two_parties_watching_dismissed_get_their_own_documents() {
 
 #[test]
 fn a_root_build_is_kept_on_the_claimed_attempt() {
-    let (assignment, _, rows) = prepared_document(DocumentHandoff::Held);
+    let (assignment, _, _, rows) = prepared_document(DocumentHandoff::Held);
     for row in rows {
         if (row.task, row.attempt) == (assignment.task, assignment.attempt) {
             assert_eq!(row.sources.as_ref().expect("claim sources").build.as_ref(), BUILD);

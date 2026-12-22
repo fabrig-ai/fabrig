@@ -1,5 +1,6 @@
 //! Shared producer completion and durable delegate inspection.
 use super::super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 pub(crate) const OWNER: u64 = 1;
 pub(crate) const PUSHER: u64 = 2;
@@ -32,7 +33,7 @@ pub(crate) fn answer_producer(world: &mut World, producer: &engine::Assignment) 
     world.send(event);
 }
 
-pub(crate) fn next_delegate(world: &mut World) -> engine::Assignment {
+pub(crate) fn next_delegate(world: &mut World) -> ObservedRun {
     for _ in 0..MAX_TICKS {
         world.tick();
         if let Some(assignment) = world.assigned.get(DELEGATE_INDEX) {

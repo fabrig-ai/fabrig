@@ -401,7 +401,7 @@ fn start_offers_the_callers_members_and_only_with_control_its_plan() {
             if work == WorkTools::Standing {
                 assignment.run.ended_by = jig_domain_tasks::EndedBy::Standing;
             }
-            let tools = crate::charter(&assignment).grants.host_tools;
+            let tools = crate::tests::fixture_charter(&assignment).grants.host_tools;
             let tool = |name: &[u8]| tools.iter().find(|tool| tool.name.as_ref() == name);
             assert!(tool(b"goal").is_none());
             assert!(tool(b"change").is_none());

@@ -205,7 +205,6 @@ fn walking_referee_rejects_wrong_task_or_uncommitted_or_duplicate_assignment() {
     let mut world = settled();
     let task = ended(&world);
     let mut assignment = Assignment {
-        model_routes: engine::charter_fit::ModelRoutes::empty(),
         requester: jig_domain_tasks::Party::Person(1),
         confined: false,
         in_work: false,
@@ -231,22 +230,6 @@ fn walking_referee_rejects_wrong_task_or_uncommitted_or_duplicate_assignment() {
             authority: task.authority.clone(),
             budget: 100,
         }),
-        sections: Box::new([Section {
-            kind: Kind::Core(brief::Core::Task),
-            body: Body::Text(
-                format!(
-                    "say hello\n[Report: at most 128 bytes]\n[This task: {}, in project {}]\n[Requested by person {}]\n",
-                    task.number,
-                    task.project,
-                    match task.requester {
-                        tasks::Party::Person(person) => person,
-                        tasks::Party::Task(_) | tasks::Party::Deployment { .. } => panic!("person requester"),
-                    }
-                )
-                .into_bytes()
-                .into_boxed_slice(),
-            ),
-        }]),
         messages: Box::new([]),
         saved: Box::new([]),
         workstream: task.number,
@@ -262,14 +245,30 @@ fn walking_referee_rejects_wrong_task_or_uncommitted_or_duplicate_assignment() {
             valid: Duration::from_secs(3600),
         }]),
     };
+    let charter = temper_engine_smith::charter(&assignment, Box::new([Section {
+            kind: Kind::Core(brief::Core::Task),
+            body: Body::Text(
+                format!(
+                    "say hello\n[Report: at most 128 bytes]\n[This task: {}, in project {}]\n[Requested by person {}]\n",
+                    task.number,
+                    task.project,
+                    match task.requester {
+                        tasks::Party::Person(person) => person,
+                        tasks::Party::Task(_) | tasks::Party::Deployment { .. } => panic!("person requester"),
+                    }
+                )
+                .into_bytes()
+                .into_boxed_slice(),
+            ),
+        }]));
     assignment.task = task.number + 1;
     assert_eq!(
-        world.referee.clone().assigned(&world.store.rows, &assignment),
+        world.referee.clone().assigned(&world.store.rows, &assignment, &charter),
         Err("assignment names another person's task")
     );
     assignment.task = task.number;
     assert_eq!(
-        world.referee.clone().assigned(&world.store.rows, &assignment),
+        world.referee.clone().assigned(&world.store.rows, &assignment, &charter),
         Err("assignment without committed claim phase")
     );
     let mut rows = world.store.rows.clone();
@@ -279,7 +278,10 @@ fn walking_referee_rejects_wrong_task_or_uncommitted_or_duplicate_assignment() {
         panic!("task row")
     };
     record.phase = tasks::Phase::Active(tasks::Active::Claimed { attempt: task.attempt });
-    assert_eq!(world.referee.clone().assigned(&rows, &assignment), Err("one claim assigned twice across restart"));
+    assert_eq!(
+        world.referee.clone().assigned(&rows, &assignment, &charter),
+        Err("one claim assigned twice across restart")
+    );
     world.close();
 }
 

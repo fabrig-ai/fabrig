@@ -1,5 +1,6 @@
 //! A change's claims at registration and at checked admission.
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 mod landings;
 use temper_engine_domain_forge_tiers::Format;
@@ -14,7 +15,7 @@ const REVERTED: [u8; 32] = [41; 32];
 
 type ClaimLine<'a> = (u32, Option<&'a [u8]>);
 
-fn fixture(junit_tier: bool, words: &[u8]) -> (World, u64, engine::Assignment) {
+fn fixture(junit_tier: bool, words: &[u8]) -> (World, u64, ObservedRun) {
     fixture_with_findings(
         fixture_world(junit_tier),
         words,
@@ -40,7 +41,7 @@ fn fixture_world(junit_tier: bool) -> World {
     World::configured_limits(true, true, false, 1000, Gate::default(), None, limits)
 }
 
-fn fixture_with_findings(mut world: World, words: &[u8], findings: Box<[Record]>) -> (World, u64, engine::Assignment) {
+fn fixture_with_findings(mut world: World, words: &[u8], findings: Box<[Record]>) -> (World, u64, ObservedRun) {
     world.store.seed(findings, Box::new([]));
     let mut world = super::change_tool::coordinated(world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
@@ -49,7 +50,7 @@ fn fixture_with_findings(mut world: World, words: &[u8], findings: Box<[Record]>
     (world, change, producer)
 }
 
-fn delegate(world: &mut World, chat: &engine::Assignment, call: u64, words: &[u8]) -> (u64, engine::Assignment) {
+fn delegate(world: &mut World, chat: &engine::Assignment, call: u64, words: &[u8]) -> (u64, ObservedRun) {
     let answer = super::change_tool::change(world, chat, call, None, words);
     let engine::CallAnswer::Delegated(made) = answer else { panic!("change delegated: {answer:?}") };
     let change = made[0].task;

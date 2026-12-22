@@ -2,6 +2,7 @@
 use super::*;
 use forge_top::{Holder, settings as s};
 use skein_forge::api::{Commit, Repository};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const PROJECT: u32 = 2;
 const SOURCE: Repository = Repository { forge: 1, repository: 3 };
@@ -82,7 +83,7 @@ fn save(world: &mut World, items: Box<[jig_domain_core::settings::Item]>, key: u
 fn area(name: &[u8], owner: s::AreaOwner) -> s::Area {
     s::Area { name: name.into(), words: b"Ports to the target".as_slice().into(), owner }
 }
-fn world(person: bool, has_area: bool) -> (World, engine::Assignment, u64) {
+fn world(person: bool, has_area: bool) -> (World, ObservedRun, u64) {
     world_with_bound(person, has_area, 7_200_000)
 }
 fn target_files(verification_bound_ms: u64, wait: temper_engine_domain_forge_change::Wait) -> Vec<raw::File> {
@@ -150,7 +151,7 @@ fn configured() -> World {
     world.fake = fake::Domain::new(&world.fake_env.limits, 71);
     world
 }
-fn world_with_bound(person: bool, has_area: bool, verification_bound_ms: u64) -> (World, engine::Assignment, u64) {
+fn world_with_bound(person: bool, has_area: bool, verification_bound_ms: u64) -> (World, ObservedRun, u64) {
     world_with_wait(person, has_area, verification_bound_ms, temper_engine_domain_forge_change::Wait::Cleared)
 }
 
@@ -186,7 +187,7 @@ fn world_with_wait(
     has_area: bool,
     verification_bound_ms: u64,
     wait: temper_engine_domain_forge_change::Wait,
-) -> (World, engine::Assignment, u64) {
+) -> (World, ObservedRun, u64) {
     let mut world = configured();
     world.sign_in();
     world.send(engine::Event::Party(engine::PartyInput::Period {

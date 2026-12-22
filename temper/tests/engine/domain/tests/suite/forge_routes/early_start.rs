@@ -3,6 +3,7 @@ use super::goal_branch::branch_tip;
 use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000; // A full change landing, including fresh reads and hold release.
@@ -156,7 +157,7 @@ pub(super) fn report_checked_push(world: &mut World, producer: &engine::Assignme
     report_push(world, producer, head, true);
 }
 
-pub(super) fn continue_producer(world: &mut World, producer: &engine::Assignment) -> engine::Assignment {
+pub(super) fn continue_producer(world: &mut World, producer: &engine::Assignment) -> ObservedRun {
     let mut key = [0; 16];
     key[..8].copy_from_slice(&producer.task.to_le_bytes());
     key[8..].copy_from_slice(&producer.attempt.to_le_bytes());
@@ -201,7 +202,7 @@ pub(super) fn checked_push(
     producer: &engine::Assignment,
     base: u64,
     file: &[u8],
-) -> (u64, engine::Assignment) {
+) -> (u64, ObservedRun) {
     let head = push(world, producer, base, file);
     report_checked_push(world, producer, head);
     (head, continue_producer(world, producer))
@@ -223,15 +224,15 @@ fn assert_landed_tree(world: &World, main: u64, tip: u64, c2_head: u64, c3_head:
     }
 }
 
-pub(super) fn goal_world() -> (World, engine::Assignment, Box<[u8]>, u64) {
+pub(super) fn goal_world() -> (World, ObservedRun, Box<[u8]>, u64) {
     goal_world_in(world())
 }
 
-pub(super) fn goal_world_with_report() -> (World, engine::Assignment, Box<[u8]>, u64) {
+pub(super) fn goal_world_with_report() -> (World, ObservedRun, Box<[u8]>, u64) {
     goal_world_in(world_with_limits(false, None, None, 1, true))
 }
 
-fn goal_world_in(mut world: World) -> (World, engine::Assignment, Box<[u8]>, u64) {
+fn goal_world_in(mut world: World) -> (World, ObservedRun, Box<[u8]>, u64) {
     let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
@@ -293,13 +294,13 @@ pub(super) fn observe_push(world: &mut World, producer: &engine::Assignment) {
 
 struct EarlyStory {
     world: World,
-    goal: engine::Assignment,
+    goal: ObservedRun,
     branch: Box<[u8]>,
     base: u64,
     dependency: u64,
     change: u64,
-    upstream: engine::Assignment,
-    producer: engine::Assignment,
+    upstream: ObservedRun,
+    producer: ObservedRun,
     head: u64,
 }
 

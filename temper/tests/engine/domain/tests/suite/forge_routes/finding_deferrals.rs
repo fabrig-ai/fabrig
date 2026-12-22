@@ -2,6 +2,7 @@
 use super::*;
 use forge_top::findings::{FindingHeard, FindingHolding, HoldingState};
 use skein_lib::Wall;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{starting::REPORT_GOAL, tier_runs};
 
 const CHANNEL: Token = Token::new(7);
@@ -57,7 +58,7 @@ fn a_finding_deferred_by_message_returns_to_owed_when_its_watch_is_removed() {
     world.close();
 }
 
-fn deferred_by_message() -> (World, engine::Assignment, FindingHeard, u64) {
+fn deferred_by_message() -> (World, ObservedRun, FindingHeard, u64) {
     let (mut world, first) = settled_baseline(red_findings::triager_after_finding(u32::from(MESSAGE_FINDING) - 1));
     park(&mut world, &first);
     file(&mut world, MESSAGE_FINDING);
@@ -256,9 +257,7 @@ fn a_route_wakes_the_goal_without_giving_it_a_holding() {
     let goal = next_run(&mut world, &goal);
     assert!(goal.messages.iter().any(|message| message.words.starts_with(b"Finding 2/1 for you: Broken test\n")));
     assert!(!goal.messages.iter().any(|message| message.kind == tasks::MessageKind::Holding));
-    assert!(
-        goal.sections.iter().all(|section| section.kind != engine::BriefKind::Core(jig_domain_brief::Core::Holdings))
-    );
+    assert!(goal.section(b"Holdings").is_none());
 
     let show = world.scripted_call(&goal, 62, engine::Tool::Finding(engine::FindingCall::Show { number }));
     let list = world.scripted_call(
@@ -291,7 +290,7 @@ fn a_goal_cannot_defer_the_finding_routed_to_it() {
     world.close();
 }
 
-fn routed_finding(files: &'static [(&'static [u8], &'static [u8])]) -> (World, engine::Assignment, engine::Assignment) {
+fn routed_finding(files: &'static [(&'static [u8], &'static [u8])]) -> (World, ObservedRun, ObservedRun) {
     let (mut world, triager) = settled_baseline(red_findings::project_two_triager_with_goal(files));
     file(&mut world, GOAL_FINDING);
     let goal = goal(&mut world);
@@ -299,7 +298,7 @@ fn routed_finding(files: &'static [(&'static [u8], &'static [u8])]) -> (World, e
     (world, triager, goal)
 }
 
-fn settled_baseline((mut world, run): (World, engine::Assignment)) -> (World, engine::Assignment) {
+fn settled_baseline((mut world, run): (World, ObservedRun)) -> (World, ObservedRun) {
     settle_tier(&mut world, 1);
     (world, run)
 }
@@ -329,13 +328,13 @@ fn file(world: &mut World, number: u8) {
     finding_holding(world, u32::from(number));
 }
 
-fn file_and_offer(world: &mut World, first: &engine::Assignment) -> engine::Assignment {
+fn file_and_offer(world: &mut World, first: &engine::Assignment) -> ObservedRun {
     park(world, first);
     file(world, 1);
     offered(world, first)
 }
 
-fn goal(world: &mut World) -> engine::Assignment {
+fn goal(world: &mut World) -> ObservedRun {
     use temper_engine_domain_world::starting;
     let call = starting::goal_call(
         b"goal",
@@ -352,14 +351,14 @@ fn route(world: &mut World, run: &engine::Assignment, number: u32, act: forge_to
     assert!(!rendered.error(), "{answer:?}");
 }
 
-fn offered(world: &mut World, before: &engine::Assignment) -> engine::Assignment {
+fn offered(world: &mut World, before: &engine::Assignment) -> ObservedRun {
     let run = next_run(world, before);
     assert!(run.messages.iter().any(|word| word.kind == tasks::MessageKind::Holding), "{:?}", run.messages);
     run
 }
 
-fn next_run(world: &mut World, before: &engine::Assignment) -> engine::Assignment {
-    let newer = |run: &engine::Assignment| run.task == before.task && run.attempt > before.attempt;
+fn next_run(world: &mut World, before: &engine::Assignment) -> ObservedRun {
+    let newer = |run: &ObservedRun| run.task == before.task && run.attempt > before.attempt;
     tier_runs::until(world, tier_runs::LANDING_TICKS, "finding wakes the task", |world| {
         world.assigned.iter().any(newer)
     });

@@ -25,6 +25,7 @@ use temper_engine_domain as engine;
 use temper_engine_domain::{Delivery, Key};
 use temper_engine_domain_world::checks::Checks;
 use temper_engine_domain_world::ends::{Ends, OPENING};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::protocol::Protocol;
 use temper_engine_domain_world::store::Store;
 use temper_engine_domain_world::walking;
@@ -168,7 +169,7 @@ struct Lane {
     worker_out: Queue<worker::Request>,
     worker_events: VecDeque<worker::Event>,
     process: Process,
-    assignment: Option<engine::Assignment>,
+    assignment: Option<ObservedRun>,
     disk: Checkout,
 }
 
@@ -607,6 +608,9 @@ impl World {
             // One completed answer can remain on the link while the other slot advances the goal.
             worker_limits.host.slots = 2;
         }
+        // Fit to the same charter allowance the worker and its agent receive.
+        let receiving = worker_limits.host.charter_bytes.min(worker_limits.agent.charter_bytes);
+        limits.assignment.charter_bytes = limits.assignment.charter_bytes.min(receiving);
         // The engine waits for a lost worker longer than it may take to stop.
         limits.fleet.grace = worker_limits.stop_bound.saturating_add(Duration::from_secs(1));
         assert!(engine::valid(&limits));
@@ -794,7 +798,7 @@ impl World {
                 observed: &mut self.observed,
                 disk: &mut lane.disk,
                 store: &self.store,
-                assignment: lane.assignment.as_ref(),
+                assignment: lane.assignment.as_deref(),
                 repository: self.adoption != Adoption::Without,
                 playback: self.playback.as_ref(),
                 merge_hook_story: self.merge_job.is_some() || self.prepare_job.is_some(),
@@ -1078,7 +1082,7 @@ impl World {
     }
 
     #[must_use]
-    pub fn assignment(&self) -> &engine::Assignment {
+    pub fn assignment(&self) -> &ObservedRun {
         self.lanes[0].assignment.as_ref().expect("committed assignment")
     }
 
@@ -1661,7 +1665,7 @@ impl World {
         self.lanes.iter().position(|lane| lane.channel == channel).expect("known worker channel")
     }
 
-    fn assigned(&mut self, channel: Token, assignment: engine::Assignment) {
+    fn assigned(&mut self, channel: Token, assignment: ObservedRun) {
         let at = self.lane(channel);
         self.absence_admitted();
         if self.merge_job.is_some() {
@@ -1714,22 +1718,24 @@ impl World {
         self.observed.assignments += 1;
         let repositories = usize::from(self.adoption != Adoption::Without);
         assert_eq!(assignment.workspace.repositories.len(), repositories);
-        let (hub, items) = link::assignment(&assignment, self.forge_binding.clone());
+        let observed = assignment.clone();
+        let (hub, items) =
+            link::assignment(assignment, self.forge_binding.clone(), self.env.limits.assignment.charter_bytes);
         if self.run_watch.is_some() && self.absence_watch_needed() {
             self.root_events.push_back(engine::Event::Party(engine::PartyInput::WatchRun {
                 watcher: RUN_WATCH,
                 sign_in: self.party.sign_in.expect("authenticated party"),
-                task: assignment.task,
+                task: observed.task,
                 turn: None,
                 offset: 0,
             }));
         }
         self.lanes[at].worker_events.push_back(worker::Event::Assign { assignment: hub, items: Ok(items) });
         self.inspecting_runs.insert(
-            (assignment.task, assignment.attempt),
-            assignment.workspace.repositories.iter().all(|repository| repository.push.is_none()),
+            (observed.task, observed.attempt),
+            observed.workspace.repositories.iter().all(|repository| repository.push.is_none()),
         );
-        self.lanes[at].assignment = Some(assignment);
+        self.lanes[at].assignment = Some(observed);
     }
 
     /// Where several lanes serve one world, a parked task continues its script in the lane the engine now
@@ -1800,7 +1806,9 @@ impl World {
                     self.notes.read(reply, answer);
                 }
             }
-            Delivery::Assigned { channel, assignment } => self.assigned(channel, *assignment),
+            Delivery::Assigned { channel, assignment, fitted } => {
+                self.assigned(channel, ObservedRun { assignment: *assignment, fitted });
+            }
             Delivery::ModelGiven { channel, given } => {
                 let at = self.lane(channel);
                 if self.absence.link_joined {
@@ -2321,7 +2329,7 @@ impl World {
             observed: &mut self.observed,
             disk: &mut lane.disk,
             store: &self.store,
-            assignment: lane.assignment.as_ref(),
+            assignment: lane.assignment.as_deref(),
             repository: self.adoption != Adoption::Without,
             playback: self.playback.as_ref(),
             merge_hook_story: self.merge_job.is_some() || self.prepare_job.is_some(),

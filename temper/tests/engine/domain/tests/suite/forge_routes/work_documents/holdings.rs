@@ -3,6 +3,7 @@ use super::super::copy_holding_checks::{self as checks, Held};
 use super::*;
 use forge_top::settings::{AreaOwner, ProjectTriager, Value};
 use forge_top::{FindingHolding, HoldingState};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const HELD: &str = "unsaved documents";
 const PACE: Duration = Duration::from_secs(30 * 60);
@@ -15,7 +16,7 @@ fn subject() -> Held {
     Held { subject: HELD.into(), record: holding }
 }
 
-fn offered(keep_open: bool) -> (World, engine::Assignment, Option<u64>) {
+fn offered(keep_open: bool) -> (World, ObservedRun, Option<u64>) {
     let (mut world, first, _) = goal_branch::running_stock_goal();
     let advisor = if keep_open { Some(await_report(&mut world, &first)) } else { None };
     park_with_documents(&mut world, &first, forge_top::CopyLanding::Failed);

@@ -6,6 +6,7 @@ use super::reviews::next_assignment;
 use super::update_first::{finish, goal_world_stall, status};
 use super::*;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 // At 100 ms a tick, this covers three updates of three ten-second write lifetimes,
 // their fresh reads and durable routing, without changing the shared fixture's limits.
@@ -19,7 +20,7 @@ fn move_base(world: &mut World, goal: &engine::Assignment, branch: &[u8]) -> u64
     world.run_push_edit(goal, branch, b"other", b"base moved", 1)
 }
 
-fn pending_update(stall: Option<Duration>) -> (World, engine::Assignment, u64, u64, u64, Box<[u8]>) {
+fn pending_update(stall: Option<Duration>) -> (World, ObservedRun, u64, u64, u64, Box<[u8]>) {
     let (mut world, goal, branch, main) = goal_world_stall(true, stall);
     let task = make(&mut world, &goal, b"Add change", &[]);
     let producer = next_assignment(&mut world, 1);

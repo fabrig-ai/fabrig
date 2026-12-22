@@ -15,6 +15,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain::{self as engine, Delivery, Event, PartyInput};
 use temper_engine_domain_world::host_tool::host_tool;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 // People in this story: owner (forge 7), signed-in member (8), retained
 // writer (1), another project's person (9), adopted collaborator (2), service.
@@ -218,7 +219,7 @@ fn a_box_person_known_by_the_forges_link_approves_with_nothing_added() {
     }
 }
 
-fn heard_approval_turn(world: &mut World, run: &engine::Assignment, expected: &[u8]) {
+fn heard_approval_turn(world: &mut World, run: &ObservedRun, expected: &[u8]) {
     assert_heard(run, expected);
     let read = run.messages.iter().map(|word| word.number).max();
     let turn = world.driver.task(run.task).expect("live configuring chat").turn() + 1;
@@ -995,7 +996,7 @@ fn no_answer_an_asking_run_hears_says_nothing_changed() {
     assert_heard(&next, b"accepted: revision 2 made");
     for assignment in [&run, &next] {
         let smith_domain::Event::Start(start) = temper_engine_smith::start(
-            assignment,
+            (assignment, temper_engine_domain_world::observed_run::copy_charter(assignment.charter())),
             None,
             None,
             ReplyTo::new(Token::new(99)),

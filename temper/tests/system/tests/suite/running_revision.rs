@@ -5,7 +5,8 @@ use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
 use skein_lib::{Duration, ReplyTo, Token};
 use smith_domain::Transcript;
-use temper_engine_domain::{Assignment, Delivery, Event, PartyInput};
+use temper_engine_domain::{Delivery, Event, PartyInput};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{direct::Driver, starting, store::Store, walking};
 use temper_system_world::world;
 
@@ -133,7 +134,7 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
         kinds: Box::new([]),
     }));
     root.settle();
-    let director = root.last_assignment();
+    let director = root.last_run();
     tool_call(
         &mut root,
         &director,
@@ -142,7 +143,7 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
             batch: Box::new([report_delegate(b"@amended-owner Follow the old plan", Box::new([]))]),
         },
     );
-    let owner = root.last_assignment();
+    let owner = root.last_run();
     assert_ne!(owner.task, director.task, "delegate: {:?}", root.answered(90));
     tool_call(
         &mut root,
@@ -195,7 +196,7 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
             },
         ),
     );
-    let amended = root.last_assignment();
+    let amended = root.last_run();
     assert_eq!(amended.task, owner.task);
     assert!(amended.attempt > owner.attempt);
     let mut agent = world::scripted_agent_for(
@@ -226,7 +227,7 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
     );
 }
 
-fn park_tasks(root: &mut Driver) -> [(Assignment, Transcript); 2] {
+fn park_tasks(root: &mut Driver) -> [(ObservedRun, Transcript); 2] {
     // A chat can delegate a report before the project has a writable home.
     let mut ask = root.chat_ask(1, b"@revision-chat");
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
@@ -236,7 +237,7 @@ fn park_tasks(root: &mut Driver) -> [(Assignment, Transcript); 2] {
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
     temper_engine_domain_world::budget::ask_person(root, 42, ask);
-    let chat = park_with_inspection(root, root.last_assignment(), None, 143);
+    let chat = park_with_inspection(root, root.last_run(), None, 143);
     // Only a way can make a non-conversation root. Use the same settings charter for both tasks.
     let files = [
         starting::REPORT_GOAL[0],
@@ -259,17 +260,17 @@ executor = { agent = 'goal' }
     let mut start = starting::call(Some(b"goal"));
     start.words = b"@revision-work".as_slice().into();
     let work_task = root.start_work(41, start);
-    let work = root.last_assignment();
+    let work = root.last_run();
     assert_eq!(work.task, work_task);
     [park_with_inspection(root, work, Some(b"inspection"), 142), chat]
 }
 
 fn park_with_inspection(
     root: &mut Driver,
-    assignment: Assignment,
+    assignment: ObservedRun,
     recipe: Option<&[u8]>,
     call: u64,
-) -> (Assignment, Transcript) {
+) -> (ObservedRun, Transcript) {
     use temper_engine_domain::{CallAnswer, Tool};
     use temper_engine_domain_world::fixtures::{report_delegate, tool_call};
     assert_eq!(assignment.run.revision, 1);
@@ -293,7 +294,7 @@ fn park_with_inspection(
     (assignment, world::transcript(&agent))
 }
 
-fn overlaid_instructions(then: &Assignment) -> Vec<u8> {
+fn overlaid_instructions(then: &ObservedRun) -> Vec<u8> {
     [&*then.run.policy.instructions, b"\n\n", NEW_INSTRUCTIONS].concat()
 }
 
@@ -337,17 +338,17 @@ fn revise_charter(root: &mut Driver) {
 
 fn wake_and_run(
     root: &mut Driver,
-    previous: &(Assignment, Transcript),
+    previous: &(ObservedRun, Transcript),
     key: u8,
     at: u64,
     revision: u32,
     instructions: &[u8],
-) -> (Assignment, Transcript) {
+) -> (ObservedRun, Transcript) {
     let (previous, transcript) = previous;
     root.say(previous.task, key);
     root.fire_at(Duration::from_secs(at));
     root.settle();
-    let next = root.last_assignment();
+    let next = root.last_run();
     assert_eq!(next.task, previous.task);
     assert!(next.attempt > previous.attempt);
     let row = root.task(next.task).expect("woken task");

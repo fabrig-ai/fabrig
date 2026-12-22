@@ -1,4 +1,4 @@
-use super::{build, messages};
+use super::{from_assignment, messages};
 use crate::{BriefBody, BriefKind, BriefSection, ForgeBriefKind};
 use jig_domain_core::{brief, tasks};
 use jig_domain_host::StartMessage;
@@ -7,9 +7,7 @@ use smith_domain_run::Section;
 use temper_engine_step_kit::assignment::held_assignment;
 
 fn rendered_brief(sections: Box<[BriefSection]>) -> Box<[Section]> {
-    let mut assignment = held_assignment();
-    assignment.sections = sections;
-    build(&assignment).brief.sections
+    from_assignment(&held_assignment(), sections).brief.sections
 }
 
 fn section(title: &[u8], text: &[u8]) -> Section {

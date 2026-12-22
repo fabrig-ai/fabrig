@@ -1,7 +1,7 @@
 //! The domain's table and smith's independent run measure.
 
-use super::{assignment, copy_assignment, engine, run, tasks};
-use crate::{charter, room::host_part as measure_host_part};
+use super::{assignment, copy_assignment, engine, fixture_charter, run, tasks};
+use crate::room::host_part as measure_host_part;
 use temper_engine_domain::room::{WAKES, Wake};
 
 const DELEGATE: u64 = jig_domain_core::ToolFamilies::JIG.delegate.0;
@@ -102,7 +102,7 @@ fn the_table_is_smiths_measure() {
                     policy.tools = tools;
                     policy.instructions = instructions;
                     let expected = table.non_brief(&configured(policy), Wake::First.reasons());
-                    let change = charter(&assignment);
+                    let change = fixture_charter(&assignment);
                     assert!(change.grants.deliver.is_some());
                     let measured = non_brief(&change, &limits);
                     assert!(expected >= measured, "families {families}, tools {tools:?}");
@@ -111,14 +111,14 @@ fn the_table_is_smiths_measure() {
                     }
                     assignment.run.contract =
                         tasks::Contract::Report { words: jig_protocol_charter::CONTRACT_TEXT_MAX };
-                    assert!(expected >= non_brief(&charter(&assignment), &limits));
+                    assert!(expected >= non_brief(&fixture_charter(&assignment), &limits));
                     assignment.run.ended_by = tasks::EndedBy::Requester;
-                    assert!(expected >= non_brief(&charter(&assignment), &limits));
+                    assert!(expected >= non_brief(&fixture_charter(&assignment), &limits));
                     assignment.in_work = true;
-                    assert!(expected >= non_brief(&charter(&assignment), &limits));
+                    assert!(expected >= non_brief(&fixture_charter(&assignment), &limits));
                     assignment.in_work = false;
                     assignment.run.ended_by = tasks::EndedBy::Standing;
-                    let standing = non_brief(&charter(&assignment), &limits);
+                    let standing = non_brief(&fixture_charter(&assignment), &limits);
                     assert!(
                         expected >= standing,
                         "standing with families {families}, tools {tools:?}: measured {standing}, table {expected}"
@@ -142,9 +142,9 @@ fn more_charges_smiths_line_and_declaration_once() {
         let mut plain = source.clone();
         plain.rest = false;
         let wake = Wake::First.reasons();
-        let before = charter(&assignment);
+        let before = fixture_charter(&assignment);
         assignment.run.carried_models = engine::CarriedModels::Named { omitted: 0, more: rest && agents };
-        let after = charter(&assignment);
+        let after = fixture_charter(&assignment);
         assert_eq!(table.non_brief(&source, wake), non_brief(&after, &limits));
         let delta = if rest && agents { table.more } else { temper_engine_domain::room::Cost::ZERO };
         let cost = table.on_wake(&source, wake);
@@ -162,16 +162,16 @@ fn a_charter_naming_settings_pays_for_its_tools() {
     let mut assignment = largest();
     assignment.run.policy.tools = tasks::Tools(512);
     let without = table.non_brief(&configured(&assignment.run.policy), Wake::First.reasons());
-    let without_smith = non_brief(&charter(&assignment), &limits);
+    let without_smith = non_brief(&fixture_charter(&assignment), &limits);
     assignment.run.policy.tools = tasks::Tools(1_536);
     let with = table.non_brief(&configured(&assignment.run.policy), Wake::First.reasons());
-    let with_smith = non_brief(&charter(&assignment), &limits);
+    let with_smith = non_brief(&fixture_charter(&assignment), &limits);
     assert!(table.families[10].rendered > 0);
     assert_eq!(with - without, table.families[10].rendered);
     assert_eq!(with_smith - without_smith, table.families[10].rendered);
     assert_eq!(with, with_smith);
     assignment.run.authority.tools = tasks::Tools(512);
-    assert!(with >= non_brief(&charter(&assignment), &limits));
+    assert!(with >= non_brief(&fixture_charter(&assignment), &limits));
 }
 
 #[test]
@@ -201,7 +201,7 @@ fn policy_text_is_counted_as_smith_renders_it() {
                 assignment.run.sources = sources.into_boxed();
                 assert_eq!(
                     table.non_brief(&configured(&assignment.run.policy), Wake::First.reasons()),
-                    non_brief(&charter(&assignment), &limits)
+                    non_brief(&fixture_charter(&assignment), &limits)
                 );
             }
         }
@@ -231,7 +231,7 @@ fn all_parts_are_counted_as_smith_renders_them() {
             joined.put(text).unwrap();
         }
         assignment.run.policy.instructions = joined.finish();
-        assert_eq!(table.non_brief(&source, Wake::First.reasons()), non_brief(&charter(&assignment), &limits));
+        assert_eq!(table.non_brief(&source, Wake::First.reasons()), non_brief(&fixture_charter(&assignment), &limits));
     }
 }
 
@@ -343,7 +343,7 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
             assignment.run.sources = vec![Some(1); 1 + assignment.run.policy.alternatives.len()].into_boxed_slice();
             assignment.run.carried_models =
                 engine::CarriedModels::Named { omitted: 0, more: stock.rest && stock.policy.agents };
-            let mut measured = charter(&assignment);
+            let mut measured = fixture_charter(&assignment);
             measured.brief.sections = Box::new([]);
             // Measure the frame with its optional check bound present.
             measured.check_timeout = Some(skein_lib::Duration::from_secs(86_400));
@@ -435,7 +435,7 @@ fn the_floor_is_smiths_measure_of_the_six_profile_sections() {
         for limits in [Some(measured_limits()), None] {
             let endpoints = endpoints();
             let table = measure_host_part(limits.as_ref(), 65_536, &endpoints, &budgets);
-            let mut assignment = largest();
+            let assignment = largest();
             let mut sections = skein_lib::List::with_capacity(6);
             for (kind, size) in [
                 (jig_domain_brief::Core::Task, budgets.task),
@@ -454,10 +454,8 @@ fn the_floor_is_smiths_measure_of_the_six_profile_sections() {
                     })
                     .unwrap();
             }
-            assignment.sections = sections.into_boxed();
-            let with = charter(&assignment);
-            assignment.sections = Box::new([]);
-            let without = charter(&assignment);
+            let with = crate::charter(&assignment, sections.into_boxed());
+            let without = crate::charter(&assignment, Box::new([]));
             assert_eq!(table.floor.rendered, 0);
             assert_eq!(table.floor.owned, with.owned_bytes().unwrap() - without.owned_bytes().unwrap());
             assert_eq!(table.floor.encoded, encoded(&with, &endpoints) - encoded(&without, &endpoints));

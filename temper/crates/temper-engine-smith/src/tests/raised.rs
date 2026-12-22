@@ -31,7 +31,7 @@ fn raised_contracts_follow_requester_and_ending() {
         words: 8192,
         choices: [tasks::Verdict { code: 4, words: 4096, followups: 0, fields: Box::default() }].into(),
     };
-    let charter = crate::charter(&producer);
+    let charter = crate::tests::fixture_charter(&producer);
     assert_raised_field(&charter.outcome.change.unwrap().fields);
     let [no_change, other] = charter.outcome.verdicts.as_ref() else { panic!("two verdicts") };
     assert_eq!(no_change.name.as_ref(), b"no_change");
@@ -43,7 +43,7 @@ fn raised_contracts_follow_requester_and_ending() {
 
     let mut report = assignment();
     report.requester = tasks::Party::Task(19);
-    assert_raised_field(&crate::charter(&report).outcome.report.unwrap().fields);
+    assert_raised_field(&crate::tests::fixture_charter(&report).outcome.report.unwrap().fields);
 
     let mut goal = delivering_assignment();
     goal.charter = 5;
@@ -55,7 +55,7 @@ fn raised_contracts_follow_requester_and_ending() {
     role.requester = tasks::Party::Deployment { project: 1 };
     role.run.ended_by = tasks::EndedBy::Standing;
     for by in [&goal, &chat, &role] {
-        let contract = crate::charter(by).outcome;
+        let contract = crate::tests::fixture_charter(by).outcome;
         assert_eq!(contract.report.unwrap().fields.as_ref(), &[]);
         assert_eq!(contract.failure.unwrap().fields.as_ref(), &[]);
     }
@@ -126,7 +126,7 @@ fn pre_raised_finish_calls_still_decode() {
     let mut task = delivering_assignment();
     task.requester = tasks::Party::Task(19);
     let limits = smith_shapes::workspace::decode_limits(&smith_agent_world::LIMITS.session.tools);
-    let contract = crate::charter(&task).outcome;
+    let contract = crate::tests::fixture_charter(&task).outcome;
     let decode = |input: &[u8], contract: &o::OutcomeSpec, resource| {
         let smith_domain::llm::Decoded::Served { ask: run::Ask::Finish { outcome } } =
             smith_protocol_llm::decode_finish_call(input, contract, &limits)
@@ -139,7 +139,7 @@ fn pre_raised_finish_calls_still_decode() {
     decode(br#"{"outcome":{"form":"report","text":"Done."}}"#, &contract, None);
 
     task.run.contract = tasks::Contract::Change { connector: 1, kind: 2, words: 8192, choices: Box::default() };
-    let contract = crate::charter(&task).outcome;
+    let contract = crate::tests::fixture_charter(&task).outcome;
     decode(br#"{"outcome":{"form":"change","fields":{"title":"Fix","body":"Done."}}}"#, &contract, Some(RESOURCE));
     decode(
         br#"{"outcome":{"form":"verdict","label":"no_change","text":"Done.","fields":{},"items":[]}}"#,

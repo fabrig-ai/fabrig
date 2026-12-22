@@ -104,7 +104,7 @@ fn a_worker_with_less_output_runs_the_catalogue_model() {
         .delivered
         .iter()
         .find_map(|delivery| match delivery {
-            Delivery::Assigned { channel, assignment } => Some((*channel, assignment.clone())),
+            Delivery::Assigned { channel, assignment, .. } => Some((*channel, assignment.clone())),
             _ => None,
         })
         .expect("the only worker receives the assignment from its first hello");

@@ -7,6 +7,7 @@ use super::*;
 use skein_codec::Record as _;
 use skein_forge::api;
 use temper_engine_domain_forge_change::{State, Way};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_worker_wire::v1;
 
 const CHANNEL: Token = Token::new(7);
@@ -37,7 +38,7 @@ pub(super) fn hello(world: &World) -> engine::Event {
     event
 }
 
-fn project(file: &str, repository_goal: bool) -> (World, engine::Assignment) {
+fn project(file: &str, repository_goal: bool) -> (World, ObservedRun) {
     direct_change::project_with(
         Way::Turn,
         repository_goal,
@@ -52,7 +53,7 @@ fn project(file: &str, repository_goal: bool) -> (World, engine::Assignment) {
     )
 }
 
-fn direct_project() -> (World, engine::Assignment) {
+fn direct_project() -> (World, ObservedRun) {
     project(&direct_change::file(Way::Turn, false, false), false)
 }
 
@@ -316,12 +317,7 @@ fn a_direct_prefix_review_reads_the_member_branch_and_train_tip() {
     let State::Judging { target, .. } = row(&world, change).change.state else { panic!("a prefix review") };
     no_round_pull(&world, target.landing);
     assert!(world.jobs.is_empty(), "the prefix is not proved before its review");
-    let section = prefix_review
-        .sections
-        .iter()
-        .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Change))
-        .expect("a branch brief instead of the round's pull request");
-    let engine::BriefBody::Text(body) = &section.body else { panic!("the prefix's comparison is present") };
+    let body = prefix_review.section(b"Change").expect("a branch brief instead of the round's pull request");
     let identity = skein_lib::bytes::concat(&[
         b"Branch: ",
         &target.branch,

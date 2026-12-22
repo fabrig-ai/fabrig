@@ -14,6 +14,7 @@ use skein_forge::api;
 use skein_lib::{Duration, Wall};
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::State;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_reaches::{Class, Kind};
 
 const HOTFIX: &[u8] = b"hotfix";
@@ -206,7 +207,7 @@ fn start_change(world: &mut World, key: u8, way: &[u8], words: &[u8]) -> u64 {
 }
 
 struct Goal {
-    run: engine::Assignment,
+    run: ObservedRun,
     change: u64,
     branch: String,
     file: &'static [u8],
@@ -242,7 +243,7 @@ fn delegate_change(world: &mut World, run: &engine::Assignment, call: u64, words
     made.task
 }
 
-fn open_goal_branch(world: &mut World, goal: &Goal) -> (u64, engine::Assignment) {
+fn open_goal_branch(world: &mut World, goal: &Goal) -> (u64, ObservedRun) {
     let at = world.assigned.len();
     finish_run(
         world,

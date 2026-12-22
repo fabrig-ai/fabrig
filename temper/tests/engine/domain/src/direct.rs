@@ -1,5 +1,6 @@
 //! Direct root fixture shared by focused routes and the ending sweep.
 
+use crate::observed_run::ObservedRun;
 use jig_conformance::store_check::StoreChecks;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_core::test_access;
@@ -1010,6 +1011,19 @@ impl Driver {
                 } else {
                     None
                 }
+            })
+            .expect("durable assignment")
+    }
+
+    /// The latest durable assignment with the charter handed to the worker.
+    #[must_use]
+    pub fn last_run(&self) -> ObservedRun {
+        self.delivered
+            .iter()
+            .rev()
+            .find_map(|delivery| match delivery {
+                Delivery::Assigned { assignment, fitted, .. } => Some(ObservedRun::from_delivery(assignment, fitted)),
+                _ => None,
             })
             .expect("durable assignment")
     }

@@ -97,7 +97,7 @@ fn asking_chat(world: &mut World, template: &core::Template) -> engine::Assignme
     let task = create(world, 20, intent);
     let run = starting::assigned(world, task);
     assert_eq!(run.charter, ASK_CHARTER);
-    run
+    run.assignment
 }
 
 fn assert_see_pages(world: &mut World, run: &engine::Assignment, goals: &[u64], page_rows: usize) {

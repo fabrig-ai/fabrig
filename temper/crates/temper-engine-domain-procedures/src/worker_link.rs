@@ -6,7 +6,7 @@ use jig_domain_core_vocabulary::tasks;
 use jig_domain_link as host;
 use skein_lib::{List, Map, Queue, Token};
 use temper_engine_domain_boundary::{
-    Assignment, BriefSection, JobDiagnostic, JobDiagnosticEnding, Link, Parts, Preparation, RunDiagnostic,
+    Assignment, FittedCharter, JobDiagnostic, JobDiagnosticEnding, Link, Parts, Preparation, RunDiagnostic,
     RunRefusalDiagnostic,
 };
 use temper_engine_domain_forge as forge;
@@ -192,7 +192,7 @@ pub struct AssignmentParts {
     pub requester: tasks::Party,
     pub in_work: bool,
     pub confined: bool,
-    pub sections: Box<[BriefSection]>,
+    pub fitted: Box<FittedCharter>,
     pub saved: Box<[u64]>,
     pub workstream: u64,
     pub workspace: temper_engine_domain_boundary::ForgeWorkspace,
@@ -205,9 +205,8 @@ pub fn assignment(
     assignment: core::Assignment,
     parts: AssignmentParts,
     identity: [u8; 16],
-    model_routes: temper_engine_domain_boundary::ModelRoutes,
-) -> Assignment {
-    Assignment {
+) -> (Assignment, Box<FittedCharter>) {
+    let value = Assignment {
         task: assignment.task,
         attempt: assignment.attempt,
         conversation: assignment.conversation,
@@ -219,10 +218,8 @@ pub fn assignment(
         },
         charter: assignment.charter,
         run: assignment.run,
-        model_routes,
         requester: parts.requester,
         in_work: parts.in_work,
-        sections: parts.sections,
         messages: assignment.messages,
         saved: parts.saved,
         workstream: parts.workstream,
@@ -233,7 +230,8 @@ pub fn assignment(
         parts: assignment.parts,
         settled: assignment.answered,
         grants: assignment.grants,
-    }
+    };
+    (value, parts.fitted)
 }
 
 #[must_use]

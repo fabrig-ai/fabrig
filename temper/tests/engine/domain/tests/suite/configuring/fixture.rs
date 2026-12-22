@@ -2,6 +2,7 @@
 use super::*;
 use serde_json::{Value, json};
 use skein_lib::Duration;
+use temper_engine_domain_world::observed_run::{ObservedRun, copy_charter};
 use temper_engine_domain_world::{direct::Driver, protocol, store::Store, walking};
 
 pub(super) const CHAT: u32 = 17;
@@ -540,7 +541,7 @@ impl World {
         assert_eq!(self.reply(12), &people::Reply::Outcome(people::Outcome::RolesSet { project: PROJECT }));
         sign_in
     }
-    pub fn chat(&mut self, template: u32, session: u64, key: u8) -> engine::Assignment {
+    pub fn chat(&mut self, template: u32, session: u64, key: u8) -> ObservedRun {
         self.chat_words(template, session, key, b"Explain how our work runs")
     }
     pub(super) fn template(&self, number: u32) -> &core::Template {
@@ -548,7 +549,7 @@ impl World {
     }
 
     /// Start a stock chat with the person's opening words.
-    pub fn chat_words(&mut self, template: u32, session: u64, key: u8, words: &[u8]) -> engine::Assignment {
+    pub fn chat_words(&mut self, template: u32, session: u64, key: u8, words: &[u8]) -> ObservedRun {
         self.send_chat(template, session, key, words);
         self.driver.settle();
         self.driver
@@ -556,8 +557,8 @@ impl World {
             .iter()
             .rev()
             .find_map(|delivery| {
-                if let Delivery::Assigned { assignment, .. } = delivery {
-                    Some(assignment.as_ref().clone())
+                if let Delivery::Assigned { assignment, fitted, .. } = delivery {
+                    Some(ObservedRun::from_delivery(assignment, fitted))
                 } else {
                     None
                 }
@@ -705,10 +706,10 @@ impl World {
         let answer = self.reply(key);
         assert!(matches!(answer, people::Reply::Outcome(people::Outcome::ProposalDecided { .. })), "{answer:?}");
     }
-    pub fn next(&mut self, run: &engine::Assignment) -> engine::Assignment {
+    pub fn next(&mut self, run: &engine::Assignment) -> ObservedRun {
         self.driver.answer(CHANNEL, run.task, run.attempt, 0, tasks::End::Parked, engine::Parts::none());
         self.driver.settle();
-        let next = self.driver.last_assignment();
+        let next = self.driver.last_run();
         assert_eq!(next.task, run.task);
         assert_ne!(next.attempt, run.attempt);
         next
@@ -718,7 +719,7 @@ impl World {
         self.driver.settle();
         assert_eq!(self.driver.task(run.task).expect("parked task").settings.run, None);
     }
-    pub fn wake(&mut self, run: &engine::Assignment, key: u8) -> engine::Assignment {
+    pub fn wake(&mut self, run: &engine::Assignment, key: u8) -> ObservedRun {
         self.ask(
             self.owner,
             key,
@@ -731,7 +732,7 @@ impl World {
                 },
             ),
         );
-        let next = self.driver.last_assignment();
+        let next = self.driver.last_run();
         assert_eq!(next.task, run.task);
         assert_ne!(next.attempt, run.attempt);
         next
@@ -884,9 +885,9 @@ pub(super) fn propose(
     );
     number
 }
-pub(super) fn assert_heard(run: &engine::Assignment, expected: &[u8]) {
+pub(super) fn assert_heard(run: &ObservedRun, expected: &[u8]) {
     let smith_domain::Event::Start(smith_domain::Start { messages, .. }) = temper_engine_smith::start(
-        run,
+        (run, copy_charter(run.charter())),
         None,
         None,
         ReplyTo::new(Token::new(99)),

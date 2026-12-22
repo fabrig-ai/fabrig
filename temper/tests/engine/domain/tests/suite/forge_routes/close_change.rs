@@ -3,6 +3,7 @@ use super::goal_branch::branch_tip;
 use super::light_rules::change_row;
 use super::*;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
 const CHANNEL: Token = Token::new(7);
@@ -11,11 +12,11 @@ const REQUEST: &[u8] = br#"{"version":1,"goal":7,"changes":[{"task":9,"landed":t
 const CUSTOM_CEILING_MS: u32 = 1_800_500;
 const DEFAULT_CEILING: u32 = 3_600;
 
-fn goal_world(authority: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
+fn goal_world(authority: bool) -> (World, ObservedRun, Box<[u8]>, u64) {
     goal_world_with_worker(authority, true)
 }
 
-fn goal_world_with_worker(authority: bool, close_worker: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
+fn goal_world_with_worker(authority: bool, close_worker: bool) -> (World, ObservedRun, Box<[u8]>, u64) {
     goal_world_with_landing_settings(authority, close_worker, None, None)
 }
 
@@ -24,7 +25,7 @@ fn goal_world_with_landing_settings(
     close_worker: bool,
     flakes: Option<forge_top::settings::Flakes>,
     hook_ceiling_ms: Option<u32>,
-) -> (World, engine::Assignment, Box<[u8]>, u64) {
+) -> (World, ObservedRun, Box<[u8]>, u64) {
     let landing_deployment = Box::new([engine::LandingRule {
         sets: Box::new([]),
         connector: 0,

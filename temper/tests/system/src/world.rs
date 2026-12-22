@@ -14,7 +14,13 @@ use smith_domain_run as run;
 use smith_domain_session::record;
 use temper_engine_domain as engine;
 use temper_engine_domain::Delivery;
-use temper_engine_domain_world::{direct::Driver, protocol, store::Store, walking};
+use temper_engine_domain_world::{
+    direct::Driver,
+    observed_run::{ObservedRun, copy_charter},
+    protocol,
+    store::Store,
+    walking,
+};
 
 /// The one worker channel of the narrow fixtures.
 pub const CHANNEL: Token = Token::new(7);
@@ -22,7 +28,7 @@ pub const CHANNEL: Token = Token::new(7);
 /// Composed root and agent with the same selected task charter.
 pub struct World {
     pub root: Driver,
-    pub assignment: engine::Assignment,
+    pub assignment: ObservedRun,
     pub agent: Agent,
 }
 
@@ -158,7 +164,7 @@ pub fn report(words: &[u8], script: Script) -> World {
     World { root, assignment, agent }
 }
 
-fn assigned(ask: jig_domain_people::PartyIntent) -> (Driver, engine::Assignment) {
+fn assigned(ask: jig_domain_people::PartyIntent) -> (Driver, ObservedRun) {
     let mut root = Driver::configured(Store::new(), [config(901), config(901)], &walking::limits());
     root.settle();
     root.send(hello(1));
@@ -184,39 +190,39 @@ fn assigned(ask: jig_domain_people::PartyIntent) -> (Driver, engine::Assignment)
         kinds: Box::new([]),
     }));
     root.settle();
-    let assignment = root.last_assignment();
+    let assignment = root.last_run();
     (root, assignment)
 }
 
 /// Run a claimed assignment with its actual concrete Smith history if the
 /// previous activation parked within the root's resume bound.
 #[must_use]
-pub fn agent_for(assignment: &engine::Assignment, transcript: Option<smith::Transcript>, job: Job) -> Agent {
+pub fn agent_for(assignment: &ObservedRun, transcript: Option<smith::Transcript>, job: Job) -> Agent {
     agent_for_with_options(assignment, transcript, job, None, None, None)
 }
 
 /// A Smith run whose scripted host observes the person's cancellation.
 #[must_use]
-pub fn cancelled_agent_for(assignment: &engine::Assignment, job: Job) -> Agent {
+pub fn cancelled_agent_for(assignment: &ObservedRun, job: Job) -> Agent {
     agent_for_with_options(assignment, None, job, Some(Duration::from_millis(1)), None, None)
 }
 
 /// A caller-supplied fake LLM script with a distinct cue in the task brief.
 #[must_use]
-pub fn scripted_agent_for(assignment: &engine::Assignment, script: Script) -> Agent {
+pub fn scripted_agent_for(assignment: &ObservedRun, script: Script) -> Agent {
     agent_for_with_options(assignment, None, Job::Reporting, None, Some(script), None)
 }
 
 /// A caller-supplied fake LLM script for a Smith coding assignment.
 #[must_use]
-pub fn scripted_coding_agent_for(assignment: &engine::Assignment, script: Script) -> Agent {
+pub fn scripted_coding_agent_for(assignment: &ObservedRun, script: Script) -> Agent {
     agent_for_with_options(assignment, None, Job::Coding, None, Some(script), None)
 }
 
 /// A caller-supplied script for a Smith run that can park on `wait`.
 #[must_use]
 pub fn scripted_waiting_agent_for(
-    assignment: &engine::Assignment,
+    assignment: &ObservedRun,
     transcript: Option<smith::Transcript>,
     script: Script,
 ) -> Agent {
@@ -226,7 +232,7 @@ pub fn scripted_waiting_agent_for(
 /// A waiting run over the guide in this activation's prepared checkout.
 #[must_use]
 pub fn scripted_waiting_agent_with_guide(
-    assignment: &engine::Assignment,
+    assignment: &ObservedRun,
     transcript: Option<smith::Transcript>,
     script: Script,
     guide: &[u8],
@@ -254,7 +260,7 @@ pub(crate) fn host_tool_count() -> u32 {
 }
 
 fn agent_for_with_options(
-    assignment: &engine::Assignment,
+    assignment: &ObservedRun,
     transcript: Option<smith::Transcript>,
     job: Job,
     cancel_at: Option<Duration>,
@@ -315,7 +321,7 @@ fn agent_for_with_options(
         bytes: largest.checked_mul(u64::from(assignment.run.policy.turns)).expect("bounded activation"),
     };
     let start = temper_engine_smith::start(
-        assignment,
+        (assignment, copy_charter(assignment.charter())),
         workspace,
         transcript,
         ReplyTo::new(Token::new(402)),
@@ -354,7 +360,7 @@ impl World {
             kinds: Box::new([]),
         }));
         self.root.settle();
-        let assignment = self.root.last_assignment();
+        let assignment = self.root.last_run();
         assert!(assignment.attempt > self.assignment.attempt, "new durable assignment");
         self.agent = agent_for(&assignment, Some(transcript), job);
         self.assignment = assignment;
@@ -481,18 +487,18 @@ pub fn copy_answer(answer: &run::Answer) -> run::Answer {
 
 /// Every durable assignment the root delivered, oldest first.
 #[must_use]
-pub fn assignments(root: &Driver) -> Vec<engine::Assignment> {
-    let mut assignments = Vec::new();
-    for delivery in &root.delivered {
-        if let Delivery::Assigned { assignment, .. } = delivery {
-            assignments.push(assignment.as_ref().clone());
-        }
-    }
-    assignments
+pub fn assignments(root: &Driver) -> Vec<ObservedRun> {
+    root.delivered
+        .iter()
+        .filter_map(|delivery| match delivery {
+            Delivery::Assigned { assignment, fitted, .. } => Some(ObservedRun::from_delivery(assignment, fitted)),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Start the reporting fixture in its own way, with edges for the owner and leaves.
-pub fn start_reporting(driver: &mut Driver, key: u8, words: &[u8], tracked: bool) -> engine::Assignment {
+pub fn start_reporting(driver: &mut Driver, key: u8, words: &[u8], tracked: bool) -> ObservedRun {
     const REPORTING: &[u8] = br"
 headline = 'Report'
 start = 'director'
@@ -525,7 +531,7 @@ wording = 'decide'
     work.words = words.into();
     work.values.budget = Some(jig_domain_tasks::TemplateBudget::AsAllowed { cap: None });
     let task = driver.start_work(key.checked_add(1).expect("fixture request key"), work);
-    let assignment = driver.last_assignment();
+    let assignment = driver.last_run();
     assert_eq!(assignment.task, task);
     assignment
 }

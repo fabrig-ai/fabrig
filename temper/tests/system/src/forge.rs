@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, VecDeque};
 use temper_engine_domain as engine;
 use temper_engine_domain::{Delivery, Key, Record};
 use temper_engine_domain_forge as forge_top;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::protocol::{self, Protocol};
 use temper_engine_domain_world::{store::Store, walking};
 use temper_engine_forge_world::{self as forge_world, translate};
@@ -30,7 +31,7 @@ struct World {
     pending: BTreeMap<Token, skein_forge::api::Op>,
     adopted: Vec<forge_top::ApplicationOutcome>,
     signed_in: Option<u64>,
-    assigned: Vec<engine::Assignment>,
+    assigned: Vec<ObservedRun>,
     answers: Vec<temper_engine_domain::CallAnswer>,
     push_answer: Option<(Token, Token, u64, host::AskAnswer)>,
     protocol: Protocol,
@@ -533,7 +534,9 @@ impl World {
                     Delivery::WebReply { reply: people::Reply::SignedIn { sign_in, .. }, .. } => {
                         self.signed_in = Some(sign_in);
                     }
-                    Delivery::Assigned { assignment, .. } => self.assigned.push(*assignment),
+                    Delivery::Assigned { assignment, fitted, .. } => {
+                        self.assigned.push(ObservedRun { assignment: *assignment, fitted });
+                    }
                     Delivery::Link { down: host::LinkDown::Asked { run, attempt, number, answer }, .. } => {
                         assert!(self.push_answer.replace((run, attempt, number, answer)).is_none());
                     }

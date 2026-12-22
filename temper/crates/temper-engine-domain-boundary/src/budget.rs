@@ -1,5 +1,5 @@
-//! Count owned transcript bodies and completed brief text.
-use crate::{Assignment, BriefBody, BriefSection, Record, Write};
+//! Count in-flight assignments and transcript bodies.
+use crate::{Assignment, BriefBody, BriefSection, FittedCharter, Record, Write};
 use alloc::boxed::Box;
 
 #[must_use]
@@ -23,12 +23,9 @@ pub fn turn_bytes(write: &Write) -> u64 {
 }
 
 #[must_use]
-pub fn section_bytes(sections: &[BriefSection]) -> u64 {
+pub fn gathered_text_bytes(sections: &[BriefSection]) -> u64 {
     let mut bytes = 0_u64;
     for section in sections {
-        if let crate::BriefKind::Forge(crate::ForgeBriefKind::Document(title)) = &section.kind {
-            bytes = bytes.checked_add(skein_lib::len_u64(title.len())).expect("completed brief titles fit u64");
-        }
         if let BriefBody::Text(text) = &section.body {
             bytes = bytes.checked_add(skein_lib::len_u64(text.len())).expect("completed brief text fits u64");
         }
@@ -37,10 +34,11 @@ pub fn section_bytes(sections: &[BriefSection]) -> u64 {
 }
 
 #[must_use]
-pub fn assignment_bytes(assignment: &Assignment) -> u64 {
-    section_bytes(&assignment.sections)
+pub fn assignment_bytes(assignment: &Assignment, fitted: &FittedCharter) -> u64 {
+    fitted
+        .owned_bytes()
         .checked_add(transcript_bytes(&assignment.transcript, &assignment.parts))
-        .expect("assignment transcript and section bytes fit u64")
+        .expect("assignment transcript and fitted charter bytes fit u64")
 }
 
 #[must_use]

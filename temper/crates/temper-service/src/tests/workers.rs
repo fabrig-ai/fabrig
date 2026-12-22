@@ -4,7 +4,7 @@ use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use jig_protocol_worker_wire::Record;
 use skein_lib::{Time, Token};
-fn review_assignment(pull_bytes: usize) -> temper_engine_domain::Assignment {
+fn review_assignment(pull_bytes: usize) -> fixtures::BriefAssignment {
     use temper_engine_domain::{BriefBody, BriefKind, BriefSection, ForgeBriefKind};
     let settings = fixtures::engine();
     let stock = crate::stock::with_models(settings.jig.llm.models.clone(), settings.jig.limits.core.tasks.result_bytes);
@@ -22,17 +22,21 @@ fn review_assignment(pull_bytes: usize) -> temper_engine_domain::Assignment {
         pull.push(b'x');
     }
     assert_eq!(pull.len(), pull_bytes);
-    assignment.sections = Box::new([
+    let sections = Box::new([
         BriefSection {
             kind: BriefKind::Core(jig_domain_brief::Core::Task),
             body: BriefBody::Text(b"Review L's pull #10 against its task.".as_slice().into()),
         },
         BriefSection { kind: BriefKind::Forge(ForgeBriefKind::Pull), body: BriefBody::Text(pull.into()) },
     ]);
-    assignment
+    (assignment, sections)
 }
 
-fn admitted_review(assignment: temper_engine_domain::Assignment, bound: u64) -> smith_host_domain::Start {
+fn review_charter((assignment, sections): &fixtures::BriefAssignment) -> smith_domain_run::Charter {
+    temper_engine_domain::charter::from_assignment(assignment, sections.clone())
+}
+
+fn admitted_review(assignment: fixtures::BriefAssignment, bound: u64) -> smith_host_domain::Start {
     let mut settings = fixtures::engine();
     settings.jig.limits.hub.charter_bytes = bound;
     settings.files = fixtures::worker_digests(&settings);
@@ -40,8 +44,9 @@ fn admitted_review(assignment: temper_engine_domain::Assignment, bound: u64) -> 
     workers.configured_forges(fixtures::forge_table(&fixtures::forges()));
     let limits = fixtures::assignment_limits(&settings);
     assert_eq!(limits.charter_bytes, bound.min(crate::assignment::WORKER_CHARTER_BYTES));
+    let fitted = fixtures::fit_assignment(assignment, &settings);
     let event = workers
-        .encoded_assignment(Time::ZERO, Token::new(8), assignment, limits, &crate::values::Values::new(0, 0))
+        .encoded_assignment(Time::ZERO, Token::new(8), fitted, limits, &crate::values::Values::new(0, 0))
         .expect("review assignment encodes");
     let jig_protocol_engine_workers::Event::Down { down: host::LinkDown::Assign { assignment }, parts, .. } = event
     else {
@@ -116,7 +121,7 @@ fn decode_review(assignment: host::Assignment, bound: u64) -> smith_host_domain:
 #[expect(clippy::disallowed_methods, reason = "the regression verifies the retained UTF-8 prefix")]
 fn a_large_pull_review_fits_before_assignment_admission() {
     let assignment = review_assignment(65_536);
-    let original = temper_engine_smith::charter(&assignment);
+    let original = review_charter(&assignment);
     let start = admitted_review(assignment, 65_536);
     let charter = start.charter.value();
     assert_eq!(charter.instructions, original.instructions);
@@ -134,7 +139,7 @@ fn a_large_pull_review_fits_before_assignment_admission() {
 #[test]
 fn an_already_fitting_review_keeps_its_whole_charter() {
     let assignment = review_assignment(100);
-    let original = temper_engine_smith::charter(&assignment);
+    let original = review_charter(&assignment);
     let start = admitted_review(assignment, 65_536);
     assert!(start.charter.value() == &original, "an already-fitting charter stays whole");
 }
@@ -147,13 +152,13 @@ fn an_already_fitting_review_keeps_its_whole_charter() {
 )]
 fn aggregate_gathered_sections_fit_in_their_existing_order() {
     use temper_engine_domain::{BriefBody, BriefKind, BriefSection, ForgeBriefKind};
-    let mut assignment = review_assignment(10_000);
-    let mut sections = assignment.sections.into_vec();
+    let (assignment, sections) = review_assignment(10_000);
+    let mut sections = sections.into_vec();
     for (kind, bytes) in [(ForgeBriefKind::Home, 20_000), (ForgeBriefKind::Ci, 35_000)] {
         sections.push(BriefSection { kind: BriefKind::Forge(kind), body: BriefBody::Text(vec![b'x'; bytes].into()) });
     }
-    assignment.sections = sections.into();
-    let original = temper_engine_smith::charter(&assignment);
+    let assignment = (assignment, sections.into());
+    let original = review_charter(&assignment);
     let start = admitted_review(assignment, 65_536);
     let sections = &start.charter.value().brief.sections;
     assert_eq!(sections.len(), 4, "earlier gathered sections remain available");
@@ -173,15 +178,15 @@ fn review_fitting_uses_the_configured_assignment_envelope() {
     // Measured CPU: 0.023 s for both envelopes and the reference's large sections.
     for bound in [49_152, 98_304] {
         let assignment = review_assignment(65_536);
-        let original = temper_engine_smith::charter(&assignment);
+        let original = review_charter(&assignment);
         let start = admitted_review(assignment, bound);
         let pull = &start.charter.value().brief.sections[1];
         assert!(pull.text.len() < original.brief.sections[1].text.len());
     }
     let bound = crate::assignment::WORKER_CHARTER_BYTES;
     let mut empty = review_assignment(100);
-    empty.sections[1].body = temper_engine_domain::BriefBody::Text(Box::default());
-    let charter = temper_engine_smith::charter(&empty);
+    empty.1[1].body = temper_engine_domain::BriefBody::Text(Box::default());
+    let charter = review_charter(&empty);
     let encoded =
         smith_protocol_channel::encode_charter(&charter, &smith_charter::CEILINGS, &fixtures::worker_agent().endpoints)
             .unwrap();
@@ -189,7 +194,7 @@ fn review_fitting_uses_the_configured_assignment_envelope() {
     let room = usize::try_from(bound.checked_sub(fixed).unwrap()).unwrap();
     for (size, whole) in [(room, true), (room + 1, false)] {
         let assignment = review_assignment(size);
-        let original = temper_engine_smith::charter(&assignment);
+        let original = review_charter(&assignment);
         let start = admitted_review(assignment, bound);
         let fitted = start.charter.value();
         assert!(fitted.owned_bytes().unwrap() <= bound);
@@ -206,10 +211,52 @@ fn review_fitting_uses_the_configured_assignment_envelope() {
     }
 }
 
+#[test]
+fn a_fixed_charter_past_its_allowance_is_refused_before_worker_exchange() {
+    use fixtures::worker_peers::AskingChat;
+    use jig_domain_core::{CoreKey, CoreRecord, Key, Record};
+    use skein_lib::Decimal;
+    use temper_engine_domain::{Delivery, Key as RootKey, Record as RootRecord};
+
+    const REQUEST: u8 = 20;
+    let mut admitted = AskingChat::new();
+    let run = admitted.chat(REQUEST);
+    let fixed = temper_engine_domain::charter::from_assignment(&run, Box::new([])).owned_bytes().unwrap();
+    let allowance = fixed.checked_sub(1).unwrap();
+
+    let mut refused = AskingChat::with_charter_allowance(Some(allowance));
+    let before = refused.driver.delivered.len();
+    let host_requests = refused.driver.host_requests.len();
+    refused.request_chat(REQUEST);
+    for delivery in &refused.driver.delivered[before..] {
+        if let Delivery::Assigned { .. } | Delivery::Link { .. } = delivery {
+            panic!("the refused claim never reaches the worker");
+        }
+    }
+    assert_eq!(refused.driver.host_requests.len(), host_requests);
+
+    let key = RootKey::Core(Key::Core(CoreKey::Terminal { task: run.task, attempt: run.attempt }));
+    let Some(RootRecord::Core(Record::Core(CoreRecord::Terminal(terminal)))) = refused.driver.store.rows.get(&key)
+    else {
+        panic!("the engine settled the refused claim durably");
+    };
+    let reason = skein_lib::bytes::concat(&[
+        b"charter.fixed_owned: ",
+        Decimal::of(fixed).as_bytes(),
+        b" bytes, bound ",
+        Decimal::of(allowance).as_bytes(),
+    ]);
+    assert_eq!(terminal.end, tasks::End::FailedWithReason { class: tasks::Class::Permanent, reason });
+    assert_eq!(terminal.cumulative, 0, "the refusal is unpriced");
+    let task = refused.driver.task(run.task).unwrap();
+    assert_eq!(task.last_answer(), Some(run.attempt));
+    assert_eq!(task.numbers.spent, 0);
+}
+
 /// Startup faults keep their cause and pending words.
 #[test]
 fn an_asking_chat_answers_after_acceptance_and_failed_resume() {
-    use fixtures::worker_peers::{ASKING_HISTORY_BYTES, AskingChat, ResumeAttempt, asking_attempt};
+    use fixtures::worker_peers::{ASKING_HISTORY_BYTES, AskingChat, ResumeAttempt};
     let mut chat = AskingChat::new();
     let run = chat.chat(20);
     chat.accept(&run);
@@ -221,13 +268,13 @@ fn an_asking_chat_answers_after_acceptance_and_failed_resume() {
         history_bytes = history_bytes.checked_add(body.len()).unwrap();
     }
     assert_eq!(history_bytes, ASKING_HISTORY_BYTES);
-    let up = asking_attempt(resumed.clone(), ResumeAttempt::Fault);
+    let up = chat.attempt(&resumed, ResumeAttempt::Fault);
     assert_startup_fault(&up);
     chat.answer(up);
     let retry = chat.retry();
     assert_eq!(retry.task, run.task);
     assert_eq!(retry.transcript, resumed.transcript, "an unknown fault never discards history");
-    let up = asking_attempt(retry, ResumeAttempt::Answer);
+    let up = chat.attempt(&retry, ResumeAttempt::Answer);
     assert_description(&up);
     chat.answer(up);
     if let tasks::Phase::Held { .. } = chat.driver.task(run.task).unwrap().phase {
@@ -238,7 +285,7 @@ fn an_asking_chat_answers_after_acceptance_and_failed_resume() {
 }
 
 fn asking_refusal_and_hold_controls(chat: &mut fixtures::worker_peers::AskingChat, task: u64) {
-    use fixtures::worker_peers::{DESCRIPTION, ResumeAttempt, asking_attempt};
+    use fixtures::worker_peers::{DESCRIPTION, ResumeAttempt};
 
     chat.ask(
         30,
@@ -252,12 +299,12 @@ fn asking_refusal_and_hold_controls(chat: &mut fixtures::worker_peers::AskingCha
         ),
     );
     let run = chat.driver.last_assignment();
-    let up = asking_attempt(run, ResumeAttempt::Transcript);
+    let up = chat.attempt(&run, ResumeAttempt::Transcript);
     chat.answer(up);
     let fresh = chat.retry();
     assert!(fresh.transcript.is_empty(), "identified transcript refusal recovers fresh");
     assert_pending_question(&fresh);
-    let up = asking_attempt(fresh, ResumeAttempt::Answer);
+    let up = chat.attempt(&fresh, ResumeAttempt::Answer);
     assert_description(&up);
     chat.answer(up);
     chat.ask(
@@ -273,7 +320,7 @@ fn asking_refusal_and_hold_controls(chat: &mut fixtures::worker_peers::AskingCha
     );
     let mut run = chat.driver.last_assignment();
     for _ in 0..=chat.driver.env.limits.tasks.retries.agent.retries {
-        let up = asking_attempt(run, ResumeAttempt::Fault);
+        let up = chat.attempt(&run, ResumeAttempt::Fault);
         assert_startup_fault(&up);
         chat.answer(up);
         if let tasks::Phase::Held { .. } = chat.driver.task(task).unwrap().phase {
@@ -295,12 +342,12 @@ fn asking_refusal_and_hold_controls(chat: &mut fixtures::worker_peers::AskingCha
         ),
     );
     let released = chat.driver.last_assignment();
-    let up = asking_attempt(released, ResumeAttempt::Answer);
+    let up = chat.attempt(&released, ResumeAttempt::Answer);
     assert_description(&up);
     chat.answer(up);
     let control = chat.chat(33);
     assert_ne!(control.task, task, "a fresh chat remains a working control");
-    let up = asking_attempt(control, ResumeAttempt::Answer);
+    let up = chat.attempt(&control, ResumeAttempt::Answer);
     assert_description(&up);
     chat.answer(up);
 }

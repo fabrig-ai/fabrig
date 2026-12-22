@@ -5,6 +5,7 @@ use jig_domain_core::reads;
 use serde_json::json;
 use skein_lib::{List, Writer};
 use smith_transcript::Record;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::protocol;
 
 const LINE: &[u8] = b"I want short answers.";
@@ -23,15 +24,8 @@ fn remember(world: &mut World, run: &engine::Assignment, action: &str) -> (Box<[
     (input, body)
 }
 
-fn preferences(run: &engine::Assignment) -> Box<[u8]> {
-    let section = run
-        .sections
-        .iter()
-        .find(|section| section.kind == engine::BriefKind::Core(jig_domain_brief::Core::Preferences))
-        .expect("the assigned brief includes preferences");
-    let section = temper_engine_smith::section(section);
-    assert_eq!(section.title.as_ref(), b"Kept about this person");
-    section.text
+fn preferences(run: &ObservedRun) -> &[u8] {
+    run.section(b"Kept about this person").expect("the assigned brief includes preferences")
 }
 
 fn read(world: &mut World, session: u64, query: reads::Read) -> reads::Answer {
@@ -109,7 +103,7 @@ fn a_turn_shows_its_persons_list_to_them_alone() {
     let first = world.chat(ASK_TEMPLATE, world.owner, 20);
     remember(&mut world, &first, "add");
     let run = world.chat(ASK_TEMPLATE, world.owner, 21);
-    assert_eq!(preferences(&run).as_ref(), b"1. I want short answers.\n");
+    assert_eq!(preferences(&run), b"1. I want short answers.\n");
     let (input, answer) = remember(&mut world, &run, "change");
     let bytes = transcript(&run, &input, &answer);
     world.driver.send(protocol::turn(CHANNEL, run.task, run.attempt, 1, 0, None, &bytes));
@@ -138,12 +132,11 @@ fn a_turn_shows_its_persons_list_to_them_alone() {
     assert!(!text.contains(std::str::from_utf8(LINE).expect("fixture line is UTF-8")), "{text}");
 }
 
-fn transcript(run: &engine::Assignment, input: &[u8], answer: &[u8]) -> Box<[u8]> {
+fn transcript(run: &ObservedRun, input: &[u8], answer: &[u8]) -> Box<[u8]> {
     use smith_transcript::v8 as s;
 
     let section = preferences(run);
-    let text =
-        format!("## Kept about this person\n\n{}", std::str::from_utf8(&section).expect("preferences are UTF-8"));
+    let text = format!("## Kept about this person\n\n{}", std::str::from_utf8(section).expect("preferences are UTF-8"));
     let blocks = [
         s::Block::Text(s::Text { text: text.into_bytes().into(), replay: None }),
         s::Block::Call(s::Call {

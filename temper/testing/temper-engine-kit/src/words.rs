@@ -73,7 +73,7 @@ impl D {
     #[must_use]
     pub fn instructed(&self, who: Who) -> Vec<Box<[u8]>> {
         let runs = self.world.assigned[..self.agents.runs].iter();
-        runs.filter(|run| self.is_for(run, who)).map(|run| run.run.policy.instructions.clone()).collect()
+        runs.filter(|run| self.is_for(run, who)).map(|run| run.charter().instructions.clone()).collect()
     }
 
     /// The words the runs matching `who` were handed, in order: for each run its brief's text, the messages it
@@ -85,11 +85,7 @@ impl D {
             if !self.is_for(run, who) {
                 continue;
             }
-            for section in &run.sections {
-                if let engine::BriefBody::Text(text) = &section.body {
-                    told.push(text.clone());
-                }
-            }
+            told.extend(run.charter().brief.sections.iter().map(|section| section.text.clone()));
             told.extend(run.messages.iter().map(|word| word.words.clone()));
             let live_words = self.world.delivered_messages.get(&(run.task, run.attempt)).into_iter().flatten();
             for number in live_words {

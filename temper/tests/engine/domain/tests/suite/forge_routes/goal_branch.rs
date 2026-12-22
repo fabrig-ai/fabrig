@@ -1,6 +1,7 @@
 //! A goal holds its own branch through the root, core and independent forge.
 use super::*;
 use jig_domain_link::EndpointBound;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::starting;
 pub(crate) use temper_engine_domain_world::starting::stock_defaults;
 
@@ -68,22 +69,22 @@ fn stock_goal_world_with_inbox(inbox: Option<u32>, adopt: fn(World) -> World) ->
 }
 
 /// Start the stock goal way with its held branch.
-pub(super) fn running_stock_goal() -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn running_stock_goal() -> (World, ObservedRun, Box<[u8]>) {
     running_stock_goal_after(|_| {})
 }
 
-pub(super) fn running_stock_goal_after(before: fn(&mut World)) -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn running_stock_goal_after(before: fn(&mut World)) -> (World, ObservedRun, Box<[u8]>) {
     let (mut world, request) = stock_goal_world();
     before(&mut world);
     run_stock_goal(world, request)
 }
 
-pub(super) fn running_stock_goal_with_inbox(room: u32) -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn running_stock_goal_with_inbox(room: u32) -> (World, ObservedRun, Box<[u8]>) {
     let (world, request) = stock_goal_world_with_inbox(Some(room), starting::adopted);
     run_stock_goal(world, request)
 }
 
-fn run_stock_goal(mut world: World, request: engine::StartWork) -> (World, engine::Assignment, Box<[u8]>) {
+fn run_stock_goal(mut world: World, request: engine::StartWork) -> (World, ObservedRun, Box<[u8]>) {
     let goal = assign_goal(&mut world, GOAL_REQUEST, request);
     let branch = goal_branch(goal.task);
     (world, goal, branch)
@@ -106,7 +107,7 @@ pub(super) fn goal_branch(goal: u64) -> Box<[u8]> {
     format!("temper/{goal}/g{goal}").into_bytes().into_boxed_slice()
 }
 
-pub(crate) fn assign_goal(world: &mut World, key: u8, call: engine::StartWork) -> engine::Assignment {
+pub(crate) fn assign_goal(world: &mut World, key: u8, call: engine::StartWork) -> ObservedRun {
     let task = start_goal(world, key, call);
     for _ in 0..STEPS {
         if let Some(run) = world.assigned.iter().find(|run| run.task == task) {
@@ -268,11 +269,11 @@ pub(super) fn adopted_world() -> World {
     world
 }
 
-pub(super) fn running_goal() -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn running_goal() -> (World, ObservedRun, Box<[u8]>) {
     running_goal_in(adopted_world())
 }
 
-pub(crate) fn running_goal_in(mut world: World) -> (World, engine::Assignment, Box<[u8]>) {
+pub(crate) fn running_goal_in(mut world: World) -> (World, ObservedRun, Box<[u8]>) {
     let goal = assign_goal(&mut world, GOAL_REQUEST, goal_request(DEFAULT_WORDS));
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
@@ -385,7 +386,7 @@ pub(super) fn assigned_goal_with_ownership(
     world: &mut World,
     request: engine::StartWork,
     ownership: forge_top::DotGoal,
-) -> engine::Assignment {
+) -> ObservedRun {
     world.hold_write_answers = Some(HoldWrite::All);
     let task = start_goal(world, GOAL_REQUEST, request);
     let branch = format!("temper/{task}/g{task}");
@@ -470,21 +471,17 @@ fn a_modifying_goals_first_run_waits_for_making_and_writes_design() {
         forge_hold(&world, &branch).expect("confirmed goal hold").design_writers.as_ref(),
         &[forge_top::DesignWriter { task, attempt: goal.attempt, rereading: false }]
     );
-    let charter = temper_engine_smith::charter(&goal);
+    let charter = goal.charter();
     assert!(charter.grants.deliver.is_some(), "the first run can deliver its first-wave design");
     assert_design_home(&goal, &super::work_documents::goal_line("documents"));
     early_start::stop(&mut world, &goal);
 }
 
-pub(super) fn assert_design_home(goal: &engine::Assignment, plan: &str) {
+pub(super) fn assert_design_home(goal: &ObservedRun, plan: &str) {
     const DELIVERY_LINE: &str = "deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.";
-    let home = goal
-        .sections
-        .iter()
-        .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home))
-        .expect("design Home section");
-    let expected = format!("{DELIVERY_LINE}\n{plan}").into_bytes().into_boxed_slice();
-    assert_eq!(home.body, engine::BriefBody::Text(expected));
+    let home = goal.section(b"Home").expect("design Home section");
+    let expected = format!("{DELIVERY_LINE}\n{plan}");
+    assert_eq!(home, expected.as_bytes());
 }
 
 #[test]
@@ -564,14 +561,11 @@ fn a_goal_without_push_authority_inspects_g_without_a_delivery_or_writer() {
     assert_eq!(repository.start, engine::ForgeStart::Branch(branch.as_bytes().into()));
     assert_eq!(repository.push, None);
     assert_eq!(repository.landing, None);
-    assert!(
-        !goal.sections.iter().any(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home)),
-        "a read-only run has no design delivery line"
-    );
+    assert!(goal.section(b"Home").is_none(), "a read-only run has no design delivery line");
     assert!(!repository.delivers);
     assert_eq!(writer(&world, branch.as_bytes()), None);
     assert_eq!(writer(&world, run_branch.as_bytes()), None);
-    let charter = temper_engine_smith::charter(&goal);
+    let charter = goal.charter();
     assert!(charter.grants.deliver.is_none());
     assert!(!charter.grants.tools.modify);
     world.close();

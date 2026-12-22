@@ -9,6 +9,7 @@ use temper_engine_domain_forge::{
     settings::{Kind, Value},
     workspace::{FilesItem, HandBounds},
 };
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{direct::answer_token, kinds, store::Fault};
 use temper_engine_service_vocabulary::{assignment, forges::Forges, values::Values};
 use temper_protocol_worker_wire::v1::{self, Record};
@@ -70,30 +71,29 @@ fn assigned(out: &Delivery, task: u64) -> bool {
     matches!(out, Delivery::Assigned { assignment, .. } if assignment.task == task)
 }
 
-fn encoded_items(mut run: engine::Assignment) -> Option<v1::Items> {
-    run.identity = jig_protocol_charter::run_identity(&[0; 16], run.task, run.conversation);
+fn encoded_items(run: ObservedRun, limits: engine::AssignmentLimits) -> Option<v1::Items> {
     let endpoints =
         smith_protocol_translate::Endpoints::new(List::from_boxed(Box::new([smith_protocol_translate::Endpoint {
-            number: run.run.policy.model.endpoint,
-            dialect: run.run.policy.model.dialect,
-            name: b"scripted".as_slice().into(),
+            number: run.charter().llm.endpoint.0,
+            dialect: run.charter().llm.dialect,
+            name: temper_engine_domain_world::walking::ENDPOINT_NAME.into(),
         }])));
-    let limits = engine::AssignmentLimits {
-        charter_bytes: assignment::WORKER_CHARTER_BYTES,
-        message_bytes: usize::MAX,
-        reply_bytes: 4096,
-        forge_rows: temper_engine_smith::ForgeReadBounds::STOCK.rows,
-        forge_answer_bytes: temper_engine_smith::ForgeReadBounds::STOCK.answer_bytes,
-    };
     let encoding = assignment::Encoding {
         context_routes: assignment::ContextRoutes::configured(&[]),
         limits: v1::CEILINGS,
         endpoints,
     };
     let workstream = run.workstream;
-    let wire =
-        assignment::down(run, &Forges::with_capacity(0), &encoding, limits, &Values::new(0, 0), CHANNEL, Time::ZERO)
-            .expect("assignment encodes");
+    let wire = assignment::down(
+        (run.assignment, run.fitted),
+        &Forges::with_capacity(0),
+        &encoding,
+        limits,
+        &Values::new(0, 0),
+        CHANNEL,
+        Time::ZERO,
+    )
+    .expect("assignment encodes");
     let WireEvent::Down { down: LinkDown::Assign { assignment }, parts, .. } = wire else { panic!("assign") };
     match (assignment.assignment.workspace, parts.as_ref()) {
         (None, []) => None,
@@ -109,9 +109,9 @@ fn encoded_items(mut run: engine::Assignment) -> Option<v1::Items> {
     }
 }
 
-fn check_mode_only(run: engine::Assignment, confined: bool) {
+fn check_mode_only(run: ObservedRun, confined: bool, limits: engine::AssignmentLimits) {
     assert_eq!(run.confined, confined);
-    let items = encoded_items(run);
+    let items = encoded_items(run, limits);
     if confined {
         let items = items.expect("mode-only items");
         assert!(items.confined);
@@ -126,17 +126,18 @@ fn check_mode_only(run: engine::Assignment, confined: bool) {
 fn run_confinement_stays_with_each_queued_claim_through_later_settings_edits() {
     let mut world = World::stock();
     let start = world.head().number;
+    let limits = world.driver.env.limits.assignment;
     begin_chat(&mut world, 20);
     let before = queued_claim(&mut world, true);
     edit(&mut world, start, 21, &[PROJECT]);
     assert_eq!(world.driver.root.forge().run_confinement(), &[PROJECT]);
     assert_eq!(world.driver.root.pending_assignments().as_slice(), &[before]);
     world.driver.settle();
-    let first = world.driver.last_assignment();
+    let first = world.driver.last_run();
     assert_eq!(first.task, before);
     let enabled = world.head().number;
     assert_eq!(enabled, start + 1);
-    check_mode_only(first, false);
+    check_mode_only(first, false, limits);
 
     edit(&mut world, start, 22, &[]);
     world.driver.settle();
@@ -150,24 +151,24 @@ fn run_confinement_stays_with_each_queued_claim_through_later_settings_edits() {
     assert_eq!(world.driver.root.pending_assignments().as_slice(), &[during]);
     world.driver.settle();
     assert_eq!(world.head().number, enabled + 1);
-    let mut second = world.driver.last_assignment();
+    let mut second = world.driver.last_run();
     assert_eq!(second.task, during);
-    check_mode_only(second.clone(), true);
+    check_mode_only(second.clone(), true, limits);
 
     // Attach fixture workspace content to the same claim for the nonempty encoding.
-    second.workspace.files = Some(Box::new(FilesItem {
+    second.assignment.workspace.files = Some(Box::new(FilesItem {
         received: b"received".as_slice().into(),
         to_hand: b"to-hand".as_slice().into(),
         waiting: Box::new([]),
         hand: HandBounds { file_bytes: 1024, files: 1, bytes: 1024 },
     }));
-    let items = encoded_items(second).expect("workspace items");
+    let items = encoded_items(second, limits).expect("workspace items");
     assert!(items.confined);
     assert_eq!(items.files.expect("file items").received.as_ref(), b"received");
 
     let third = world.chat(ASK_TEMPLATE, world.owner, 25);
     assert_ne!(third.task, during);
-    check_mode_only(third, false);
+    check_mode_only(third, false, limits);
 }
 
 #[test]
@@ -211,5 +212,5 @@ fn run_confinement_failed_edit_releases_neither_reply_nor_dependent_claim() {
     world.driver.settle();
     world.owner = world.driver.session();
     let after = world.chat(ASK_TEMPLATE, world.owner, 23);
-    check_mode_only(after, true);
+    check_mode_only(after, true, world.driver.env.limits.assignment);
 }

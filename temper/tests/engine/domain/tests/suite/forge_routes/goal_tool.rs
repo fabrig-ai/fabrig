@@ -9,7 +9,7 @@ fn a_goal_calls_change_and_its_change_is_made() {
     let mut world = change_method(configured, ChangeOwner::Goal, false, bound);
     host_change_owner(&mut world);
     let run = start_change_owner(&mut world, 92, b"Coordinate the fix", tasks::TemplateBudget::Amount(400));
-    let charter = temper_engine_smith::charter(&run);
+    let charter = run.charter();
     assert!(!charter.grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"change"));
     let engine::CallAnswer::Delegated(made) = change_tool::change(&mut world, &run, 94, None, b"Small fix") else {
         panic!("the held change recipe is admitted")

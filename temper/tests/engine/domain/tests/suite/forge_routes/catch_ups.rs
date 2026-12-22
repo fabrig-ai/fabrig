@@ -11,6 +11,7 @@ use super::work;
 use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const MAIN: &[u8] = b"main";
@@ -113,7 +114,7 @@ fn branch(goal: u64, root: u64) -> Box<[u8]> {
     format!("temper/{root}/g{goal}").into_bytes().into_boxed_slice()
 }
 
-fn goal(world: &mut World, budget: u64) -> (engine::Assignment, Box<[u8]>, u64) {
+fn goal(world: &mut World, budget: u64) -> (ObservedRun, Box<[u8]>, u64) {
     let at = world.assigned.len();
     let task = start(world, 150, b"held", budget);
     let run = reviews::next_assignment(world, at);

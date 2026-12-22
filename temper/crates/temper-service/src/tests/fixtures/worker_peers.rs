@@ -373,8 +373,12 @@ pub(crate) struct AskingChat {
 impl AskingChat {
     /// Start stock settings, a signed-in owner, an account and a worker.
     pub(crate) fn new() -> Self {
+        Self::with_charter_allowance(None)
+    }
+
+    pub(crate) fn with_charter_allowance(allowance: Option<u64>) -> Self {
         let setup = fixtures::engine();
-        let mut limits = crate::limits::engine_candidate(&setup.jig.limits, &setup.limits);
+        let mut limits = crate::limits::engine_candidate_with_agent(&setup.jig.limits, &setup.limits, allowance);
         let mut core = temper_engine_service::startup::core(&setup.jig, [31; 16], 91);
         core.kinds = crate::stock::kinds(&limits, 1);
         core.workers_in_process = false;
@@ -492,6 +496,12 @@ impl AskingChat {
 
     /// Create a standing Ask temper chat with stock authority.
     pub(crate) fn chat(&mut self, key: u8) -> engine::Assignment {
+        self.request_chat(key);
+        self.driver.last_assignment()
+    }
+
+    /// Submit the same chat without assuming a worker receives an assignment.
+    pub(crate) fn request_chat(&mut self, key: u8) {
         let mut ask = self.driver.chat_ask(1, DESCRIPTION);
         let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
             ask.ops.get_mut(0)
@@ -504,7 +514,20 @@ impl AskingChat {
         batch[0].label = 1;
         batch[0].flags.ended_by = people::EndedBy::Requester;
         self.ask(key, ask);
-        self.driver.last_assignment()
+    }
+
+    pub(crate) fn attempt(&mut self, run: &engine::Assignment, behavior: ResumeAttempt) -> AskingAnswer {
+        for (index, delivery) in self.driver.delivered.iter().enumerate().rev() {
+            if let engine::Delivery::Assigned { assignment, .. } = delivery
+                && (assignment.task, assignment.attempt) == (run.task, run.attempt)
+            {
+                let engine::Delivery::Assigned { assignment, fitted, .. } = self.driver.delivered.remove(index) else {
+                    unreachable!("taking the matched delivery")
+                };
+                return asking_attempt(run, (*assignment, fitted), behavior);
+            }
+        }
+        panic!("the committed assignment carries a fitted charter");
     }
 
     /// Script document reads and a whole settings proposal, then accept with running work staying.
@@ -672,7 +695,11 @@ pub(crate) struct AskingAnswer {
 }
 
 /// Start through the concrete worker/channel path with the engine's retained history.
-pub(crate) fn asking_attempt(run: engine::Assignment, behavior: ResumeAttempt) -> AskingAnswer {
+fn asking_attempt(
+    run: &engine::Assignment,
+    assignment: fixtures::FittedAssignment,
+    behavior: ResumeAttempt,
+) -> AskingAnswer {
     let (settings, agent) = asking_worker_settings();
     let mut stand = socket_stand_with(&settings, &agent);
     asking_grants(&mut stand.worker, &run.grants);
@@ -681,7 +708,7 @@ pub(crate) fn asking_attempt(run: engine::Assignment, behavior: ResumeAttempt) -
     let settings = fixtures::engine();
     let encoding = fixtures::encoding(&settings);
     let engine_link::Event::Down { down, parts, .. } = crate::assignment::down(
-        run.clone(),
+        assignment,
         &fixtures::forge_table(&fixtures::forges()),
         &encoding,
         fixtures::assignment_limits(&settings),
@@ -705,7 +732,7 @@ pub(crate) fn asking_attempt(run: engine::Assignment, behavior: ResumeAttempt) -
             None
         }
         ResumeAttempt::Answer => {
-            Some(scripted_description(&mut stand.worker, &mut link, &mut peer, &agent, &start, &run))
+            Some(scripted_description(&mut stand.worker, &mut link, &mut peer, &agent, &start, run))
         }
     };
     let (terminal, _) = link.answer(&mut stand.worker);

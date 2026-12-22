@@ -9,7 +9,7 @@ use skein_lib::{Duration, Queue, ReplyTo, Token};
 use smith_domain_run as run;
 use temper_engine_domain as engine;
 use temper_engine_domain::{Delivery, Key, Record};
-use temper_engine_domain_world::{direct::Driver, store::Store, walking};
+use temper_engine_domain_world::{direct::Driver, observed_run::ObservedRun, store::Store, walking};
 
 #[cfg(test)]
 mod report;
@@ -132,7 +132,9 @@ fn a_smith_goal_is_started_planned_and_done() {
         .delivered
         .iter()
         .find_map(|delivery| match delivery {
-            Delivery::Assigned { assignment, .. } if assignment.task != goal.task => Some(assignment.clone()),
+            Delivery::Assigned { assignment, fitted, .. } if assignment.task != goal.task => {
+                Some(ObservedRun::from_delivery(assignment, fitted))
+            }
             _ => None,
         })
         .expect("plan assigned its first task");
@@ -149,10 +151,10 @@ fn a_smith_goal_is_started_planned_and_done() {
         .iter()
         .rev()
         .find_map(|delivery| match delivery {
-            Delivery::Assigned { assignment, .. }
+            Delivery::Assigned { assignment, fitted, .. }
                 if assignment.task == goal.task && assignment.attempt > goal.attempt =>
             {
-                Some(assignment.clone())
+                Some(ObservedRun::from_delivery(assignment, fitted))
             }
             _ => None,
         })
@@ -268,7 +270,9 @@ fn a_smith_coordinator_is_woken_once_by_a_burst() {
         .delivered
         .iter()
         .find_map(|delivery| match delivery {
-            Delivery::Assigned { assignment, .. } if assignment.task == coordinator => Some(assignment.clone()),
+            Delivery::Assigned { assignment, fitted, .. } if assignment.task == coordinator => {
+                Some(ObservedRun::from_delivery(assignment, fitted))
+            }
             _ => None,
         })
         .expect("coordinator assigned");
@@ -330,10 +334,10 @@ fn a_smith_coordinator_is_woken_once_by_a_burst() {
         .iter()
         .rev()
         .find_map(|delivery| match delivery {
-            Delivery::Assigned { assignment, .. }
+            Delivery::Assigned { assignment, fitted, .. }
                 if assignment.task == coordinator && assignment.attempt > first.attempt =>
             {
-                Some(assignment.clone())
+                Some(ObservedRun::from_delivery(assignment, fitted))
             }
             _ => None,
         })
@@ -346,7 +350,9 @@ fn a_smith_coordinator_is_woken_once_by_a_burst() {
         .delivered
         .iter()
         .filter_map(|delivery| match delivery {
-            Delivery::Assigned { assignment, .. } if assignment.task != coordinator => Some(assignment.clone()),
+            Delivery::Assigned { assignment, fitted, .. } if assignment.task != coordinator => {
+                Some(ObservedRun::from_delivery(assignment, fitted))
+            }
             _ => None,
         })
         .collect();

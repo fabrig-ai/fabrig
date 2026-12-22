@@ -388,13 +388,18 @@ on the domain vocabulary; the schema, layouts and record codecs are unchanged.
 - **Bytes only through the generated codecs.** The services select part
   tokens, encode measured records, and decode against the receiver's
   limits. Whole-record checks stay in the routing, not in the adapter.
-- **An assignment that cannot encode** returns a terminal invalid-start
-  refusal with its task and attempt through the worker's upward route.
-  This holds both when temper cannot encode its parts or charter and
-  when jig cannot encode the enclosing assignment (jig's
-  `protocol/channel/records.md`, 2). No workspace or process is prepared for
-  that assignment; the engine releases its reservation and cancellation
-  can settle without a worker holding the attempt.
+- **The engine domain fits the charter before placement.** If the fixed
+  part or the cut brief cannot fit, jig settles the claim as a permanent,
+  unpriced failure with the engine's reason. There is no assignment or
+  worker answer. The sender binds the selected display routes and endpoint
+  names, encodes the fitted charter, and checks its byte allowance. A
+  disagreement there is an engine invariant failure, not a worker refusal.
+- **An assignment whose workspace items or enclosing record cannot encode**
+  returns a terminal invalid-start refusal with its task and attempt through
+  the worker's upward route (jig's `protocol/channel/records.md`, 2). No
+  workspace or process is prepared for that assignment; the engine releases
+  its reservation and cancellation can settle without a worker holding the
+  attempt.
 - **A missing or bad named terminal part** is counted by engine routing,
   which forwards the answer with `Parts::none()`. This is distinct from a
   decoded set that fails `Parts::within`: the engine drops those parts

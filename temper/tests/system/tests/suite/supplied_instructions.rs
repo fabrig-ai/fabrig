@@ -5,7 +5,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 use smith_domain_session::record;
 use temper_engine_domain as engine;
-use temper_engine_domain_world::{direct::Driver, store::Store, walking};
+use temper_engine_domain_world::{direct::Driver, observed_run::ObservedRun, store::Store, walking};
 use temper_system_world::{composed::report_script, world};
 
 const BASE: &[u8] = b"@system base";
@@ -44,7 +44,7 @@ fn goal_and_producer_openings_keep_their_selected_instructions_and_document_comm
             kinds: Box::new([]),
         }));
         root.settle();
-        let mut assignment = root.last_assignment();
+        let mut assignment = root.last_run();
         assert!(
             root.task(assignment.task)
                 .expect("started task")
@@ -55,12 +55,12 @@ fn goal_and_producer_openings_keep_their_selected_instructions_and_document_comm
         );
         assert!(assignment.run.policy.instructions.starts_with(BASE));
         assert!(skein_lib::bytes::find(&assignment.run.policy.instructions, FIRST).is_some());
-        let mut sections = assignment.sections.to_vec();
-        sections.push(engine::BriefSection {
-            kind: engine::BriefKind::Forge(engine::ForgeBriefKind::Document(b"rules.md, Charter".as_slice().into())),
-            body: engine::BriefBody::Text(DOCUMENT.into()),
+        let mut sections = std::mem::take(&mut assignment.fitted.charter.brief.sections).into_vec();
+        sections.push(smith_domain_run::Section {
+            title: b"Document rules.md, Charter".as_slice().into(),
+            text: DOCUMENT.into(),
         });
-        assignment.sections = sections.into();
+        assignment.fitted.charter.brief.sections = sections.into_boxed_slice();
         archived(&mut root, &assignment, words);
     }
 }
@@ -85,7 +85,7 @@ fn configured() -> Driver {
     root
 }
 
-fn archived(root: &mut Driver, assignment: &engine::Assignment, words: &[u8]) {
+fn archived(root: &mut Driver, assignment: &ObservedRun, words: &[u8]) {
     let mut agent = world::scripted_agent_for(assignment, report_script(false));
     world::run_assignment(root, assignment, &mut agent);
     let prompt = agent.prompts().first().expect("one deterministic response");

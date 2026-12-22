@@ -367,7 +367,17 @@ pub(crate) fn world(document_rows: u32, load_rows: u32) -> PersonWorld {
     let member = world.chat(ASK_TEMPLATE, member, 33);
     assert_eq!(owner.charter, ASK_CHARTER);
     assert_eq!(member.charter, ASK_CHARTER);
-    PersonWorld { world, owner, member, delegate: live, goal, change, producer, elsewhere, turn_text }
+    PersonWorld {
+        world,
+        owner: owner.assignment,
+        member: member.assignment,
+        delegate: live,
+        goal,
+        change,
+        producer,
+        elsewhere,
+        turn_text,
+    }
 }
 
 fn transcript(text: &[u8]) -> Box<[u8]> {

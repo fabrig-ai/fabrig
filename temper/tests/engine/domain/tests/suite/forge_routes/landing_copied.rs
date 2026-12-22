@@ -8,6 +8,7 @@ use jig_domain_core::settings as s;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{forge_routes::box_limits, starting};
 
 // Four dispatched proofs include the shipped client's fallback polling intervals.
@@ -223,7 +224,7 @@ fn setup(policy: Policy, batch: u16) -> World {
     world
 }
 
-fn start_change(world: &mut World, key: u8) -> (u64, engine::Assignment) {
+fn start_change(world: &mut World, key: u8) -> (u64, ObservedRun) {
     let mut request = starting::call(Some(b"change"));
     request.words = b"Small fix".as_slice().into();
     request.repository =

@@ -5,7 +5,7 @@ use serde_json::json;
 use skein_fake_llm_domain::api::{Part, Query, Script, Turn};
 use smith_agent_world::World as Agent;
 use temper_engine_domain as engine;
-use temper_engine_domain_world::{budget as b, direct::Driver};
+use temper_engine_domain_world::{budget as b, direct::Driver, observed_run::ObservedRun};
 use temper_system_world::{composed::call, world};
 
 fn fixture() -> (Driver, engine::Assignment) {
@@ -26,7 +26,20 @@ fn finish() -> Script {
 }
 
 fn run(root: &mut Driver, assignment: &engine::Assignment, script: Script) -> Agent {
-    let mut agent = world::scripted_waiting_agent_for(assignment, None, script);
+    let run = root
+        .delivered
+        .iter()
+        .rev()
+        .find_map(|delivery| match delivery {
+            engine::Delivery::Assigned { assignment: found, fitted, .. }
+                if (found.task, found.attempt) == (assignment.task, assignment.attempt) =>
+            {
+                Some(ObservedRun::from_delivery(found, fitted))
+            }
+            _ => None,
+        })
+        .expect("the matching delivered run");
+    let mut agent = world::scripted_waiting_agent_for(&run, None, script);
     world::run_assignment(root, assignment, &mut agent);
     assert!(
         matches!(agent.answer(), smith_domain_run::Answer::Parked { .. } | smith_domain_run::Answer::Accepted { .. }),

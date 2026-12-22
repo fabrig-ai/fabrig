@@ -2,6 +2,7 @@
 use super::*;
 use forge_top::{self as forge, settings as s};
 use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_service_vocabulary::{family, forges};
 use w::Record as _;
 
@@ -136,7 +137,7 @@ fn the_triagers_question_is_a_person_delegate_and_replays_without_a_second_task(
     world.close();
 }
 
-fn project_two(blamed: [Option<u64>; 2]) -> (World, engine::Assignment) {
+fn project_two(blamed: [Option<u64>; 2]) -> (World, ObservedRun) {
     let mut world = World::configured_limits(
         true,
         true,

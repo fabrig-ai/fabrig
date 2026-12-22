@@ -7,6 +7,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, ReplyTo, Token};
 use temper_engine_domain as engine;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{
     direct::{Driver, answer_token, say_ask},
     protocol,
@@ -84,18 +85,8 @@ fn no_failure_charged(driver: &Driver, task: u64) {
     assert_eq!(row.run().expect("hosted fixture").refusals, 0);
 }
 
-fn tail(assignment: &engine::Assignment) -> Option<&[u8]> {
-    assignment.sections.iter().find_map(|section| {
-        if section.kind == engine::BriefKind::Core(jig_domain_brief::Core::TranscriptTail) {
-            if let engine::BriefBody::Text(text) = &section.body {
-                Some(text.as_ref())
-            } else {
-                panic!("a transcript tail is text")
-            }
-        } else {
-            None
-        }
-    })
+fn tail(assignment: &ObservedRun) -> Option<&[u8]> {
+    assignment.section(b"Transcript tail")
 }
 
 #[test]
@@ -103,7 +94,7 @@ fn a_closed_window_supplies_text_to_its_new_conversation() {
     let (mut driver, first, _, reply) = waiting(true);
     driver.send(reply);
     driver.settle();
-    let assignment = driver.last_assignment();
+    let assignment = driver.last_run();
     assert_eq!(assignment.task, first.task);
     assert_eq!(assignment.attempt, first.attempt + 1);
     fresh(&assignment);
@@ -126,7 +117,7 @@ fn omitted_rendered_text_leaves_a_closed_tail_empty() {
     turns[0].1 = Some(Box::new([]));
     driver.send(reply);
     driver.settle();
-    let assignment = driver.last_assignment();
+    let assignment = driver.last_run();
     fresh(&assignment);
     // Jig leaves empty-tail section encoding unspecified.
     assert_eq!(tail(&assignment), Some(b"".as_slice()));
@@ -139,7 +130,7 @@ fn display_wake(
     part: Box<[u8]>,
     resume_bytes: u32,
     part_bytes: u64,
-) -> (Driver, engine::Assignment) {
+) -> (Driver, ObservedRun) {
     let (mut driver, first, session, proof) = parked(closed, turn);
     let part = core::PartRecord {
         key: core::PartKey { task: first.task, attempt: first.attempt, number: 1 },
@@ -160,7 +151,7 @@ fn display_wake(
     driver.settle_with_parts(part_bytes);
     driver.send(say_ask(session, first.task, FIRST_WAKE));
     driver.settle_with_parts(part_bytes);
-    let assignment = driver.last_assignment();
+    let assignment = driver.last_run();
     assert_eq!((assignment.task, assignment.attempt), (first.task, first.attempt + 1));
     no_failure_charged(&driver, first.task);
     (driver, assignment)

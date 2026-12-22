@@ -3,13 +3,14 @@ use super::*;
 use jig_domain_accounts as accounts;
 use jig_domain_core::test_access;
 use jig_domain_core::{documents, reads};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const PROJECT_KEY: u32 = 30;
 const PROJECT_SOURCE: u32 = 31;
 
 pub(crate) struct Shared {
     pub(crate) world: World,
-    requester: engine::Assignment,
+    requester: ObservedRun,
     members: [(u64, u64); 3],
     start: Time,
 }
@@ -256,7 +257,7 @@ fn procedure_and_agent(world: &World, party: u64) -> (forge_top::StatusRunning, 
     assert!(words.contains("Watching the landing queue."), "{words}");
     (running, delegate)
 }
-fn assigned(world: &World, party: u64) -> (forge_top::StatusRunning, engine::Assignment) {
+fn assigned(world: &World, party: u64) -> (forge_top::StatusRunning, ObservedRun) {
     let (running, delegate) = procedure_and_agent(world, party);
     let agent = run(world);
     assert_eq!(agent.task, delegate);

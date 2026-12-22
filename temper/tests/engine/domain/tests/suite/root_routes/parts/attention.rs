@@ -44,7 +44,7 @@ fn story() -> (World, Piece, engine::Assignment) {
     };
     let change = made[0].task;
     let producer = reviews::next_assignment(&mut world, before);
-    (world, Piece { milestone, goal: goal.task, change }, producer)
+    (world, Piece { milestone, goal: goal.task, change }, producer.assignment)
 }
 
 fn failed_producer() -> (World, Piece, engine::Assignment, w::AttentionForgeHeld, u64) {
@@ -70,7 +70,7 @@ fn failed_producer() -> (World, Piece, engine::Assignment, w::AttentionForgeHeld
             let change::State::Held { hold, .. } = row.change.state else { panic!("failed forge change") };
             assert_eq!(hold.cause, change::Cause::Failed);
             let expected = w::AttentionForgeHeld { since: hold.since.as_nanos(), hold: w::Hold::Failed };
-            return (world, piece, goal, expected, revision);
+            return (world, piece, goal.assignment, expected, revision);
         }
         world.tick();
     }

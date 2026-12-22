@@ -3,6 +3,7 @@ use super::super::super::copy_holding_checks::{self as checks, Held};
 use super::*;
 use forge_top::{FileAnswer, FilePiece, SendFile, WaitingFileRecord};
 use skein_lib::sha256::digest;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const START: u8 = 170;
 const FIRST: u64 = 1;
@@ -14,7 +15,7 @@ const SHOT: usize = 150_000; // Three pieces, the last partial.
 
 pub(crate) struct Story {
     pub world: World,
-    pub run: engine::Assignment,
+    pub run: ObservedRun,
     key: u8,
 }
 

@@ -1,8 +1,9 @@
 //! In-work changes and named forge reads.
 use super::*;
 use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
-fn owner_world(world: World, kind: ChangeOwner, words: &[u8], cap: Option<u64>) -> (World, engine::Assignment) {
+fn owner_world(world: World, kind: ChangeOwner, words: &[u8], cap: Option<u64>) -> (World, ObservedRun) {
     let bound = world.env.limits.tasks.result_bytes;
     let mut world = change_method(world, kind, false, bound);
     host_change_owner(&mut world);
@@ -10,15 +11,15 @@ fn owner_world(world: World, kind: ChangeOwner, words: &[u8], cap: Option<u64>) 
     (world, owner)
 }
 
-fn chat_world(adopt: bool) -> (World, engine::Assignment) {
+fn chat_world(adopt: bool) -> (World, ObservedRun) {
     chat_world_with_words(adopt, &[b'x'; 128])
 }
 
-pub(super) fn chat_world_with_words(adopt: bool, words: &[u8]) -> (World, engine::Assignment) {
+pub(super) fn chat_world_with_words(adopt: bool, words: &[u8]) -> (World, ObservedRun) {
     chat_world_in(World::configured(true, true), adopt, words)
 }
 
-fn chat_world_in(mut world: World, adopt: bool, words: &[u8]) -> (World, engine::Assignment) {
+fn chat_world_in(mut world: World, adopt: bool, words: &[u8]) -> (World, ObservedRun) {
     if adopt {
         world.adopt();
     } else {
@@ -50,7 +51,7 @@ pub(super) fn coordinated(world: World) -> World {
     change_method(world, ChangeOwner::Untracked, false, bound)
 }
 
-pub(super) fn coordinator(world: &mut World, key: u8, budget: u64) -> engine::Assignment {
+pub(super) fn coordinator(world: &mut World, key: u8, budget: u64) -> ObservedRun {
     start_change_owner(world, key, b"Coordinate the fixes", tasks::TemplateBudget::AsAllowed { cap: Some(budget) })
 }
 
@@ -85,7 +86,7 @@ contract = 'change'
     ),
 ];
 
-pub(super) fn accept_change_offer(world: &mut World, words: &[u8]) -> (engine::Assignment, u64) {
+pub(super) fn accept_change_offer(world: &mut World, words: &[u8]) -> (ObservedRun, u64) {
     use temper_engine_domain_world::starting::{application, assigned, begin_chat, started};
 
     world.work_answers.get_or_insert_with(Vec::new);
@@ -195,7 +196,7 @@ fn a_goal_under_the_run_cap_funds_a_change_while_its_agent_runs() {
     assert_eq!(live(&world, goal.task).numbers.reserved, 30);
 }
 
-pub(super) fn short_running_goal() -> (World, engine::Assignment) {
+pub(super) fn short_running_goal() -> (World, ObservedRun) {
     let (mut world, goal) = owner_world(
         World::configured(true, true).with_budgets_on(),
         ChangeOwner::GoalWithReport,
@@ -252,11 +253,11 @@ fn a_running_goal_can_make_a_change_with_nothing_to_share_when_budgets_are_off()
 }
 
 /// A coordinator whose project has two owned readable adoptions.
-pub(super) fn several_repositories() -> (World, engine::Assignment) {
+pub(super) fn several_repositories() -> (World, ObservedRun) {
     several_repositories_for(true)
 }
 
-fn several_repositories_for(work: bool) -> (World, engine::Assignment) {
+fn several_repositories_for(work: bool) -> (World, ObservedRun) {
     let mut world = World::configured(true, true);
     if work {
         let bound = world.env.limits.tasks.result_bytes;
@@ -626,7 +627,7 @@ fn pull_request_ci_world() -> World {
     world
 }
 
-pub(super) fn pull_request_ci_repair() -> (World, engine::Assignment, u64) {
+pub(super) fn pull_request_ci_repair() -> (World, ObservedRun, u64) {
     let (mut world, _chat, producer, branch) = change_world_in(pull_request_ci_world(), Change::default());
     world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"first", 1)
@@ -650,7 +651,7 @@ pub(super) fn pull_request_ci_repair() -> (World, engine::Assignment, u64) {
     (world, repair, head)
 }
 
-pub(super) fn check_pull_repair_brief(repair: &engine::Assignment) {
+pub(super) fn check_pull_repair_brief(repair: &ObservedRun) {
     let brief = ci_words(repair);
     assert!(contains(brief, b"Failed step: 1 changes\nEnd of its log:\n"), "{}", String::from_utf8_lossy(brief));
     assert!(

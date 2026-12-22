@@ -288,7 +288,7 @@ impl Domain {
         self.start_stop.clone()
     }
 
-    /// Transcript and turn bytes at the root's decision boundary.
+    /// Transcript, turn and fitted charter bytes at the root's decision boundary.
     /// The root adds its live charge to the engine's last status, which includes
     /// the allowance for preparations awaiting store answers.
     #[must_use]
@@ -301,7 +301,7 @@ impl Domain {
     }
 
     pub(crate) fn held_with(&self, transcript_bytes: u64) -> u64 {
-        self.held_bytes.checked_add(transcript_bytes).expect("held transcript and turn bytes fit u64")
+        self.held_bytes.checked_add(transcript_bytes).expect("held bytes fit u64")
     }
 
     pub(crate) fn subscription_request(&mut self) -> Token {
@@ -322,7 +322,7 @@ impl Domain {
     }
 
     pub(crate) fn hold_bytes(&mut self, bytes: u64) {
-        self.held_bytes = self.held_bytes.checked_add(bytes).expect("root transcript and turn bytes fit u64");
+        self.held_bytes = self.held_bytes.checked_add(bytes).expect("root held bytes fit u64");
     }
 
     pub(crate) fn release_bytes(&mut self, bytes: u64, released: &str) {
@@ -1361,13 +1361,13 @@ fn release_one(domain: &mut Domain, out: &mut Queue<Request>) -> skein_lib::Rele
     }
     let mut bytes = 0_u64;
     for request in out.iter().skip(before) {
-        if let Request::Worker(crate::WorkerRequest::Deliver(Delivery::Assigned { assignment, .. })) = request {
+        if let Request::Worker(crate::WorkerRequest::Deliver(Delivery::Assigned { assignment, fitted, .. })) = request {
             bytes = bytes
-                .checked_add(crate::budget::assignment_bytes(assignment))
+                .checked_add(crate::budget::assignment_bytes(assignment, fitted))
                 .expect("released assignment bytes fit u64");
         }
     }
-    domain.release_bytes(bytes, "released assignment turns and sections were held");
+    domain.release_bytes(bytes, "released assignment turns and charter were held");
     status
 }
 

@@ -1,11 +1,12 @@
 //! Follow changes keep source landings, route questions up and wait for dependencies.
 use super::*;
 use temper_engine_domain_forge_change::{State, Way};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const TICKS: u32 = 1000;
 const CHANNEL: Token = Token::new(7);
 
-fn next_producer(world: &mut World, change: u64) -> engine::Assignment {
+fn next_producer(world: &mut World, change: u64) -> ObservedRun {
     for _ in 0..TICKS {
         if let Some(Record::Forge { row }) = world.store.rows.get(&Key::Forge(forge_top::Key::ChangeHot(change)))
             && let forge_top::Stored::ChangeHot(row) = row.as_ref()

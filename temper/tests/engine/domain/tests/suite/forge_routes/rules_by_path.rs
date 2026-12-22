@@ -12,6 +12,7 @@ use temper_engine_domain_forge_change::{Delegate, State, Status, Way};
 use temper_engine_domain_world::forge_routes::{
     ChangeOwner, change_method_with, host_change_owner, start_change_owner,
 };
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const WATCHER: Token = Token::new(990);
 const TURN_FILE: &[u8] = br"
@@ -32,11 +33,11 @@ enum Landing {
     Turn,
 }
 
-fn story() -> (World, engine::Assignment) {
+fn story() -> (World, ObservedRun) {
     story_options(false, Landing::Stock)
 }
 
-fn story_options(part: bool, landing: Landing) -> (World, engine::Assignment) {
+fn story_options(part: bool, landing: Landing) -> (World, ObservedRun) {
     let turn = matches!(landing, Landing::Turn);
     let mut world = World::configured_limits(
         true,
@@ -83,7 +84,7 @@ approvals = [{{ role = {role}, people = {people}, freshness = 'clean' }}]
     (world, producer)
 }
 
-fn turn_with_home_rule(mut world: World) -> (World, engine::Assignment) {
+fn turn_with_home_rule(mut world: World) -> (World, ObservedRun) {
     use temper_engine_domain_world::starting;
     starting::put_files(&mut world, &[(temper_protocol_temper_dir::LANDING_TOML, TURN_FILE)]);
     let (world, _, producer, _) = change_world_in(world, Change::default());
@@ -115,7 +116,7 @@ fn change_of(world: &World, producer: &engine::Assignment) -> u64 {
     change
 }
 
-fn next_change(world: &mut World) -> engine::Assignment {
+fn next_change(world: &mut World) -> ObservedRun {
     let before = world.assigned.len();
     let chat = world.assigned[0].clone();
     let engine::CallAnswer::Delegated(_) = change_tool::change(world, &chat, 94, None, b"Independent change") else {

@@ -3,6 +3,7 @@ use super::*;
 use jig_domain_core::test_access;
 pub(super) use protocol::prepare_bound;
 use skein_forge::api;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 pub(crate) fn task_row(world: &World, task: u64) -> Option<&tasks::TaskRecord> {
     let live = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(task)));
@@ -648,12 +649,7 @@ fn adopt_library(world: &mut World) {
     assert!(matches!(world.adopted.as_slice(), [forge_top::ApplicationOutcome::Adopted(_)]));
 }
 
-fn make_change(
-    world: &mut World,
-    chat: &engine::Assignment,
-    name: u64,
-    repository: &[u8],
-) -> (u64, engine::Assignment) {
+fn make_change(world: &mut World, chat: &engine::Assignment, name: u64, repository: &[u8]) -> (u64, ObservedRun) {
     let engine::CallAnswer::Delegated(made) = change_tool::change(world, chat, name, Some(repository), b"Small fix")
     else {
         panic!("change delegated")
@@ -710,18 +706,18 @@ fn finish_producer(world: &mut World, producer: &engine::Assignment, repository:
 
 struct Pair {
     world: World,
-    chat: engine::Assignment,
+    chat: ObservedRun,
     a: u64,
     b: u64,
-    producer_a: engine::Assignment,
-    producer_b: engine::Assignment,
+    producer_a: ObservedRun,
+    producer_b: ObservedRun,
 }
 
-fn turn_chat() -> (World, engine::Assignment) {
+fn turn_chat() -> (World, ObservedRun) {
     turn_chat_with_library_gate(None)
 }
 
-fn turn_chat_with_library_gate(library_gate_latency: Option<Duration>) -> (World, engine::Assignment) {
+fn turn_chat_with_library_gate(library_gate_latency: Option<Duration>) -> (World, ObservedRun) {
     use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
     let world = World::configured_limits(
         true,
@@ -1304,7 +1300,7 @@ fn an_undeclared_prepare_holds_the_landing_with_its_reason() {
     assert!(world.root.forge().landing_file_in_force(1).is_none());
 }
 
-fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
+fn gating_pair() -> (World, [u64; 2], ObservedRun) {
     let world = World::configured_limits(
         true,
         true,

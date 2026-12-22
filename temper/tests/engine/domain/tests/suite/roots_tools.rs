@@ -19,7 +19,7 @@ fn change(recipe: Option<&[u8]>) -> Tool {
 
 fn chat(world: &mut World) -> engine::Assignment {
     worker(world);
-    plain_chat(world, CHAT_ACT, WORDS)
+    plain_chat(world, CHAT_ACT, WORDS).assignment
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn coordinator() -> (World, engine::Assignment) {
     call.values.budget = Some(tasks::TemplateBudget::Amount(GOAL_BUDGET));
     let (task, _, _) = work::started(work::start(&mut world, GOAL_ACT, call), GOAL);
     let run = assigned(&mut world, task);
-    (world, run)
+    (world, run.assignment)
 }
 
 #[test]

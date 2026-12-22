@@ -4,6 +4,7 @@ use super::goal_landing::{mine, row};
 use super::*;
 use skein_forge::api;
 use temper_engine_domain_forge_change::{State, Way};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{forge_routes::box_limits, starting};
 use temper_engine_service_vocabulary::limits::land_bound;
 use temper_protocol_worker_wire::v1;
@@ -17,7 +18,7 @@ const SECOND: &[u8] = b"second.md";
 const TURN: &[u8] = b"[landing]\nby = 'turn'\nbatch = 2\n";
 const CHECK_TIME: Duration = Duration::from_secs(30);
 
-fn project(way: Way, file: Option<&[u8]>) -> (World, engine::Assignment, Box<[u8]>) {
+fn project(way: Way, file: Option<&[u8]>) -> (World, ObservedRun, Box<[u8]>) {
     let defaults = stock_defaults();
     let model = stock::box_model();
     let limits = box_limits();

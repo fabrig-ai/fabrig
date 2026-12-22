@@ -1,15 +1,13 @@
 //! A small complete assignment for engine boundary and root tests.
-use jig_domain_brief as brief;
 use jig_domain_core::{CarriedModels, Model, RunCharter, RunPolicy};
 use jig_domain_link::{Form, Grant, Scheme};
 use jig_domain_tasks as tasks;
 use skein_lib::Token;
-use temper_engine_domain_boundary::{Assignment, BriefBody, BriefKind, BriefSection, ForgeWorkspace};
+use temper_engine_domain_boundary::{Assignment, FittedCharter, ForgeWorkspace};
 
 #[must_use]
 pub fn held_assignment() -> Assignment {
     Assignment {
-        model_routes: temper_engine_domain_boundary::ModelRoutes::empty(),
         requester: jig_domain_tasks::Party::Person(1),
         confined: false,
         in_work: false,
@@ -80,10 +78,6 @@ pub fn held_assignment() -> Assignment {
             },
             budget: 1,
         }),
-        sections: Box::new([BriefSection {
-            kind: BriefKind::Core(brief::Core::Task),
-            body: BriefBody::Text(b"12345".as_slice().into()),
-        }]),
         messages: Box::new([]),
         saved: Box::new([]),
         workspace: ForgeWorkspace::default(),
@@ -99,6 +93,19 @@ pub fn held_assignment() -> Assignment {
             valid: skein_lib::Duration::from_secs(1),
         }]),
     }
+}
+
+/// A small charter accompanying the metadata in journal tests.
+#[must_use]
+pub fn held_fitted(assignment: &Assignment, text: &[u8]) -> Box<FittedCharter> {
+    let brief = Box::new([jig_protocol_charter::Section { title: b"Task".as_slice().into(), text: text.into() }]);
+    let charter = jig_protocol_charter::assignment(*assignment.run.clone(), brief, Box::new([]), false)
+        .expect("the fixture has an agent contract and source bindings");
+    Box::new(FittedCharter {
+        charter: jig_protocol_charter::charter(charter).expect("small fixture charter"),
+        routes: temper_engine_domain_boundary::ModelRoutes::empty(),
+        gathered_text_bytes: skein_lib::len_u64(text.len()),
+    })
 }
 
 /// A small task funded by project period 1.

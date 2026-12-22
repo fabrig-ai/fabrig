@@ -42,9 +42,9 @@ and [a repository's `.temper/`](temper-dir/README.md).
   number and generation; values live in the protocol layer's tables and
   in jig's secrets' store, each forge's records under temper's tag.
 - **The engine makes no LLM call.** Workers run smith or a program in a
-  child process. The protocol layer fits and encodes charters and translates
-  host calls and answers. It binds endpoint names by number and dialect,
-  and fills selected display counts only for charters. The domain gets
+  child process. The protocol layer encodes charters fitted by the engine
+  domain and translates host calls and answers. It binds endpoint names by
+  number and dialect and fills the selected display counts. The domain gets
   endpoint-name sizes and numeric route facts, not names, addresses or caps.
 - **Frozen wires, kept stores.** Each wire's version is frozen once a
   build ships it; a mismatch costs no task. A stored family changes by

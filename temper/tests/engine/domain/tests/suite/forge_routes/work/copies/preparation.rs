@@ -1,6 +1,7 @@
 //! A copy's first workspace depends on both worker readiness and confirmed refs.
 use super::*;
 use jig_domain_core::engine::store as engine_store;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const BLOCKER: u8 = 180;
 const CHAT: u8 = 181;
@@ -47,7 +48,7 @@ fn assert_waiting(world: &World, task: u64, active: tasks::Active) {
     assert!(!world.assigned.iter().any(|run| run.task == task));
 }
 
-fn assert_first_copy(world: &World, run: &engine::Assignment) {
+fn assert_first_copy(world: &World, run: &ObservedRun) {
     let task = run.task;
     assert_eq!(world.assigned.iter().filter(|given| given.task == task).count(), 1);
     let [item] = run.workspace.repositories.as_ref() else { panic!("one home checkout") };
@@ -61,7 +62,7 @@ fn assert_first_copy(world: &World, run: &engine::Assignment) {
     assert_eq!(checkout.offer.as_ref(), offer.as_bytes());
     assert_eq!(checkout.offer_head, row.offer_head);
     assert_eq!(item.pin, Some(row.base));
-    let grants = temper_engine_smith::charter(run).grants;
+    let grants = &run.charter().grants;
     assert!(grants.tools.modify && grants.save && grants.deliver.is_some());
 }
 

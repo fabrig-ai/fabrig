@@ -60,8 +60,8 @@ fn party_output(request: PartyRequest) -> Played<Temper> {
 
 fn host_output(delivery: Delivery) -> Played<Temper> {
     let (channel, out) = match delivery {
-        Delivery::Assigned { channel, assignment } => {
-            (channel, host::Down::Assign(Box::new(assignment_port(*assignment))))
+        Delivery::Assigned { channel, assignment, fitted } => {
+            (channel, host::Down::Assign(Box::new(assignment_port(*assignment, *fitted))))
         }
         Delivery::Link {
             channel,
@@ -105,19 +105,16 @@ fn host_own(delivery: Delivery) -> Played<Temper> {
     Played::Own(Output::Root(Box::new(root::Request::Worker(WorkerRequest::Deliver(delivery)))))
 }
 
-fn assignment_port(assignment: root::Assignment) -> core::Assignment {
-    let brief = assignment
+fn assignment_port(assignment: root::Assignment, fitted: root::FittedCharter) -> core::Assignment {
+    // The conformance worker uses only the Task section to select its script.
+    let brief = fitted
+        .charter
+        .brief
         .sections
         .into_iter()
-        .filter_map(|section| {
-            let root::BriefKind::Core(kind) = section.kind else {
-                return None;
-            };
-            Some(match section.body {
-                root::BriefBody::Text(text) => jig_domain_brief::GatherPlaced::Core { kind, text },
-                root::BriefBody::Missing(why) => jig_domain_brief::GatherPlaced::CoreMissing { kind, why },
-            })
-        })
+        .find(|section| section.title.as_ref() == b"Task")
+        .into_iter()
+        .map(|section| jig_domain_brief::GatherPlaced::Core { kind: jig_domain_brief::Core::Task, text: section.text })
         .collect();
     core::Assignment {
         brief,

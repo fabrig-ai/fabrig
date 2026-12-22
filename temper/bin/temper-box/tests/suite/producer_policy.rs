@@ -4,7 +4,6 @@ use temper_engine_domain as engine;
 
 fn assignment(charter: &engine::Charter, ended_by: tasks::EndedBy) -> engine::Assignment {
     engine::Assignment {
-        model_routes: engine::charter_fit::ModelRoutes::empty(),
         requester: tasks::Party::Person(1),
         confined: false,
         in_work: false,
@@ -38,7 +37,6 @@ fn assignment(charter: &engine::Charter, ended_by: tasks::EndedBy) -> engine::As
             },
             budget: charter.spend,
         }),
-        sections: Box::new([]),
         messages: Box::new([]),
         saved: Box::new([]),
         workstream: 1,
@@ -62,19 +60,19 @@ fn process_producers_can_write_and_deliver_while_open_chats_cannot() {
     let defaults =
         temper_service::stock::with_models(configured.llm.models.clone(), configured.limits.core.tasks.result_bytes);
     let producer = defaults.charters.iter().find(|charter| u64::from(charter.number) == NUMBER).expect("producer");
-    let finite = temper_engine_smith::charter(&assignment(producer, tasks::EndedBy::Result));
+    let finite = temper_engine_smith::charter(&assignment(producer, tasks::EndedBy::Result), Box::new([]));
     assert_eq!(finite.mode, smith_domain_run::Mode::Finite);
     assert!(finite.grants.deliver.is_some());
     assert!(finite.grants.tools.modify, "process producer needs workspace edits");
     let mut report = assignment(producer, tasks::EndedBy::Result);
     report.run.contract = tasks::Contract::Report { words: 128 };
-    let report = temper_engine_smith::charter(&report);
+    let report = temper_engine_smith::charter(&report, Box::new([]));
     assert!(report.grants.deliver.is_none());
     assert!(!report.grants.tools.modify, "a report has no delivery path");
     let chat = defaults.charters.iter().find(|charter| charter.number == 17).expect("stock chat");
     assert!(chat.policy.modify, "the stock chat can edit its own copy");
     for charter in [chat, producer] {
-        let open = temper_engine_smith::charter(&assignment(charter, tasks::EndedBy::Requester));
+        let open = temper_engine_smith::charter(&assignment(charter, tasks::EndedBy::Requester), Box::new([]));
         assert_eq!(open.mode, smith_domain_run::Mode::Open);
         assert!(open.grants.tools.inspect);
         assert!(open.grants.deliver.is_none());

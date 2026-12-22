@@ -10,22 +10,23 @@ mod repairs;
 use super::*;
 pub(super) use repairs::save_in as save_setting;
 pub(super) use repairs::save_in as save_finding_settings;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{
     kinds,
     tier_runs::{self, LANDING_TICKS, RUN_TICKS, task, tier, until},
 };
 
-pub(super) fn project_two_triager() -> (World, engine::Assignment) {
+pub(super) fn project_two_triager() -> (World, ObservedRun) {
     repairs::project_two(b"Triage project two's findings", Vec::new(), None)
 }
 
 pub(super) fn project_two_triager_with_goal(
     goal_files: &'static [(&'static [u8], &'static [u8])],
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     repairs::project_two_with_goal(b"Triage project two's findings", Vec::new(), None, goal_files)
 }
 
-pub(super) fn triager_after_finding(number: u32) -> (World, engine::Assignment) {
+pub(super) fn triager_after_finding(number: u32) -> (World, ObservedRun) {
     let before = forge_top::Finding { state: forge_top::FindingState::Dropped, ..repairs::finding(number) };
     repairs::project_two(b"Triage project two's findings", vec![before], None)
 }
@@ -41,7 +42,7 @@ fn settle_slow(world: &mut World, sequence: u64) {
 }
 
 /// The first park with an owed finding can wake the holder with its reminder.
-pub(super) fn reminded_run(world: &mut World, previous: &engine::Assignment) -> Option<engine::Assignment> {
+pub(super) fn reminded_run(world: &mut World, previous: &engine::Assignment) -> Option<ObservedRun> {
     if !task(world, previous.task).connector_holdings().iter().any(|kept| kept.state.reminder.is_some()) {
         return None;
     }
@@ -363,11 +364,11 @@ fn a_landing_ended_before_verification_posts_red_from_the_log_and_files_once_wit
     assert_eq!(tier_runs::red_news(&world, goal.task).len(), 0);
 }
 
-fn cleared_mode_red() -> (World, u64, engine::Assignment) {
+fn cleared_mode_red() -> (World, u64, ObservedRun) {
     cleared_mode_red_with(b"suite.alpha\n")
 }
 
-fn cleared_mode_red_with(failures: &[u8]) -> (World, u64, engine::Assignment) {
+fn cleared_mode_red_with(failures: &[u8]) -> (World, u64, ObservedRun) {
     let (mut world, triager) = world();
     tiers::sign_in(&mut world);
     let milestone = milestones::milestone(&mut world, b"Repair after landing");

@@ -5,6 +5,7 @@ use super::goal_closes::park_goal;
 use super::goal_landing::{ended, row};
 use super::prepared_landing::{self as prepared, next_job};
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const STEPS: u32 = 1000;
 const CHANNEL: Token = Token::new(7);
@@ -16,7 +17,7 @@ const ONLY_PLAN: &str = "The landing: none, the goal's branch held only its plan
 const CLOSER_CALL: u64 = 94;
 const REPAIR_CALL: u64 = 95;
 
-fn fixture() -> (World, engine::Assignment, Box<[u8]>) {
+fn fixture() -> (World, ObservedRun, Box<[u8]>) {
     let rules = Box::new([engine::LandingRule {
         sets: Box::new([]),
         connector: 0,

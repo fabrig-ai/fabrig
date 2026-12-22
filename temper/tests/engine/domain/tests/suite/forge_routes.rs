@@ -1,5 +1,6 @@
 //! Root forge stories with its durable store and the independent fake Forgejo.
 use crate::stock;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 use jig_domain_authority as authority;
 use jig_domain_host as host;
@@ -634,11 +635,10 @@ fn check_gate_landing(no_ci: bool, owner_gate: bool, stopped: bool) {
         );
     }
     assert!(
-        gate.sections.iter().any(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Pull)
-            && matches!(&section.body, engine::BriefBody::Text(words)
-            if words.windows(b"review this diff".len()).any(|part| part == b"review this diff"))),
+        gate.section(b"Pull request")
+            .is_some_and(|words| words.windows(b"review this diff".len()).any(|part| part == b"review this diff")),
         "sections={:?}",
-        gate.sections
+        gate.charter().brief.sections
     );
     assert_eq!(gate.workspace.repositories[0].start, engine::ForgeStart::Branch(branch));
     assert_eq!(gate.workspace.repositories[0].landing, None);
@@ -809,11 +809,11 @@ fn check_gate_repair(no_ci: bool) {
     let head = world.fake.branch(b"org/repo", &branch).expect("reviewed head");
     assert_gate_repair_words(&live_task(&world, repair.task).spec.words, kind, head);
     assert!(
-        repair.sections.iter().any(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Reviews)
-            && matches!(&section.body, engine::BriefBody::Text(words)
-            if words.windows(b"Please fix the unsafe edge".len()).any(|part| part == b"Please fix the unsafe edge"))),
+        repair.section(b"Reviews").is_some_and(|words| words
+            .windows(b"Please fix the unsafe edge".len())
+            .any(|part| part == b"Please fix the unsafe edge")),
         "review remarks in repair brief: {:?}",
-        repair.sections
+        repair.charter().brief.sections
     );
     world.run_push_edit(&repair, &branch, b"file", b"safe revision", 1);
     let event = world.protocol.answer(
@@ -878,12 +878,7 @@ fn check_gate_repair(no_ci: bool) {
 }
 
 /// Push the producer's head, fail the named checks, end the producer, and await its repair.
-fn failed_ci_repair(
-    world: &mut World,
-    producer: &engine::Assignment,
-    branch: &[u8],
-    checks: &[&[u8]],
-) -> engine::Assignment {
+fn failed_ci_repair(world: &mut World, producer: &engine::Assignment, branch: &[u8], checks: &[&[u8]]) -> ObservedRun {
     start_failed_ci(world, producer, branch, checks);
     for _ in 0..200 {
         world.tick();
@@ -940,17 +935,8 @@ fn contains(words: &[u8], part: &[u8]) -> bool {
 }
 
 /// The words of a repair's CI section.
-fn ci_words(repair: &engine::Assignment) -> &[u8] {
-    repair
-        .sections
-        .iter()
-        .find_map(|section| match &section.body {
-            engine::BriefBody::Text(words) if section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Ci) => {
-                Some(words.as_ref())
-            }
-            engine::BriefBody::Text(_) | engine::BriefBody::Missing(_) => None,
-        })
-        .unwrap_or_else(|| panic!("No CI section: {:?}", repair.sections))
+fn ci_words(repair: &ObservedRun) -> &[u8] {
+    repair.section(b"CI").unwrap_or_else(|| panic!("No CI section: {:?}", repair.charter().brief.sections))
 }
 
 #[test]
@@ -1484,12 +1470,7 @@ fn a_large_conflicting_pull_is_sized_before_its_brief_deadline() {
         "[files omitted from page 1: past forge.client.answer_bytes ({limit}): at least {} bytes; the pull changes 1 files; read_issues what=pull_files from page 2 lists the rest, and read_forge what=file reads a path at the head or the base]",
         u64::from(limit) + 1
     );
-    let pull = resolver
-        .sections
-        .iter()
-        .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Pull))
-        .expect("resolver's pull section");
-    let engine::BriefBody::Text(words) = &pull.body else { panic!("pull text: {pull:?}") };
+    let words = resolver.section(b"Pull request").expect("resolver's pull section");
     let words = std::str::from_utf8(words).expect("pull text is UTF-8");
     assert!(words.contains(&omitted), "{words}");
     assert!(words.contains("[comparison cut at the brief's deadline: not read; read it in your checkout]"), "{words}");
@@ -1553,12 +1534,12 @@ fn a_conflicting_update_is_resolved_from_a_merge_in_progress() {
         engine::ForgeStart::Merge { branch: ref source, base: expected }
             if source.as_ref() == branch.as_ref() && expected == translate::commit(base)));
     assert!(
-        resolver.sections.iter().any(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Pull)
-            && matches!(&section.body, engine::BriefBody::Text(words)
-            if words.windows(b"What landed in the base".len()).any(|part| part == b"What landed in the base")
-                && words.windows(b"Conflicting file".len()).any(|part| part == b"Conflicting file"))),
+        resolver.section(b"Pull request").is_some_and(|words| words
+            .windows(b"What landed in the base".len())
+            .any(|part| part == b"What landed in the base")
+            && words.windows(b"Conflicting file".len()).any(|part| part == b"Conflicting file")),
         "resolution sections: {:?}",
-        resolver.sections
+        resolver.charter().brief.sections
     );
     let old = world.fake.branch(b"org/repo", &branch).expect("existing branch head");
     let files = world.files_with(base, &[(b"file", b"resolved")]);
@@ -1968,7 +1949,7 @@ fn adoption_chat(world: &World) -> jig_domain_people::PartyIntent {
     )
 }
 
-pub(super) fn assigned_chat(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> engine::Assignment {
+pub(super) fn assigned_chat(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> ObservedRun {
     let before = world.assigned.len();
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
@@ -2051,17 +2032,8 @@ pub(crate) fn park_after_turn(world: &mut World, assignment: &engine::Assignment
     world.send(event);
 }
 
-fn task_brief(assignment: &engine::Assignment) -> &[u8] {
-    assignment
-        .sections
-        .iter()
-        .find_map(|section| match &section.body {
-            engine::BriefBody::Text(words) if section.kind == engine::BriefKind::Core(jig_domain_brief::Core::Task) => {
-                Some(words.as_ref())
-            }
-            _ => None,
-        })
-        .expect("required Task section")
+fn task_brief(assignment: &ObservedRun) -> &[u8] {
+    assignment.section(b"Task").expect("required Task section")
 }
 
 #[test]
@@ -2089,12 +2061,7 @@ fn a_chat_made_before_its_home_was_adopted_reads_the_home_and_says_why() {
             task_brief(&assignment).windows(128).any(|words| words == [b'x'; 128]),
             "the whole task text before adoption"
         );
-        assert!(
-            !assignment
-                .sections
-                .iter()
-                .any(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home))
-        );
+        assert!(assignment.section(b"Home").is_none());
         park_chat(&mut world, &assignment);
         chats.push(assignment);
     }
@@ -2126,13 +2093,10 @@ fn a_chat_made_before_its_home_was_adopted_reads_the_home_and_says_why() {
         assert_eq!(home.landing, None);
         assert_eq!(task_brief(&assignment), task_brief(chat), "the person's task text is unchanged");
         assert!(task_brief(&assignment).windows(128).any(|words| words == [b'x'; 128]), "the whole task text, uncut");
-        let home_sections: Vec<_> = assignment
-            .sections
-            .iter()
-            .filter(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home))
-            .collect();
+        let home_sections: Vec<_> =
+            assignment.charter().brief.sections.iter().filter(|section| section.title.as_ref() == b"Home").collect();
         assert_eq!(home_sections.len(), 1, "one required Home section");
-        assert_eq!(home_sections[0].body, engine::BriefBody::Text(reason.as_slice().into()));
+        assert_eq!(home_sections[0].text.as_ref(), reason.as_slice());
         assert_eq!(live_task(&world, chat.task).hold, 0, "the chat was never held for Effects");
         assert!(live_task(&world, chat.task).holdings.is_empty(), "read access acquires no holding");
         park_chat(&mut world, &assignment);
@@ -2150,12 +2114,7 @@ fn a_chat_made_before_its_home_was_adopted_reads_the_home_and_says_why() {
         ])));
     let [home] = assignment.workspace.repositories.as_ref() else { panic!("one writable home checkout") };
     assert_eq!(home.push.as_deref(), Some(branch.as_slice()));
-    assert!(
-        !assignment
-            .sections
-            .iter()
-            .any(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home))
-    );
+    assert!(assignment.section(b"Home").is_none());
     world.close();
 }
 
@@ -2482,7 +2441,7 @@ fn a_stock_goal_can_subscribe_to_main_by_implicit_repository() {
     subscription_after_first_batch(world, &goal, branch.as_bytes(), json);
 }
 
-fn stock_subscription_goal() -> (World, engine::Assignment) {
+fn stock_subscription_goal() -> (World, ObservedRun) {
     let limits = temper_engine_domain_world::forge_routes::box_limits();
     let llm = jig_protocol_config::Llm {
         endpoints: Box::new([]),
@@ -2647,11 +2606,11 @@ fn assert_subscription_feedback(rendered: &smith_domain_run::HostAnswer, expecte
     assert_ne!(words, "Refused: task 1 subscription");
 }
 
-fn subscription_goal() -> (World, engine::Assignment, Box<[u8]>) {
+fn subscription_goal() -> (World, ObservedRun, Box<[u8]>) {
     subscription_goal_bound("")
 }
 
-fn subscription_goal_bound(bound: &str) -> (World, engine::Assignment, Box<[u8]>) {
+fn subscription_goal_bound(bound: &str) -> (World, ObservedRun, Box<[u8]>) {
     let mut world = World::configured_limits(
         true,
         true,
@@ -3299,11 +3258,11 @@ fn issue_effect_call(world: &mut World, assignment: &engine::Assignment) -> engi
     )
 }
 
-fn pending_issue_effect() -> (World, engine::Assignment) {
+fn pending_issue_effect() -> (World, ObservedRun) {
     pending_issue_effect_in(World::configured(true, false), None)
 }
 
-fn pending_issue_effect_in(mut world: World, budget: Option<u64>) -> (World, engine::Assignment) {
+fn pending_issue_effect_in(mut world: World, budget: Option<u64>) -> (World, ObservedRun) {
     world.adopt();
     // Keep adoption's observations outside the effect's transaction cuts.
     world.until(Until::ForgeReplies);
@@ -3688,7 +3647,7 @@ fn a_tracked_goals_changes_install_their_landing_topic_alone_without_agent_calls
     world.close();
 }
 
-fn planned_goal() -> (World, engine::Assignment, engine::Assignment) {
+fn planned_goal() -> (World, ObservedRun, ObservedRun) {
     // Both goals can hear the landing while the planned change's producer is still hosted.
     let world = World::configured_limits(
         true,
@@ -3852,11 +3811,11 @@ fn spec_revision(world: &World, task: u64) -> u64 {
     }
 }
 
-fn held_issue_write() -> (World, engine::Assignment, u64) {
+fn held_issue_write() -> (World, ObservedRun, u64) {
     held_issue_write_in(World::configured(true, false), None)
 }
 
-fn held_issue_write_in(world: World, budget: Option<u64>) -> (World, engine::Assignment, u64) {
+fn held_issue_write_in(world: World, budget: Option<u64>) -> (World, ObservedRun, u64) {
     let (mut world, assignment) = pending_issue_effect_in(world, budget);
     world.hold_write_answers = Some(HoldWrite::All);
     for _ in 0..80 {

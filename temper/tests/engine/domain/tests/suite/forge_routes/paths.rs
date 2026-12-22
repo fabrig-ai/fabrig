@@ -6,6 +6,7 @@ use jig_domain_core::{
     acts::{Act, Admission},
     documents, reads,
 };
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const READ: Token = Token::new(901);
 const SIGN_IN_READER: Token = Token::new(902);
@@ -69,7 +70,7 @@ pub(super) fn sign_in_reader(world: &mut World) {
     );
 }
 
-fn change_world_with_lines(lines: u32) -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) {
+fn change_world_with_lines(lines: u32) -> (World, ObservedRun, ObservedRun, Box<[u8]>) {
     let mut documents = jig_protocol_config_fixtures::small().core.documents;
     documents.lines = lines;
     let world = World::configured_policy(true, true, true, 1000, Gate::default(), Some(documents));

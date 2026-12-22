@@ -1,6 +1,7 @@
 //! Deliveries and accepts for independent exits.
 use super::*;
 use forge_top::{CopyOfferState as State, LandRefusal};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const LAND: &[u8] = b"land";
 const HAND: &[u8] = b"change";
@@ -432,7 +433,7 @@ pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 7] {
     covered
 }
 
-fn active_seeded_turn(world: &World, task: u64) -> Option<engine::Assignment> {
+fn active_seeded_turn(world: &World, task: u64) -> Option<ObservedRun> {
     let tasks::Phase::Active(tasks::Active::Claimed { attempt } | tasks::Active::Running { attempt }) =
         live_task(world, task).phase
     else {
@@ -441,7 +442,7 @@ fn active_seeded_turn(world: &World, task: u64) -> Option<engine::Assignment> {
     world.assigned.iter().find(|run| run.task == task && run.attempt == attempt).cloned()
 }
 
-fn seeded_turn(world: &mut World, task: u64, key: u8) -> engine::Assignment {
+fn seeded_turn(world: &mut World, task: u64, key: u8) -> ObservedRun {
     // Read wakes from accepted work before asking for the drawn turn's checkout.
     for _ in 0..BOUND {
         if live_task(world, task).phase == tasks::Phase::Active(tasks::Active::Idle) {

@@ -4,13 +4,14 @@ use super::super::goal_closer::{start_landing, wake_goal};
 use super::super::goal_landing::{finish_goal, land_into_goal, row};
 use super::*;
 use temper_engine_domain_forge_landing::Proof;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const STEPS: u32 = 1200;
 const WORKFLOW_LATENCY: Duration = Duration::from_secs(300);
 
 struct ProvingGoal {
     world: World,
-    goal: engine::Assignment,
+    goal: ObservedRun,
     branch: Box<[u8]>,
     change: u64,
     departed: u64,

@@ -3,6 +3,7 @@ use super::*;
 use forge_top::{FindingSignature, FlakeRate};
 use jig_domain_link::{JobAssignment, JobKind};
 use skein_forge::api::{Commit, Repository};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_worker_wire::v1 as w;
 use w::Record as _;
 
@@ -13,13 +14,13 @@ const FIX: &[u8] = b"Fix the suite's flake\n\nFixes-finding: 4";
 const COUNT: u32 = 13;
 const LOG: &[u8] = b"seed 17 disagreed\nsecond line";
 
-fn fixture(numbers: &[u32], two_tiers: bool) -> (World, engine::Assignment) {
+fn fixture(numbers: &[u32], two_tiers: bool) -> (World, ObservedRun) {
     let (mut world, chat) = before_baseline(numbers, two_tiers);
     baseline(&mut world);
     (world, chat)
 }
 
-fn before_baseline(numbers: &[u32], two_tiers: bool) -> (World, engine::Assignment) {
+fn before_baseline(numbers: &[u32], two_tiers: bool) -> (World, ObservedRun) {
     let mut world = tier_world_with_jobs(two_tiers, true);
     let rows = numbers.iter().map(|&number| {
         let mut row = change_claims::finding_row(number, FindingKind::Flake);

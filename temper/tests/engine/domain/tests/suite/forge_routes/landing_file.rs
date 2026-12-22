@@ -5,6 +5,7 @@ use super::ways::{landed, produce, until};
 use super::*;
 use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_domain_forge_change::{State, Status, Way};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::starting;
 use temper_protocol_temper_dir::LANDING_TOML;
 
@@ -63,7 +64,7 @@ fn attach_worker(world: &mut World) {
     world.send(hello);
 }
 
-fn start(world: &mut World, key: u8, words: &[u8]) -> (u64, engine::Assignment) {
+fn start(world: &mut World, key: u8, words: &[u8]) -> (u64, ObservedRun) {
     let mut call = starting::call(Some(CHANGE));
     call.words = words.into();
     call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });

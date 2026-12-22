@@ -25,9 +25,9 @@ pub struct Encoding {
 
 pub use root::charter::text_tail;
 
-/// An assignment and its application parts, or the field that cannot encode.
+/// Encode the admitted charter and assignment, or name an unencodable workspace field.
 pub fn down(
-    assignment: root::Assignment,
+    (assignment, fitted): (root::Assignment, Box<root::FittedCharter>),
     forges: &crate::forges::Forges,
     encoding: &Encoding,
     limits: root::AssignmentLimits,
@@ -63,10 +63,8 @@ pub fn down(
         }
         None => None,
     };
-    let mut charter = root::charter::build(&assignment);
+    let charter = bound_charter(*fitted, encoding, limits.charter_bytes, assignment.task, assignment.attempt);
     let messages = root::charter::messages(assignment.task, &assignment.messages, limits.message_bytes);
-    bind_context(&mut charter, &encoding.context_routes, &assignment.model_routes)?;
-    let charter = fitted_charter(charter, encoding, limits.charter_bytes)?;
     let grants = grants(&assignment.grants);
     let filled = values.grants(&grants, now);
     let answered = recovered_answers(&assignment, encoding, limits);
@@ -175,56 +173,30 @@ fn bind_model(
     Ok(())
 }
 
-// The wire's section framing is two u32 lengths; a decoded Section owns two
-// boxes, so its array cell covers that framing even when sections are omitted.
-fn fitted_charter(
-    mut charter: smith_domain_run::Charter,
+fn bound_charter(
+    root::FittedCharter { mut charter, routes, gathered_text_bytes: _ }: root::FittedCharter,
     encoding: &Encoding,
     bound: u64,
-) -> Result<Box<[u8]>, kit::Unencoded> {
-    if charter.owned_bytes().ok_or(unencoded("charter.ownership"))? <= bound {
-        let encoded = encode_charter(&charter, encoding)?;
-        if skein_lib::len_u64(encoded.len()) <= bound {
-            return Ok(encoded);
-        }
+    task: u64,
+    attempt: u64,
+) -> Box<[u8]> {
+    if let Err(problem) = bind_context(&mut charter, &encoding.context_routes, &routes) {
+        unreachable!("fitted charter for task {task}, attempt {attempt} cannot bind: {problem:?}");
     }
-    let brief = ::core::mem::replace(&mut charter.brief.sections, Box::new([]));
-    let fixed_owned = charter.owned_bytes().ok_or(unencoded("charter.ownership"))?;
-    if fixed_owned > bound {
-        return Err(charter_size("charter.fixed_owned", fixed_owned, bound));
-    }
-    let fixed_encoded = encode_charter(&charter, encoding)?;
-    let fixed_encoded = skein_lib::len_u64(fixed_encoded.len());
-    if fixed_encoded > bound {
-        return Err(charter_size("charter.fixed_encoded", fixed_encoded, bound));
-    }
-    charter.brief.sections = brief;
-    let owned = bound.saturating_sub(fixed_encoded.saturating_sub(fixed_owned));
-    temper_protocol_brief::fit_brief_bytes(&mut charter, owned);
-    let owned = charter.owned_bytes().ok_or(unencoded("charter.ownership"))?;
-    if owned > bound {
-        return Err(charter_size("charter.owned", owned, bound));
-    }
-    let encoded = encode_charter(&charter, encoding)?;
+    let encoded = match encode_charter(&charter, encoding) {
+        Ok(encoded) => encoded,
+        Err(problem) => unreachable!("fitted charter for task {task}, attempt {attempt} cannot encode: {problem:?}"),
+    };
     let bytes = skein_lib::len_u64(encoded.len());
-    if bytes > bound {
-        return Err(charter_size("charter.encoded", bytes, bound));
-    }
-    Ok(encoded)
+    assert!(
+        bytes <= bound,
+        "fitted charter for task {task}, attempt {attempt} encodes to {bytes} bytes, bound {bound}"
+    );
+    encoded
 }
 
-// Only measured refusals carry figures.
 fn unencoded(field: &'static str) -> kit::Unencoded {
     kit::Unencoded { field, reason: None, figure: None, bound: None, ceiling: None }
-}
-
-fn charter_size(field: &'static str, figure: u64, bound: u64) -> kit::Unencoded {
-    kit::Unencoded {
-        figure: Some(figure),
-        bound: Some(bound),
-        ceiling: Some(u64::from(jig_protocol_worker_wire::v22::CEILINGS.assignment_charter)),
-        ..unencoded(field)
-    }
 }
 
 fn encode_charter(charter: &smith_domain_run::Charter, encoding: &Encoding) -> Result<Box<[u8]>, kit::Unencoded> {
@@ -355,6 +327,7 @@ mod tests {
     use super::*;
     use jig_domain_core::tasks;
     use root::charter::messages;
+    use root::charter_fit::{Measure, ModelRoutes, Refusal, fit};
     use skein_lib::Writer;
 
     fn recovered_tool_part(assignment: &mut root::Assignment, encoding: &Encoding, tool: &[u8]) -> core::CallKey {
@@ -420,7 +393,7 @@ mod tests {
         }]);
         assert!(assignment.settled.is_empty());
         let event = down(
-            assignment,
+            fixtures::fitted_assignment(assignment, &settings),
             &fixtures::forge_table(&fixtures::forges()),
             &encoding,
             fixtures::assignment_limits(&settings),
@@ -467,7 +440,7 @@ mod tests {
             settled: None,
         }]);
         let kit::Event::Down { down: host::LinkDown::Assign { assignment }, .. } = down(
-            assignment,
+            fixtures::fitted_assignment(assignment, &settings),
             &fixtures::forge_table(&fixtures::forges()),
             &encoding,
             limits,
@@ -535,7 +508,7 @@ mod tests {
         start.run.sources = sources.into_boxed();
         start.grants = grants.into_boxed();
         let event = down(
-            start,
+            fixtures::fitted_assignment(start, &settings),
             &fixtures::forge_table(&fixtures::forges()),
             &encoding,
             fixtures::assignment_limits(&settings),
@@ -644,7 +617,7 @@ mod tests {
         let encoding = crate::tests::fixtures::encoding(&settings);
         let assignment =
             crate::tests::fixtures::assignment_with(crate::tests::fixtures::repository(7, b"acme", b"shop"));
-        let mut charter = temper_engine_smith::charter(&assignment);
+        let mut charter = temper_engine_smith::charter(&assignment, Box::new([]));
         charter.grants.host_tools = Box::new([]);
         charter.models = Box::new([]);
         charter.brief.sections = Box::new([smith_domain_run::Section {
@@ -655,12 +628,12 @@ mod tests {
         let encoded =
             smith_protocol_translate::encode_charter(&charter, &smith_charter::CEILINGS, &encoding.endpoints).unwrap();
         assert!(skein_lib::len_u64(encoded.len()) > owned);
-        let fitted = fitted_charter(charter, &encoding, owned).expect("wire overhead leaves room for a cut brief");
-        assert!(skein_lib::len_u64(fitted.len()) <= owned);
-        let decoded =
-            smith_protocol_translate::decode_charter(&fitted, &smith_charter::CEILINGS, &encoding.endpoints).unwrap();
-        assert!(decoded.owned_bytes().unwrap() <= owned);
-        assert!(decoded.brief.sections[0].text.ends_with(b" bytes; whole: read_issues]\n"));
+        let bindings = crate::settings::charter_bindings(&settings.jig);
+        let fitted =
+            fit(charter, &ModelRoutes::empty(), &bindings, owned).expect("wire overhead leaves room for a cut brief");
+        assert!(skein_lib::len_u64(encode_charter(&fitted, &encoding).unwrap().len()) <= owned);
+        assert!(fitted.owned_bytes().unwrap() <= owned);
+        assert!(fitted.brief.sections[0].text.ends_with(b" bytes; whole: read_issues]\n"));
     }
 
     #[test]
@@ -678,7 +651,7 @@ mod tests {
         let mut assignment = fixtures::assignment_with_settings(fixtures::repository(7, b"acme", b"shop"), &settings);
         assignment.run.sources = Box::new([Some(1), Some(1)]);
         assignment.run.policy = configured.policy.clone();
-        let baseline = temper_engine_smith::charter(&assignment);
+        let baseline = temper_engine_smith::charter(&assignment, Box::new([]));
         let budgets = &settings.jig.limits.core.brief_core_budgets;
         let allowance = fixtures::assignment_limits(&settings).charter_bytes;
         let table = temper_engine_smith::room::host_part(None, allowance, &encoding.endpoints, budgets);
@@ -696,7 +669,7 @@ mod tests {
         configured.policy.model.speed = Some(fast.name.clone());
         configured.policy.alternatives[0].speeds = Box::new([fast]);
         assignment.run.policy = configured.policy.clone();
-        let mut charter = temper_engine_smith::charter(&assignment);
+        let mut charter = temper_engine_smith::charter(&assignment, Box::new([]));
         let cost = table.on_wake(&configured, tasks::Reasons::FIRST);
         let owned = charter.owned_bytes().unwrap();
         let bytes = skein_lib::len_u64(encode_charter(&charter, &encoding).unwrap().len());
@@ -716,37 +689,31 @@ mod tests {
         let mut text = skein_lib::bytes::zeroed(text_len);
         text.fill(b'x');
         charter.brief.sections = Box::new([smith_domain_run::Section { title: b"Task".as_slice().into(), text }]);
-        let fitted = fitted_charter(charter, &encoding, bound).expect("the measured fixed part and a brief fit");
-        let decoded =
-            smith_protocol_translate::decode_charter(&fitted, &smith_charter::CEILINGS, &encoding.endpoints).unwrap();
-        assert!(skein_lib::len_u64(fitted.len()) <= bound);
-        assert!(decoded.owned_bytes().unwrap() <= bound);
-        assert!(decoded.brief.sections[0].text.len() < text_len);
-        assert_eq!(decoded.llm.speed.unwrap().name.as_ref(), b"fast");
-        assert_eq!(decoded.models[0].speed.as_ref().unwrap().name.as_ref(), b"default");
+        let bindings = crate::settings::charter_bindings(&settings.jig);
+        let fitted =
+            fit(charter, &ModelRoutes::empty(), &bindings, bound).expect("the measured fixed part and a brief fit");
+        assert!(skein_lib::len_u64(encode_charter(&fitted, &encoding).unwrap().len()) <= bound);
+        assert!(fitted.owned_bytes().unwrap() <= bound);
+        assert!(fitted.brief.sections[0].text.len() < text_len);
+        assert_eq!(fitted.llm.speed.unwrap().name.as_ref(), b"fast");
+        assert_eq!(fitted.models[0].speed.as_ref().unwrap().name.as_ref(), b"default");
     }
 
     #[test]
     fn a_fixed_charters_ownership_names_its_figure() {
         let settings = crate::tests::fixtures::engine();
-        let encoding = crate::tests::fixtures::encoding(&settings);
+        let bindings = crate::settings::charter_bindings(&settings.jig);
         let assignment =
             crate::tests::fixtures::assignment_with(crate::tests::fixtures::repository(7, b"acme", b"shop"));
-        let mut charter = temper_engine_smith::charter(&assignment);
+        let mut charter = temper_engine_smith::charter(&assignment, Box::new([]));
         charter.brief.sections = Box::new([]);
         let owned = charter.owned_bytes().unwrap();
         charter.brief.sections =
             Box::new([smith_domain_run::Section { title: b"Task".as_slice().into(), text: Box::new([b'x'; 1024]) }]);
         let bound = owned.checked_sub(1).unwrap();
         assert_eq!(
-            fitted_charter(charter, &encoding, bound),
-            Err(kit::Unencoded {
-                field: "charter.fixed_owned",
-                reason: None,
-                figure: Some(owned),
-                bound: Some(bound),
-                ceiling: Some(u64::from(jig_protocol_worker_wire::v22::CEILINGS.assignment_charter)),
-            })
+            fit(charter, &ModelRoutes::empty(), &bindings, bound),
+            Err(Refusal::Size { measure: Measure::FixedOwned, figure: owned, bound })
         );
     }
 
@@ -789,11 +756,11 @@ mod tests {
         assignment.run.policy.instructions = instructions.finish();
         assignment.run.policy.modify = true;
         assignment.workspace.repositories[0].delivers = true;
-        assignment.sections = Box::new([root::BriefSection {
+        let sections = Box::new([root::BriefSection {
             kind: root::BriefKind::Core(jig_domain_core::brief::Core::Task),
             body: root::BriefBody::Text(Box::new([b't'; 2_342])),
         }]);
-        let mut charter = temper_engine_smith::charter(&assignment);
+        let mut charter = root::charter::from_assignment(&assignment, sections);
         // The draft's declaration bytes are a fixture, independent of the live registry.
         let mut tools = List::with_capacity(42);
         for index in 0_usize..42 {
@@ -838,19 +805,13 @@ mod tests {
         let brief = ::core::mem::replace(&mut charter.brief.sections, Box::new([]));
         let owned = charter.owned_bytes().unwrap();
         charter.brief.sections = brief;
-        let encoding = crate::tests::fixtures::encoding(&settings);
+        let bindings = crate::settings::charter_bindings(&settings.jig);
         let bound = crate::tests::fixtures::assignment_limits(&settings).charter_bytes;
         assert_eq!(bound, 65_536);
         assert!(owned > bound);
         assert_eq!(
-            fitted_charter(charter, &encoding, bound),
-            Err(kit::Unencoded {
-                field: "charter.fixed_owned",
-                reason: None,
-                figure: Some(owned),
-                bound: Some(65_536),
-                ceiling: Some(67_108_864),
-            })
+            fit(charter, &ModelRoutes::empty(), &bindings, bound),
+            Err(Refusal::Size { measure: Measure::FixedOwned, figure: owned, bound })
         );
     }
 
@@ -860,7 +821,7 @@ mod tests {
         let encoding = crate::tests::fixtures::encoding(&settings);
         let assignment =
             crate::tests::fixtures::assignment_with(crate::tests::fixtures::repository(7, b"acme", b"shop"));
-        let mut charter = temper_engine_smith::charter(&assignment);
+        let mut charter = temper_engine_smith::charter(&assignment, Box::new([]));
         charter.grants.host_tools = Box::new([]);
         charter.models = Box::new([]);
         charter.brief.sections = Box::new([]);
@@ -873,17 +834,14 @@ mod tests {
             smith_protocol_translate::decode_charter(&encoded, &smith_charter::CEILINGS, &encoding.endpoints).unwrap();
         with_brief.brief.sections =
             Box::new([smith_domain_run::Section { title: b"Task".as_slice().into(), text: Box::new([b'x'; 1024]) }]);
+        let bindings = crate::settings::charter_bindings(&settings.jig);
+        let routes = ModelRoutes::empty();
         assert_eq!(
-            fitted_charter(with_brief, &encoding, bound),
-            Err(kit::Unencoded {
-                field: "charter.fixed_encoded",
-                reason: None,
-                figure: Some(bytes),
-                bound: Some(bound),
-                ceiling: Some(u64::from(jig_protocol_worker_wire::v22::CEILINGS.assignment_charter)),
-            })
+            fit(with_brief, &routes, &bindings, bound),
+            Err(Refusal::Size { measure: Measure::FixedEncoded, figure: bytes, bound })
         );
-        assert_eq!(fitted_charter(charter, &encoding, bytes), Ok(encoded));
+        let exact = fit(charter, &routes, &bindings, bytes).unwrap();
+        assert_eq!(encode_charter(&exact, &encoding), Ok(encoded));
     }
 
     #[test]
@@ -896,7 +854,7 @@ mod tests {
         let identity = [42; 16];
         assignment.identity = identity;
         let event = down(
-            assignment,
+            fixtures::fitted_assignment(assignment, &settings),
             &fixtures::forge_table(&fixtures::forges()),
             &encoding,
             fixtures::assignment_limits(&settings),

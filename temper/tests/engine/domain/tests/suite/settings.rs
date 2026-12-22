@@ -565,10 +565,10 @@ fn a_run_reads_the_settings_and_proposes_a_change_an_owner_accepts() {
     assert_eq!(driver.store.rows, before);
     driver.answer(Token::new(7), run.task, run.attempt, 0, tasks::End::Parked, engine::Parts::none());
     driver.settle();
-    let next = driver.last_assignment();
+    let next = driver.last_run();
     assert_ne!(next.attempt, run.attempt);
     let smith_domain::Event::Start(smith_domain::Start { messages, .. }) = temper_engine_smith::start(
-        &next,
+        (&next.assignment, next.fitted.charter),
         None,
         None,
         ReplyTo::new(Token::new(997)),

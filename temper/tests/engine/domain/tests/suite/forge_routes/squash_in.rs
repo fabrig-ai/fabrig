@@ -4,12 +4,13 @@ use super::goal_branch::{branch_tip, forge_hold};
 use super::light_rules::change_row;
 use super::*;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
 
-fn goal_world() -> (World, engine::Assignment, Box<[u8]>, u64) {
+fn goal_world() -> (World, ObservedRun, Box<[u8]>, u64) {
     // The prepare carries both messages and the goal train's upstream beside its member.
     let (mut world, goal, branch, head) =
         super::catch_up::goal_world_with_limits(true, true, &StoryLimits { turn: true, ..StoryLimits::default() });
@@ -150,7 +151,7 @@ fn finish_producer(world: &mut World, producer: &engine::Assignment) {
     world.send(event);
 }
 
-fn new_change(world: &mut World, goal: &engine::Assignment, call: u64) -> (u64, engine::Assignment) {
+fn new_change(world: &mut World, goal: &engine::Assignment, call: u64) -> (u64, ObservedRun) {
     let index = world.assigned.len();
     let engine::CallAnswer::Delegated(made) =
         super::change_tool::change_landing(world, goal, call, None, b"Follow-up", Some(engine::ChangeLanding::Goal))

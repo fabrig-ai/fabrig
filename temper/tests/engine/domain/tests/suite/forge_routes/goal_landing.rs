@@ -2,6 +2,7 @@
 //! of the world drive a goal's changes and its landing with are here.
 use super::goal_branch::{branch_tip, change, forge_hold, resource, writer};
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const STEPS: u32 = 1000; // The forge world's bound for a full landing and hold release.
 
@@ -11,7 +12,7 @@ pub(super) fn project_plan(world: &mut World) {
         .expect("main holds a project plan before the goal branches");
 }
 
-pub(super) fn running_project_goal() -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn running_project_goal() -> (World, ObservedRun, Box<[u8]>) {
     let mut world = super::goal_branch::adopted_world();
     project_plan(&mut world);
     super::goal_branch::running_goal_in(world)
@@ -270,7 +271,7 @@ pub(super) fn producing_into_goal(
     branch: &[u8],
     call: u64,
     file: &[u8],
-) -> (u64, engine::Assignment) {
+) -> (u64, ObservedRun) {
     producing_into_goal_with_message(world, goal, branch, call, file, b"")
 }
 
@@ -281,7 +282,7 @@ pub(super) fn producing_into_goal_with_message(
     call: u64,
     file: &[u8],
     message: &[u8],
-) -> (u64, engine::Assignment) {
+) -> (u64, ObservedRun) {
     start_goal_child(world, goal, branch, call, b"Add to the goal", file, message)
 }
 
@@ -294,7 +295,7 @@ pub(super) fn start_goal_child(
     words: &[u8],
     file: &[u8],
     message: &[u8],
-) -> (u64, engine::Assignment) {
+) -> (u64, ObservedRun) {
     let assigned = world.assigned.len();
     let answer = change_tool::change_landing(world, goal, call, None, words, Some(engine::ChangeLanding::Goal));
     let engine::CallAnswer::Delegated(made) = answer else { panic!("goal change admitted: {answer:?}") };

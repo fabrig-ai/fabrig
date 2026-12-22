@@ -3,6 +3,7 @@ use super::light_rules::change_row;
 use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const SOURCE: &[u8] = b"docs/x";
 const CHANNEL: Token = Token::new(7);
@@ -378,7 +379,7 @@ fn an_opened_change_is_not_held_during_its_forges_outage() {
     world.close();
 }
 
-fn delegate(world: &mut World, task: u64) -> engine::Assignment {
+fn delegate(world: &mut World, task: u64) -> ObservedRun {
     for _ in 0..STEPS {
         world.tick();
         if let Some(run) = world.assigned.first() {

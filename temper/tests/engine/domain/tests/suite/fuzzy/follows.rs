@@ -216,8 +216,15 @@ impl Driver {
         proof::port(&mut self.world, change, &producer, red);
         if red {
             let repair = proof::delegate(&mut self.world, change, producer.task);
-            assert!(repair.sections.iter().any(|section| matches!(&section.body,
-                temper_engine_domain::BriefBody::Text(words) if String::from_utf8_lossy(words).contains("tests/handoff"))), "red names its test");
+            assert!(
+                repair
+                    .charter()
+                    .brief
+                    .sections
+                    .iter()
+                    .any(|section| String::from_utf8_lossy(&section.text).contains("tests/handoff")),
+                "red names its test"
+            );
         } else {
             proof::landed(&mut self.world, change);
         }

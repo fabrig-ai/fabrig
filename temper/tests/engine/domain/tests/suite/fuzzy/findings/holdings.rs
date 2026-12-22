@@ -39,13 +39,8 @@ fn filings(driver: &Driver) -> impl Iterator<Item = &forge::Finding> {
     })
 }
 
-fn brief_holdings(run: &engine::Assignment) -> Option<&[u8]> {
-    run.sections.iter().find_map(|section| match &section.body {
-        engine::BriefBody::Text(words) if section.kind == engine::BriefKind::Core(jig_domain_brief::Core::Holdings) => {
-            Some(words.as_ref())
-        }
-        _ => None,
-    })
+fn brief_holdings(charter: &smith_domain_run::Charter) -> Option<&[u8]> {
+    charter.brief.sections.iter().find(|section| section.title.as_ref() == b"Holdings").map(|section| &*section.text)
 }
 
 impl Evidence {
@@ -75,10 +70,10 @@ impl Evidence {
         self.transactions = driver.transactions.len();
         for delivery in &driver.delivered[self.deliveries..] {
             match delivery {
-                Delivery::Assigned { assignment: run, .. } => {
+                Delivery::Assigned { assignment: run, fitted, .. } => {
                     let offers = self.offers.entry((run.task, run.attempt)).or_default();
                     offers.page.extend(run.messages.iter().map(|message| message.number));
-                    if let Some(text) = brief_holdings(run) {
+                    if let Some(text) = brief_holdings(&fitted.charter) {
                         for holding in driver.task(run.task).into_iter().flat_map(tasks::TaskRecord::connector_holdings)
                         {
                             let Some(entry) = holding.entry else { continue };
@@ -229,11 +224,11 @@ pub(super) fn exercise(seed: u64) -> Vec<forge::FindingHolding> {
     let channel = Token::new(8);
     driver.hello(channel);
     driver.settle();
-    let run = driver.last_assignment();
+    let run = driver.last_run();
     evidence.check(&driver, seed, "clipped next offer");
     assert!(run.attempt > first.attempt);
     assert!(matches!(run.messages.as_ref(), [word] if word.kind == tasks::MessageKind::Words));
-    assert!(brief_holdings(&run).expect("holding section").ends_with(b"and 3 more.\n"));
+    assert!(brief_holdings(run.charter()).expect("holding section").ends_with(b"and 3 more.\n"));
     // A receipt's wall must distinguish its fence from the holding's start
     // and from other fences of the same attempt.
     advance_fence_clock(&mut driver);

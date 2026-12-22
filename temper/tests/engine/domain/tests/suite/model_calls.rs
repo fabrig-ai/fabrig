@@ -9,6 +9,7 @@ use smith_domain_run::{Answer, HostReply, ModelReply};
 use smith_host_domain as host;
 use smith_protocol_translate::{Endpoints, decode_llm};
 use temper_engine_domain as engine;
+use temper_engine_domain_world::observed_run::{ObservedRun, copy_charter};
 use temper_engine_domain_world::{direct::Driver, fixtures::FIRST_LLM_SOURCE, protocol, store::Store, walking};
 use temper_engine_service_vocabulary::assignment;
 
@@ -59,7 +60,7 @@ fn config() -> engine::Config {
     config
 }
 
-fn start() -> (Driver, engine::Assignment) {
+fn start() -> (Driver, ObservedRun) {
     let mut driver = Driver::configured(Store::new(), [config(), config()], &walking::limits());
     let mut event = protocol::hello(CHANNEL, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
@@ -89,7 +90,7 @@ fn start() -> (Driver, engine::Assignment) {
         kinds: Box::new([]),
     }));
     driver.settle();
-    let started = driver.last_assignment();
+    let started = driver.last_run();
     (driver, started)
 }
 
@@ -151,7 +152,7 @@ fn turn(tool: &[u8], arguments: &[u8]) -> skein_fake_llm_domain::api::Turn {
     smith_agent_world::fixture::calls(Box::new([Line::Call { name: tool.into(), arguments: arguments.into() }]), 1)
 }
 
-fn agent(run: &engine::Assignment) -> smith_agent_world::World {
+fn agent(run: &ObservedRun) -> smith_agent_world::World {
     const PARENT: &[u8] = b"@model-parent";
     let scripts = Box::new([
         Script {
@@ -172,7 +173,7 @@ fn agent(run: &engine::Assignment) -> smith_agent_world::World {
         },
     ]);
     let mut settings = smith_agent_world::Settings::calm(SEED);
-    let mut charter = temper_engine_smith::charter(run);
+    let mut charter = copy_charter(run.charter());
     charter.instructions = PARENT.into();
     settings.endpoint = charter.llm.endpoint.0;
     settings.limits.run.host_tools = u32::try_from(charter.grants.host_tools.len()).expect("host tools");

@@ -11,7 +11,7 @@ fn assigned(assignment: engine::Assignment) -> (host::Assignment, Box<[jig_proto
     let settings = fixtures::engine();
     let encoding = fixtures::encoding(&settings);
     let event = crate::assignment::down(
-        assignment,
+        fixtures::fit_assignment(assignment, Box::new([]), &settings),
         &fixtures::forge_table(&fixtures::forges()),
         &encoding,
         fixtures::assignment_limits(&settings),

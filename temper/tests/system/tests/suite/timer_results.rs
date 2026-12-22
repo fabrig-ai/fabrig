@@ -2,6 +2,7 @@
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Message, Part, Role, Script};
 use temper_engine_domain as engine;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{
     direct::Driver,
     fixtures::{report_delegate, tool_call},
@@ -19,7 +20,7 @@ fn finish() -> skein_fake_llm_domain::api::Turn {
     call(b"finish", br#"{"report":"The landing is complete."}"#)
 }
 
-fn owner(words: &[u8], tracked: bool) -> (Driver, engine::Assignment) {
+fn owner(words: &[u8], tracked: bool) -> (Driver, ObservedRun) {
     let configs = std::array::from_fn(|_| {
         let mut config = world::config(9820);
         // Reserve a run, not the owner's whole allotment: a4 needs its own run.
@@ -65,11 +66,11 @@ fn owner(words: &[u8], tracked: bool) -> (Driver, engine::Assignment) {
         kinds: Box::new([]),
     }));
     root.settle();
-    let assignment = root.last_assignment();
+    let assignment = root.last_run();
     (root, assignment)
 }
 
-fn child(root: &mut Driver, owner: &engine::Assignment, contract: tasks::Contract) -> engine::Assignment {
+fn child(root: &mut Driver, owner: &engine::Assignment, contract: tasks::Contract) -> ObservedRun {
     let delegate = engine::Delegate { contract, ..report_delegate(b"a4", Box::new([])) };
     tool_call(root, owner, 101, engine::Tool::Delegate { batch: Box::new([delegate]) });
     let Some(engine::CallAnswer::Delegated(numbers)) = root.answered(101) else {
@@ -126,7 +127,7 @@ fn a1_hears_a4s_merged_ending_once() {
             words: MERGE.into(),
         },
     );
-    let resumed = root.last_assignment();
+    let resumed = root.last_run();
     assert_eq!(resumed.task, owner.task);
     assert!(resumed.attempt > owner.attempt);
     let mut agent = world::scripted_agent_for(&resumed, script(vec![finish()]));
@@ -152,7 +153,7 @@ fn the_director_marks_a1_then_reads_its_report_once() {
     assert!(director.prompts().iter().any(|query| occurrences(&query.messages, amended.as_bytes()) == 1));
     assert!(director.prompts().iter().all(|query| occurrences(&query.messages, REPORT) == 0));
     complete(&mut root, &child, tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() });
-    let resumed = root.last_assignment();
+    let resumed = root.last_run();
     assert_eq!(resumed.task, owner.task);
     assert!(resumed.attempt > owner.attempt);
     let mut director = world::scripted_agent_for(&resumed, script(vec![finish()]));

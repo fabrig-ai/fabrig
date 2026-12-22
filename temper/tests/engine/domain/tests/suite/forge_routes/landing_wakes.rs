@@ -3,6 +3,7 @@ use super::super::{goal_landing, reviews};
 use super::restarts::{answer_prepare, await_prepare, marked_prepare, person, pushed_change, start_prepare};
 use super::*;
 use temper_engine_domain_forge_landing::{Leave, Member};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const PROJECT: u32 = 1;
 // Enough world iterations to drain a lifecycle decision and its immediate fake forge reads.
@@ -178,7 +179,7 @@ fn holding_one_member_wakes_the_landing_for_the_other() {
     world.close();
 }
 
-fn waiting_review() -> (World, u64, u64, u64, engine::Assignment) {
+fn waiting_review() -> (World, u64, u64, u64, ObservedRun) {
     let mut world = restarts::goal_turn_world(Gate { agent: true, ..Gate::default() });
     let goal = walking::goal(
         &mut world,

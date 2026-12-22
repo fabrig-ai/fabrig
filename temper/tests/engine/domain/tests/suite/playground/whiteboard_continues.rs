@@ -14,6 +14,7 @@ use temper_engine_domain_forge::{
     playground_story::{PieceState, SeedFile},
 };
 use temper_engine_domain_forge_change::State;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{host_tool::host_tool, protocol};
 use temper_engine_smith::ChangeResource;
 use temper_fake::{llm, whiteboard::Screenplay};
@@ -36,9 +37,9 @@ fn whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent() {
     let mut worker = connect(&mut driver);
     let card = numbers.card(b"conflict").expect("laid card");
     laid::answer_person_card(&mut driver, 96, card, b"Keep the last move");
-    let holder = super::arrival::assignment(&driver, |run| run.task == chat);
+    let holder = super::arrival::observed(&driver, |run| run.task == chat);
     play(&mut driver, &model, &holder, None);
-    let run = super::arrival::assignment(&driver, |run| run.task == conflict);
+    let run = super::arrival::observed(&driver, |run| run.task == conflict);
     assert!(
         run.messages
             .iter()
@@ -111,7 +112,7 @@ fn whiteboard_translations_land_and_the_chat_hears() {
     let _review = continue_landing(&mut driver, &model, &mut worker, japanese, Duration::from_secs(120));
     let words = b"How did that landing go?";
     say(&mut driver, chat, words);
-    let run = super::arrival::assignment(&driver, |run| run.task == chat);
+    let run = super::arrival::observed(&driver, |run| run.task == chat);
     let turns = play(&mut driver, &model, &run, None);
     assert_eq!(reply_text(&turns), b"Japanese board labels landed on main.");
     no_holds(&driver, "translations and their chat");
@@ -285,7 +286,7 @@ fn whiteboard_ask_temper_answers_a_fresh_opening() {
     batch[0].executor = party::TaskExecutor::Agent { charter: ASK_CHARTER };
     batch[0].flags.ended_by = party::EndedBy::Requester;
     laid::person_act(&mut driver, 96, Op::Create { batch: Batch::People(batch) });
-    let run = super::arrival::assignment(&driver, |run| run.charter == ASK_CHARTER);
+    let run = super::arrival::observed(&driver, |run| run.charter == ASK_CHARTER);
     let turns = play(&mut driver, &model(&screenplay), &run, None);
     assert!(reply_text(&turns).starts_with(b"How whiteboard's work runs lives in its .temper/ files"));
     no_holds(&driver, "Ask temper chat");
@@ -431,11 +432,11 @@ impl Worker {
         }
     }
 
-    fn next(&mut self, driver: &Driver) -> Option<engine::Assignment> {
+    fn next(&mut self, driver: &Driver) -> Option<ObservedRun> {
         while let Some(out) = driver.delivered.get(self.0) {
             self.0 += 1;
-            if let engine::Delivery::Assigned { assignment, .. } = out {
-                return Some(assignment.as_ref().clone());
+            if let engine::Delivery::Assigned { assignment, fitted, .. } = out {
+                return Some(ObservedRun::from_delivery(assignment, fitted));
             }
         }
         None
@@ -445,7 +446,7 @@ impl Worker {
 fn scripted_worker(
     driver: &mut Driver,
     model: &llm::Document,
-    run: &engine::Assignment,
+    run: &ObservedRun,
     edit: Option<&[u8]>,
 ) -> (World, smith_agent_world::Settings, smith_protocol_channel::Endpoints) {
     let (mut settings, endpoints, mut start) = laid::scripted_start(run);
@@ -493,12 +494,7 @@ fn scripted_worker(
     (agent, settings, endpoints)
 }
 
-fn play(
-    driver: &mut Driver,
-    model: &llm::Document,
-    run: &engine::Assignment,
-    edit: Option<&[u8]>,
-) -> Vec<smith_domain::Turn> {
+fn play(driver: &mut Driver, model: &llm::Document, run: &ObservedRun, edit: Option<&[u8]>) -> Vec<smith_domain::Turn> {
     let (mut agent, settings, endpoints) = scripted_worker(driver, model, run, edit);
     let mut turns = Vec::new();
     let mut observed = 0;

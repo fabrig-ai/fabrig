@@ -1485,7 +1485,7 @@ fn ended(world: &World, number: u64) -> bool {
     task(world, number).is_some_and(|row| matches!(row.phase, tasks::Phase::Ended(_)))
 }
 fn running(world: &World, number: u64) -> Option<engine::Assignment> {
-    world.assigned.iter().rev().find(|run| run.task == number).cloned()
+    world.assigned.iter().rev().find(|run| run.task == number).map(|run| run.assignment.clone())
 }
 
 fn delegated(answer: engine::CallAnswer) -> Result<u64, String> {

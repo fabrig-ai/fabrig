@@ -20,10 +20,9 @@ pub use temper_engine_domain_views::approvals::{
     ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, StockNeed, YourReview,
 };
 
-/// A complete claim's assignment, root to worker after durability; its
-/// brief sections are bounded by brief limits.
-/// The protocol layer encodes it as the hub's assignment, with the forge
-/// workspace beside it as temper's application part.
+/// A claim's assignment metadata, root to worker after durability.
+/// The fitted charter travels beside it. The forge workspace becomes
+/// temper's application part on the worker link.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Assignment {
     /// Root-issued durable task number.
@@ -39,15 +38,10 @@ pub struct Assignment {
     pub charter: u32,
     /// Root-owned charter policy and task result contract for this activation.
     pub run: Box<RunCharter>,
-    /// Selected display routes for the numeric models in `run`.
-    pub model_routes: temper_engine_domain_room::bindings::ModelRoutes,
     /// The task's requester at claim.
     pub requester: tasks::Party,
     /// Whether this task belongs to a work with recorded recipes.
     pub in_work: bool,
-    /// Owned task, attempt and transcript-tail sections, at most brief `sections` and
-    /// `brief_bytes`. Task/deployment lineage awaits its root route.
-    pub sections: Box<[BriefSection]>,
     /// Whole unread words offered to this attempt, oldest first, at most the run's inbox.
     pub messages: Box<[tasks::Word]>,
     /// Writable repository tags whose workspace starts at the task's saved-work branch.
@@ -69,7 +63,28 @@ pub struct Assignment {
     pub grants: Box<[Grant]>,
 }
 
-/// One root-owned section in a worker assignment.
+/// The charter fitted at claim assembly, beside the exact route selection
+/// used to measure it. The sender fills the numeric references.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct FittedCharter {
+    pub charter: smith_domain_run::Charter,
+    pub routes: temper_engine_domain_room::bindings::ModelRoutes,
+    /// Original gathered text, before normalization and cuts, for journal admission.
+    pub gathered_text_bytes: u64,
+}
+
+impl FittedCharter {
+    /// The boxed payload and the allocations it owns while placement is pending.
+    #[must_use]
+    pub fn owned_bytes(&self) -> u64 {
+        let bytes = self.charter.owned_bytes().expect("fitted charter ownership was measured");
+        let cell = skein_lib::len_u64(size_of::<Self>());
+        let bytes = bytes.checked_add(cell).expect("boxed charter ownership fits u64");
+        bytes.checked_add(self.routes.owned_bytes()).expect("fitted charter and routes fit u64")
+    }
+}
+
+/// One root-owned section gathered for a charter.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct BriefSection {
     pub kind: BriefKind,

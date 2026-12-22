@@ -2,8 +2,9 @@
 use super::*;
 use engine::{FollowCall, FollowToolAnswer};
 use jig_domain_core::test_access;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
-fn role(world: &mut World, key: u8) -> engine::Assignment {
+fn role(world: &mut World, key: u8) -> ObservedRun {
     let intent = world.chat(2, b"Own the port");
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -25,7 +26,7 @@ fn role(world: &mut World, key: u8) -> engine::Assignment {
         ),
     )
 }
-fn owned_world() -> (World, engine::Assignment) {
+fn owned_world() -> (World, ObservedRun) {
     let mut world = unaccepted_follow(1000, Gate::default(), false, true);
     let owner = role(&mut world, 115);
     let mut follow = setting(s::FollowStart::Owner);

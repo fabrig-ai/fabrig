@@ -2,6 +2,7 @@
 use super::{super::decided, *};
 use forge_top as forge;
 use skein_lib::Wall;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_reaches::{Class, Kind};
 
 pub(super) const PROJECT: u32 = 2;
@@ -14,7 +15,7 @@ const ASK: &[u8] = b"routine repairs ask in project 2: escalate findings 2/4, 2/
 const DECIDE: &[u8] = b"routine repairs decide in project 2: repair findings 2/4, 2/5";
 const QUESTION: &[u8] = b"Two tests broke in temper. Repair them?";
 
-pub(super) fn world(words: &[u8], existing: Option<forge::Decided>) -> (World, engine::Assignment) {
+pub(super) fn world(words: &[u8], existing: Option<forge::Decided>) -> (World, ObservedRun) {
     repairs::settled_project_two(words, vec![repairs::finding(FIRST), repairs::finding(SECOND)], existing)
 }
 

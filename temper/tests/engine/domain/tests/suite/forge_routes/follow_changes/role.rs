@@ -1,5 +1,6 @@
 //! A standing role requests, funds and answers its follow.
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 fn standing_ask(world: &World, budget: u64) -> jig_domain_people::PartyIntent {
     let intent = world.chat(2, b"Watch the source and answer its ports");
@@ -46,7 +47,7 @@ pub(crate) fn idle(world: &mut World, role: u64) {
         settle(world);
     }
 }
-fn ready_role(world: &mut World, role: u64) -> engine::Assignment {
+fn ready_role(world: &mut World, role: u64) -> ObservedRun {
     for _ in 0..TICKS {
         if let Some(run) = world.assigned.iter().rev().find(|run| run.task == role)
             && matches!(live_task(world, role).phase, tasks::Phase::Active(tasks::Active::Running { .. }))

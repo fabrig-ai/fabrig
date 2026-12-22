@@ -11,6 +11,7 @@ use temper_engine_domain_settings::playground::{
     laying::{self, Forged, ForgedChange, Numbers, PersonPool, Site, Standing},
     person,
 };
+use temper_engine_domain_world::observed_run::{ObservedRun, copy_charter};
 use temper_engine_domain_world::{starting, stock};
 
 const PLAN: &[u8] = b"plan";
@@ -918,7 +919,7 @@ fn a_laid_chat_answers_new_words_by_its_script() {
     driver.settle();
 
     let message = driver.say(asking, NEW_WORDS);
-    let run = driver.last_assignment();
+    let run = driver.last_run();
     let chat = seed.chats.iter().find(|chat| chat.name.as_ref() == ASK).expect("Ask temper seed");
     assert_eq!(run.task, asking);
     assert!(run.attempt > laid_attempt);
@@ -950,7 +951,7 @@ fn a_laid_chat_answers_new_words_by_its_script() {
 pub(super) const SCRIPT_STEPS: u32 = 20_000; // The Smith agent world's settlement bound.
 
 pub(super) fn scripted_agent(
-    run: &engine::Assignment,
+    run: &ObservedRun,
     script: llm::Script,
 ) -> (smith_agent_world::World, smith_agent_world::Settings, smith_protocol_channel::Endpoints) {
     let (settings, endpoints, start) = scripted_start(run);
@@ -964,7 +965,7 @@ pub(super) fn scripted_agent(
 }
 
 pub(super) fn scripted_start(
-    run: &engine::Assignment,
+    run: &ObservedRun,
 ) -> (smith_agent_world::Settings, smith_protocol_channel::Endpoints, smith_domain::Start) {
     use skein_lib::List;
     use smith_protocol_channel::{Endpoint, Endpoints, decode_transcript, transcript_piece};
@@ -976,7 +977,7 @@ pub(super) fn scripted_start(
         dialect: model.dialect,
         name: TRANSCRIPT_ENDPOINT.into(),
     }])));
-    let mut charter = temper_engine_smith::charter(run);
+    let mut charter = copy_charter(run.charter());
     let mut settings = smith_agent_world::Settings::calm(SEED);
     // Run the assignment inside Smith's fixture ceiling, without moving either world's limits.
     charter.budget.spend = charter.budget.spend.min(settings.budget.spend);
@@ -1011,7 +1012,7 @@ pub(super) fn scripted_start(
     (settings, endpoints, start)
 }
 
-fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain::Turn) {
+fn answer_slow(run: &ObservedRun) -> (jig_domain_host::Turn, smith_domain::Turn) {
     use smith_agent_world::messages_referee::Seen;
 
     let (mut agent, settings, endpoints) = scripted_agent(run, ask_script());

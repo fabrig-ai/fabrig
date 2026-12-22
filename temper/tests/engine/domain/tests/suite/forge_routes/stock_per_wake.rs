@@ -1,5 +1,6 @@
 //! The stock's parts selected by jig from a durable wake snapshot.
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 fn worker(model: &engine::Model, event: &mut engine::Event) {
     if let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = event {
@@ -9,7 +10,7 @@ fn worker(model: &engine::Model, event: &mut engine::Event) {
             Box::new([EndpointBound { endpoint: model.endpoint, window: model.window, output: model.output }]);
     }
 }
-fn stock_goal() -> (World, engine::Assignment, jig_domain_core::Charter) {
+fn stock_goal() -> (World, ObservedRun, jig_domain_core::Charter) {
     let mut model = stock::box_model();
     model.input_price = 1;
     model.cached_price = 1;
@@ -35,7 +36,7 @@ fn selected(charter: &jig_domain_core::Charter, indices: &[usize]) -> Vec<u8> {
     }
     text
 }
-fn wake(world: &mut World, previous: &engine::Assignment, kinds: &[tasks::MessageKind]) -> engine::Assignment {
+fn wake(world: &mut World, previous: &engine::Assignment, kinds: &[tasks::MessageKind]) -> ObservedRun {
     // A live delegate keeps the closer from ending the parked selection fixture.
     let call = engine::ChangeCall::words(b"Keep a change open".as_slice().into(), None);
     let tool = engine::Tool::Start {

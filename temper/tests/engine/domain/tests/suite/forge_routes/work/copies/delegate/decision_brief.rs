@@ -1,5 +1,6 @@
 //! A copy chat plans its answer groups from the questions its work has asked.
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const TITLE: &[u8] = b"What may be decided for your person";
 const PROJECT_WAYS: &[u8] = br"
@@ -12,8 +13,8 @@ words = 'Project item, not a work item'
 class = 'must-ask'
 ";
 
-pub(super) fn brief(run: &engine::Assignment) -> Option<String> {
-    let charter = temper_engine_smith::charter(run);
+pub(super) fn brief(run: &ObservedRun) -> Option<String> {
+    let charter = run.charter();
     assert!(charter.grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"decided"));
     let section = charter.brief.sections.iter().find(|section| section.title.as_ref() == TITLE)?;
     Some(str::from_utf8(&section.text).expect("decided section text").lines().skip(1).collect::<Vec<_>>().join("\n"))
@@ -28,13 +29,7 @@ pub(super) fn method(words: &str, class: &str) -> Vec<u8> {
     .concat()
 }
 
-fn start_work(
-    world: &mut World,
-    chat: &engine::Assignment,
-    key: u8,
-    way: &[u8],
-    edit: &[u8],
-) -> (u64, engine::Assignment) {
+fn start_work(world: &mut World, chat: &engine::Assignment, key: u8, way: &[u8], edit: &[u8]) -> (u64, ObservedRun) {
     let offer = copy(world, chat.task).next_offer;
     super::super::multiple::deliver_exit(world, chat, way, edit);
     let call = Application::AcceptOffer(accept_request(chat.task, offer));

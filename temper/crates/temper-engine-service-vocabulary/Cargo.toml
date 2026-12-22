@@ -53,13 +53,13 @@ temper-engine-domain-trials.workspace = true
 temper-engine-domain-ways.workspace = true
 temper-engine-smith.workspace = true
 temper-forge-setup.workspace = true
-temper-protocol-brief.workspace = true
 temper-protocol-reaches.workspace = true
 temper-protocol-store.workspace = true
 temper-protocol-worker-wire.workspace = true
 temper-service-core.workspace = true
 
 [dev-dependencies]
+temper-protocol-brief.workspace = true
 temper-protocol-ways.workspace = true
 skein-codegen.workspace = true
 skein-scratch.workspace = true

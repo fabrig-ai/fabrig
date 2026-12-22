@@ -2,6 +2,7 @@
 use super::super::super::copy_holding_checks::Held;
 use super::*;
 use forge_top::{FindingHolding, HoldingState};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 fn holding(world: &World, task: u64) -> &FindingHolding {
     &copy(world, task).repair_holding.as_ref().expect("repair holding").holding
@@ -11,7 +12,7 @@ fn subject(change: u64) -> Held {
     Held { subject: format!("repair of change {change}"), record: holding }
 }
 
-fn release(world: &mut World, change: u64) -> engine::Assignment {
+fn release(world: &mut World, change: u64) -> ObservedRun {
     let revision = live_task(world, change).revisions.hold;
     assigned_chat(
         world,
@@ -23,7 +24,7 @@ fn release(world: &mut World, change: u64) -> engine::Assignment {
     )
 }
 
-fn offered() -> (World, engine::Assignment, u64) {
+fn offered() -> (World, ObservedRun, u64) {
     let mut world = unadopted();
     // Leave room to observe two reminder alarms without hitting the change's stall bound.
     world.env.limits.forge.change_policy.stall = Duration::from_secs(2 * 60 * 60);

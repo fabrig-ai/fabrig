@@ -1,6 +1,7 @@
 //! Pull discovery and CI wakes through the root, without hints or forced gathers.
 use super::*;
 use temper_engine_domain_forge_change as change_step;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 fn status(world: &mut World, head: u64, state: raw::Check) {
     assert_eq!(
@@ -87,7 +88,7 @@ fn assert_watched(world: &World) {
         if resources.iter().any(|name| name.what == forge_top::What::Pull(row.pull.expect("discovered pull")))));
 }
 
-fn repair_by(world: &mut World, deadline: Time) -> engine::Assignment {
+fn repair_by(world: &mut World, deadline: Time) -> ObservedRun {
     let before = world.assigned.len();
     while world.env.now <= deadline && world.assigned.len() == before {
         world.tick();
@@ -151,7 +152,7 @@ pub(super) fn hold_reviews(world: &mut World) -> engine::Event {
     panic!("the keep's first pull observation starts a fresh gather");
 }
 
-fn fail_during_gather(world: &mut World, head: u64) -> engine::Assignment {
+fn fail_during_gather(world: &mut World, head: u64) -> ObservedRun {
     let terminal = hold_reviews(world);
     assert_watched(world);
     status(world, head, raw::Check::Failed);

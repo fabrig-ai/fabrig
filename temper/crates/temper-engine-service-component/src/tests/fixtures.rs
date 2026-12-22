@@ -987,16 +987,8 @@ pub fn repository(repository: u32, owner: &[u8], name: &[u8]) -> temper_engine_d
 }
 pub fn assignment_with(repository: temper_engine_domain::ForgeRepository) -> temper_engine_domain::Assignment {
     let settings = engine();
-    assignment_with_settings(repository, &settings)
-}
-
-pub fn assignment_with_settings(
-    repository: temper_engine_domain::ForgeRepository,
-    settings: &settings::Engine,
-) -> temper_engine_domain::Assignment {
     let task = task_record(7);
     temper_engine_domain::Assignment {
-        model_routes: temper_engine_domain::charter_fit::ModelRoutes::empty(),
         requester: task.requester,
         confined: false,
         in_work: false,
@@ -1022,7 +1014,6 @@ pub fn assignment_with_settings(
             authority: task.authority,
             budget: 20,
         }),
-        sections: Box::new([]),
         messages: Box::new([]),
         saved: Box::new([]),
         workstream: 7,
@@ -1037,6 +1028,29 @@ pub fn assignment_with_settings(
         grants: Box::new([]),
     }
 }
+pub type FittedAssignment = (temper_engine_domain::Assignment, Box<temper_engine_domain::FittedCharter>);
+
+pub fn fit_assignment(
+    assignment: temper_engine_domain::Assignment,
+    sections: Box<[temper_engine_domain::BriefSection]>,
+    settings: &settings::Engine,
+) -> FittedAssignment {
+    use temper_engine_domain as root;
+
+    let mut gathered_text_bytes = 0_u64;
+    for section in &sections {
+        if let root::BriefBody::Text(text) = &section.body {
+            gathered_text_bytes = gathered_text_bytes.checked_add(skein_lib::len_u64(text.len())).unwrap();
+        }
+    }
+    let bindings = settings::charter_bindings(&settings.jig);
+    let routes = bindings.context_routes.select(&assignment.run, &assignment.grants);
+    let charter = root::charter::from_assignment(&assignment, sections);
+    let charter = root::charter_fit::fit(charter, &routes, &bindings, assignment_limits(settings).charter_bytes)
+        .expect("the synthetic assignment fits");
+    (assignment, Box::new(root::FittedCharter { charter, routes, gathered_text_bytes }))
+}
+
 pub fn values_with_identity(number: u32, token: &[u8]) -> crate::values::Values {
     let mut values = crate::values::Values::new(2, 4096);
     values.identities = crate::values::Identities::with_capacity(1);
@@ -1102,7 +1116,7 @@ pub fn workers() -> crate::workers::Workers {
 pub fn settle_root(
     service: &mut crate::Service,
     delivered: &mut skein_lib::Queue<temper_engine_domain::Delivery>,
-) -> Option<temper_engine_domain::Assignment> {
+) -> Option<FittedAssignment> {
     settle_root_with_party(service, delivered, &mut skein_lib::Queue::uncapped())
 }
 
@@ -1111,7 +1125,7 @@ pub fn settle_root_with_party(
     service: &mut crate::Service,
     delivered: &mut skein_lib::Queue<temper_engine_domain::Delivery>,
     party: &mut skein_lib::Queue<temper_engine_domain::Delivery>,
-) -> Option<temper_engine_domain::Assignment> {
+) -> Option<FittedAssignment> {
     use temper_engine_domain as root;
     let engine = service.engine.as_mut().expect("engine");
     let mut assignment = None;
@@ -1129,8 +1143,9 @@ pub fn settle_root_with_party(
             match request {
                 root::Request::Worker(root::WorkerRequest::Deliver(root::Delivery::Assigned {
                     assignment: run,
+                    fitted,
                     ..
-                })) => assignment = Some(*run),
+                })) => assignment = Some((*run, fitted)),
                 // A deferred ask answer is still internal here. Route it back through the
                 // domain so that the fixture observes the numbered LinkDown::Asked.
                 root::Request::Worker(root::WorkerRequest::Deliver(delivery)) => {
@@ -1221,11 +1236,15 @@ pub fn settle_root_with_party(
 // A restored deployment key over the completed record fixture. Ordinary
 // cold-start fixtures stay empty for startup proofs.
 pub(super) fn restored_key() -> crate::Service {
+    restored_with_key(engine(), completed_store())
+}
+
+pub(super) fn restored_with_key(settings: settings::Engine, mut store: crate::store::Store) -> crate::Service {
     use jig_domain_accounts::{Holder, Kind, Stored};
     use jig_protocol_store::{SecretOwner, Secrets};
     use temper_engine_domain::{Record, Write};
+
     // The completed store can accept the key directly, without a records-fixture reopen.
-    let mut store = completed_store();
     let mut writes = skein_lib::List::with_capacity(3);
     for row in [
         Stored::Account {
@@ -1254,7 +1273,7 @@ pub(super) fn restored_key() -> crate::Service {
         },
     );
     while store.host.above.pop().is_some() {}
-    let mut service = start_with_store(&[(1, 100)], Some(store));
+    let mut service = start_configured(settings, &[(1, 100)], Some(store), false, false);
     restart(&mut service);
     service
 }
@@ -1356,16 +1375,25 @@ pub fn claimed_chat() -> (crate::Service, temper_engine_domain::Assignment) {
     claimed_chat_on(Token::new(7))
 }
 pub fn claimed_chat_on(channel: Token) -> (crate::Service, temper_engine_domain::Assignment) {
+    let (service, (assignment, _)) = fitted_chat_on(channel);
+    (service, assignment)
+}
+
+pub(super) fn fitted_chat_on(channel: Token) -> (crate::Service, FittedAssignment) {
     let mut service = signed_worker_on(channel);
     let run = claim_chat(&mut service);
     (service, run)
 }
 
-pub(super) fn claim_chat(service: &mut crate::Service) -> temper_engine_domain::Assignment {
+pub(super) fn claim_chat(service: &mut crate::Service) -> FittedAssignment {
+    claim_chat_with_words(service, b"question")
+}
+
+pub(super) fn claim_chat_with_words(service: &mut crate::Service, words: &[u8]) -> FittedAssignment {
     use temper_engine_domain as root;
     service.engine.as_mut().expect("engine").step(root::Event::Party(root::PartyInput::Act {
         act: Box::new({
-            let intent = chat(1, b"question");
+            let intent = chat(1, words);
             jig_domain_contract::ops::Act {
                 by: jig_domain_contract::ops::Actor::Party {
                     reply: skein_lib::ReplyTo::new(Token::new(101)),

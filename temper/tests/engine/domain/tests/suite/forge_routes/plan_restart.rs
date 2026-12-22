@@ -4,6 +4,7 @@ use crate::accounts_restart::{connect_plan, plan_provider, plan_sign_in, plan_so
 use jig_domain_core::{documents, reads};
 use jig_domain_link::{Form, Scheme};
 use temper_engine_domain_forge_change::{State, Status};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::tier_runs::{LANDING_TICKS, restart_cut, task, until, until_with_peer};
 
 const CHANNEL: Token = Token::new(7);
@@ -145,7 +146,7 @@ fn assert_plan_grant(run: &engine::Assignment, source: u32) {
     );
 }
 
-fn continue_chat(world: &mut World, task: u64, index: usize, source: u32) -> engine::Assignment {
+fn continue_chat(world: &mut World, task: u64, index: usize, source: u32) -> ObservedRun {
     ask(
         world,
         94,

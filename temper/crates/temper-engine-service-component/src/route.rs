@@ -391,11 +391,11 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
                 })),
             }
         }
-        root::Delivery::Assigned { channel, assignment } => {
+        root::Delivery::Assigned { channel, assignment, fitted } => {
             engine.workers.assignment(
                 engine.env.now,
                 channel,
-                *assignment,
+                (*assignment, fitted),
                 engine.env.limits.assignment,
                 &engine.values,
                 &mut engine.worker_inputs,

@@ -15,6 +15,7 @@ use skein_lib::{Reader, Token};
 use smith_channel::Record;
 use smith_domain_run as run;
 use temper_engine_domain as engine;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_service_vocabulary::{assignment::Encoding, settings, translate};
 use temper_protocol_worker_wire::v1;
 use temper_worker_domain::wire;
@@ -33,19 +34,17 @@ fn encoding(limits: &v1::Limits) -> Encoding {
 
 /// The hub's assignment beside the service's workspace and per-repository saves.
 #[must_use]
-pub fn assignment(assignment: &engine::Assignment, forge: settings::Forge) -> (host::Assignment, wire::Workspace) {
+pub fn assignment(run: ObservedRun, forge: settings::Forge, charter_bytes: u64) -> (host::Assignment, wire::Workspace) {
     let forges = forges(forge);
+    let ObservedRun { mut assignment, fitted } = run;
     // This fake link uses a fixed deployment for run names, independent of the world's store.
-    let input = engine::Assignment {
-        identity: jig_protocol_charter::run_identity(&[0; 16], assignment.task, assignment.conversation),
-        ..assignment.clone()
-    };
+    assignment.identity = jig_protocol_charter::run_identity(&[0; 16], assignment.task, assignment.conversation);
     let event = temper_engine_service_vocabulary::assignment::down(
-        input,
+        (assignment, fitted),
         &forges,
         &encoding(&v1::CEILINGS),
         engine::AssignmentLimits {
-            charter_bytes: 65_536,
+            charter_bytes,
             message_bytes: usize::MAX,
             reply_bytes: 1_048_576,
             forge_rows: temper_engine_smith::ForgeReadBounds::STOCK.rows,

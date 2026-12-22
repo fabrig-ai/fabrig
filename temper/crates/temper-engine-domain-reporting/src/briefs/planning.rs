@@ -414,7 +414,7 @@ pub fn retire(bindings: &mut Map<Token, BriefConnector>, task: u64, section: Tok
     }
 }
 
-/// Turn the engine's ordered brief into owned assignment sections, charging it once.
+/// Take the engine's ordered brief and retire its connector bindings.
 pub fn take_sections(
     forge: &mut forge::Domain,
     connector_number: u16,

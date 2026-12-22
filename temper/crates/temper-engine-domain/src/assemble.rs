@@ -1,5 +1,5 @@
 //! The forge arm's brief bindings and the assignment handoff.
-use crate::boundary::{BriefSection, Work};
+use crate::boundary::{BriefSection, FittedCharter, Work};
 use crate::domain::Domain;
 use crate::limits::Limits;
 use crate::route::{forge_route, forge_up};
@@ -19,6 +19,27 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
     let (workspace, workstream, dropped_design) = take_workspace(domain, task, &workspace);
     match run {
         core::ClaimedRun::Agent { mut assignment, saved, settled_parts, unrendered, kinds, version } => {
+            let in_work = in_work && domain.forge.copy(task).is_none(); // A chat's copy is not work by a recipe.
+            let style = crate::charter::Style { charter: assignment.charter, requester, in_work };
+            let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
+            let sections = take_sections(domain, task, brief, dropped_design);
+            let gathered_text_bytes = crate::budget::gathered_text_bytes(&sections);
+            let bindings = domain.charter_bindings();
+            let routes = bindings.context_routes.select(&assignment.run, &assignment.grants);
+            let charter =
+                crate::charter::build(style, &assignment.run, &workspace, sections, !assignment.transcript.is_empty());
+            let charter =
+                match crate::charter_fit::fit(charter, &routes, bindings, domain.limits.assignment.charter_bytes) {
+                    Ok(charter) => charter,
+                    Err(refusal) => {
+                        return Assembled::Refused {
+                            task,
+                            attempt,
+                            reason: refusal.words(domain.limits.tasks.result_bytes),
+                        };
+                    }
+                };
+            let fitted = Box::new(FittedCharter { charter, routes, gathered_text_bytes });
             crate::link::keep_run(
                 domain,
                 task,
@@ -32,7 +53,8 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
                 },
             );
             let transcript_bytes = crate::budget::transcript_bytes(&assignment.transcript, &assignment.parts);
-            domain.hold_bytes(transcript_bytes);
+            let held = transcript_bytes.checked_add(fitted.owned_bytes()).expect("prepared assignment fits u64");
+            domain.hold_bytes(held);
             let answered = temper_engine_domain_procedures::worker_link::call_records(
                 &domain.forge,
                 domain.limits.call_records,
@@ -40,13 +62,11 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
                 settled_parts,
                 unrendered,
             );
-            let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
             let application_parts = crate::boundary::AssignmentParts {
                 requester,
-                // A chat's copy recipe is not a way of work.
-                in_work: in_work && domain.forge.copy(task).is_none(),
+                in_work,
                 confined: project != 0 && domain.forge.run_confinement().contains(&project),
-                sections: take_sections(domain, task, brief, dropped_design),
+                fitted,
                 saved: forge_route::saved_tags(&saved, domain.config.forge_connector)
                     .expect("task saved names were admitted by the root"),
                 workspace,
@@ -133,7 +153,7 @@ pub(crate) fn take_sections(
     brief: Box<[GatherPlaced]>,
     dropped_design: bool,
 ) -> Box<[BriefSection]> {
-    let sections = planning::take_sections(
+    planning::take_sections(
         &mut domain.forge,
         domain.config.forge_connector,
         &mut domain.brief_connectors,
@@ -141,9 +161,7 @@ pub(crate) fn take_sections(
         task,
         brief,
         dropped_design,
-    );
-    domain.hold_bytes(crate::budget::section_bytes(&sections));
-    sections
+    )
 }
 
 pub(crate) fn finish_brief_plan(

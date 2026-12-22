@@ -3,6 +3,7 @@ use super::super::super::work_documents::{edit, save};
 use super::{multiple::deliver_exit, *};
 use forge_top::{CopyOfferState as State, LandRefusal};
 use jig_client::contract as c;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::tier_task_show;
 
 #[path = "delegate/hearing.rs"]
@@ -22,7 +23,7 @@ const GOAL_WAY: &[u8] = b"deliver";
 const GOAL_PATH: &[u8] = b".temper/ways/deliver.toml";
 const CHANGE_PATH: &[u8] = b".temper/ways/change.toml";
 
-pub(super) fn chat(world: &mut World) -> (u64, engine::Assignment) {
+pub(super) fn chat(world: &mut World) -> (u64, ObservedRun) {
     host_stock(world);
     let (chat, _, _) = started(begin_chat(world, 180, chat_request()), b"chat");
     (chat, first_turn(world, chat))
@@ -148,9 +149,9 @@ fn agent_accept_reads_the_newest_recipes_and_starts_at_the_offered_documents() {
     let digest = skein_lib::state_digest(&(row.recipe.as_ref().unwrap(), &work.parameters, &work.recipes));
     assert_eq!(offered.recipe_digest, Some(digest));
     let assignment = first_turn(&mut world, goal);
-    let item = assignment.workspace.documents.expect("documents on the first assignment");
+    let item = assignment.workspace.documents.as_ref().expect("documents on the first assignment");
     assert_eq!(item.start, Some(translate::commit(docs)));
-    let home = run.workspace.documents.expect("chat documents ref");
+    let home = run.workspace.documents.as_ref().expect("chat documents ref");
     assert_eq!(item.reference, home.reference);
     assert!(item.destination.is_some());
     world.close();
@@ -258,7 +259,7 @@ fn a_pool_tightened_after_delivery_refuses_the_whole_handover() {
     world.close();
 }
 
-fn handover_with_questions_up() -> (World, u64, u64, engine::Assignment) {
+fn handover_with_questions_up() -> (World, u64, u64, ObservedRun) {
     let method = [b"takes = ['words']\n".as_slice(), GIVE].concat();
     let mut world = method_world(
         unadopted(),
@@ -277,7 +278,7 @@ fn handover_with_questions_up() -> (World, u64, u64, engine::Assignment) {
     (world, chat, change, run)
 }
 
-pub(crate) fn handover_with_question() -> (World, u64, u64, engine::Assignment, u64) {
+pub(crate) fn handover_with_question() -> (World, u64, u64, ObservedRun, u64) {
     let (mut world, chat, change, run) = handover_with_questions_up();
     let question = IMPLEMENTATION_QUESTION;
     world.producer_question(&run, 1, question);
@@ -420,8 +421,8 @@ const IMPLEMENTATION_QUESTION: &[u8] = b"Which behaviour should we keep?";
 
 pub(crate) struct AskingHandover {
     pub(crate) world: World,
-    pub(crate) chat: engine::Assignment,
-    pub(crate) producer: engine::Assignment,
+    pub(crate) chat: ObservedRun,
+    pub(crate) producer: ObservedRun,
     pub(crate) change: u64,
     pub(crate) question: u64,
     head: Option<Box<[u8]>>,
@@ -465,12 +466,7 @@ pub(crate) fn asking_handover(
     }
 }
 
-fn start_handover(
-    project: &[u8],
-    method: &[u8],
-    always: Always,
-    rows: u32,
-) -> (World, engine::Assignment, u64, engine::Assignment) {
+fn start_handover(project: &[u8], method: &[u8], always: Always, rows: u32) -> (World, ObservedRun, u64, ObservedRun) {
     let mut world = handover_world(project, method, rows, &[]);
     host_stock(&mut world);
     let mut request = chat_request();
@@ -508,7 +504,7 @@ fn handover_world(project: &[u8], method: &[u8], rows: u32, more_ways: &[(&[u8],
     method_world(world, &files)
 }
 
-fn wait_producer(world: &mut World, change: u64) -> engine::Assignment {
+fn wait_producer(world: &mut World, change: u64) -> ObservedRun {
     for _ in 0..BOUND {
         if let Some((task, _)) = world.store.change(change).and_then(|row| row.delegate) {
             return first_turn(world, task);
@@ -518,7 +514,7 @@ fn wait_producer(world: &mut World, change: u64) -> engine::Assignment {
     panic!("handover placed its producer");
 }
 
-pub(super) fn next_chat(world: &mut World, chat: u64, after: u64) -> engine::Assignment {
+pub(super) fn next_chat(world: &mut World, chat: u64, after: u64) -> ObservedRun {
     for _ in 0..BOUND {
         if let Some(run) = world.assigned.iter().find(|run| run.task == chat && run.attempt > after) {
             return run.clone();

@@ -52,7 +52,7 @@ fn a_goal_brief_lists_the_items_of_its_work_table() {
         StoryLimits { brief: Some(brief), slots: Some(3), kinds: true, ..StoryLimits::default() },
     );
     let (mut world, run) = tracked_world_with_classes(world, b"Fix the tests", Some(CUSTOM_CLASSES));
-    let charter = temper_engine_smith::charter(&run);
+    let charter = run.charter();
     let section = charter
         .brief
         .sections
@@ -60,10 +60,10 @@ fn a_goal_brief_lists_the_items_of_its_work_table() {
         .find(|section| section.title.as_ref() == b"What may be decided for your person")
         .unwrap_or_else(|| {
             panic!(
-                "expected decided section, charter {}, authority {:?}, brief kinds {:?}",
+                "expected decided section, charter {}, authority {:?}, brief titles {:?}",
                 run.charter,
                 run.run.authority.tools,
-                run.sections.iter().map(|section| &section.kind).collect::<Vec<_>>(),
+                charter.brief.sections.iter().map(|section| &section.title).collect::<Vec<_>>(),
             )
         });
     let text = std::str::from_utf8(&section.text).expect("work classes text");
@@ -97,14 +97,14 @@ fn decision_items_yield_when_the_other_sections_fill_the_brief() {
     };
     let mut brief = temper_limits_fixtures::small().root.brief;
     let (mut world, roomy) = goal(brief);
-    let roomy = temper_engine_smith::charter(&roomy);
-    let other: Vec<_> = roomy.brief.sections.iter().filter(|section| section.title.as_ref() != DECIDED).collect();
-    assert_eq!(roomy.brief.sections.len(), other.len() + 1, "the roomy brief lists the decision items once");
+    let charter = roomy.charter();
+    let other: Vec<_> = charter.brief.sections.iter().filter(|section| section.title.as_ref() != DECIDED).collect();
+    assert_eq!(charter.brief.sections.len(), other.len() + 1, "the roomy brief lists the decision items once");
     world.close();
 
     brief.sections = u32::try_from(other.len()).expect("brief section count without decision items");
     let (mut world, tight) = goal(brief);
-    let charter = temper_engine_smith::charter(&tight);
+    let charter = tight.charter();
     assert_eq!(charter.brief.sections.iter().collect::<Vec<_>>(), other, "only the decision items yield");
     while let Some(fact) = world.root.pop_fact() {
         assert!(!matches!(fact, engine::Fact::BriefFailed { task, .. } if task == tight.task), "{fact:?}");

@@ -88,7 +88,7 @@ fn a_plan_question_and_its_answer_are_sent_and_delivered_once_in_order() {
     let mut asking = world::scripted_waiting_agent_for(&owner, None, script);
     world::run_assignment(&mut root, &owner, &mut asking);
     assert!(matches!(asking.answer(), smith_domain_run::Answer::Parked { .. }));
-    let receiving = root.last_assignment();
+    let receiving = root.last_run();
     assert_eq!(receiving.task, director.task);
     let questions: Vec<_> = receiving.messages.iter().filter(|word| word.words.as_ref() == QUESTION).collect();
     assert_eq!(questions.len(), 1);

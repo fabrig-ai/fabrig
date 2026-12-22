@@ -86,7 +86,7 @@ it is decided. No configuration file holds a limit
   |---|---|---|---|---|
   | `live_goals` | count | 40 | the most goals live at once, at most 100, the live goals the store is sized for (section 3); the counts derived from it scale with it | at the next start |
   | `tool_payload` | bytes | 63,740 | the least of P, the largest piece a tool writes: P is the larger of it and the payload the `agents` setting names, so the stock's P is its agent's, and the carriers derived from P follow it | at the next start |
-  | `transcript_memory` | bytes | 1,073,741,824 | the memory the runs' transcripts and turns may take while work prepares, not the process's: new work waits to prepare while what the root holds is past it | at once |
+  | `transcript_memory` | bytes | 1,073,741,824 | the memory of in-flight transcripts, turns and fitted charters, not the process's: new work waits to prepare while the root is at this mark | at once |
 
 - **Two of its names are caps one job or one person holds** of the
   deployment's workers, one figure for every project:

@@ -2,6 +2,7 @@
 use super::*;
 use jig_domain_core::settings;
 use jig_domain_link::EndpointBound;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::starting;
 
 const CHARTER: u32 = 5;
@@ -93,7 +94,7 @@ pub(super) fn apply(world: &mut World, items: Box<[settings::Item]>) {
     );
 }
 
-fn start_stock_goal(world: &mut World, choice: Option<tasks::LlmChoice>) -> engine::Assignment {
+fn start_stock_goal(world: &mut World, choice: Option<tasks::LlmChoice>) -> ObservedRun {
     let mut call = goal_branch::stock_request();
     call.words = b"Cut the reference goal".as_slice().into();
     call.values.budget = Some(tasks::TemplateBudget::Amount(BUDGET));
@@ -145,7 +146,7 @@ fn instructions(shared: &[u8], part: &[u8]) -> Vec<u8> {
 
 struct ReferenceGoal {
     world: World,
-    first: engine::Assignment,
+    first: ObservedRun,
     choice: tasks::LlmChoice,
     cut: Vec<u8>,
     questions: Vec<u8>,
@@ -351,7 +352,7 @@ fn read_change_result(world: &mut World, run: &engine::Assignment, change: u64, 
     assert!(!row.inbox.iter().any(|word| word.number == result.number));
 }
 
-fn delegate(world: &mut World, first: &engine::Assignment) -> engine::Assignment {
+fn delegate(world: &mut World, first: &engine::Assignment) -> ObservedRun {
     let mut call = engine::ChangeCall::words(b"Ask the goal about its cut".as_slice().into(), None);
     call.recipe = Some(b"report".as_slice().into());
     let tool = engine::Tool::Start {

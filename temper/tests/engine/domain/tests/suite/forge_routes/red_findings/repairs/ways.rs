@@ -1,5 +1,6 @@
 //! Repair starts and their refusals.
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const WORDS: &[u8] = b"Triage today's findings";
 
@@ -57,7 +58,7 @@ fn an_ungranted_triagers_stock_change_waits_for_its_own_landing_run() {
     world.close();
 }
 
-fn repair_ways(budgets_on: bool) -> (World, engine::Assignment) {
+fn repair_ways(budgets_on: bool) -> (World, ObservedRun) {
     const OFFER: &[u8] = b"offer = ['mend', 'costly']\n";
     const CHARTER: &[u8] = b"+++\nsettings = 'goal'\n+++\nMend the failed tests.\n";
     const MEND: &[u8] = b"headline = 'Mend the tests'\nstart = 'mend'\n[tasks.mend]\nexecutor = { agent = 'mender' }\n";

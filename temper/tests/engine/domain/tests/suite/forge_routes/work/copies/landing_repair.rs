@@ -1,5 +1,6 @@
 //! The copy's landing-gate repair.
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const REPORT: &[u8] =
     b"gate.clippy\ntest temper-service.tests room::wake_pins::stock_wakes_keep_their_paragraphs_and_room\n";
@@ -16,7 +17,7 @@ fn host_jobs(world: &mut World) {
     world.send(hello);
 }
 
-fn red_landing() -> (World, u64, u64, u64, engine::Assignment) {
+fn red_landing() -> (World, u64, u64, u64, ObservedRun) {
     use temper_engine_domain_world::{forge_routes::box_limits, starting::stock_defaults};
     let world = World::configured_stock_turn_with(
         &stock_defaults(),

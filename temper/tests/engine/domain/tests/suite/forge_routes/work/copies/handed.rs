@@ -3,6 +3,7 @@ use super::*;
 use engine::HandedFileResult;
 use jig_domain_core::reads::{Answer as TaskAnswer, Why};
 use sha2::{Digest, Sha256};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{forge_routes::box_limits, starting::stock_defaults};
 
 const PIECE: usize = 65_536;
@@ -17,7 +18,7 @@ const ORDER: &[u8] = b"a piece out of order";
 const ATTEMPT: &[u8] = b"only the chat's live attempt may hand files";
 const TURN: &[u8] = b"past this turn's 2 files and 327680 bytes";
 
-fn chat() -> (World, engine::Assignment) {
+fn chat() -> (World, ObservedRun) {
     let mut limits = box_limits();
     let small = temper_limits_fixtures::small().forge;
     limits.forge.chat_file_bytes = small.chat_file_bytes;

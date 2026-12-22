@@ -9,6 +9,7 @@ use skein_lib::Token;
 use smith_charter::Record;
 use temper_engine_domain as root;
 
+mod charter;
 mod parts;
 
 #[test]
@@ -150,7 +151,7 @@ fn an_assignment_carries_its_items_encoded_charter_and_identity_value() {
     let forges = checkout_forges(&mut assignment);
 
     // Jig supplies the unchanged charter fields; the expected name and display count are fixture literals.
-    let mut expected = root::charter::build(&assignment);
+    let mut expected = root::charter::from_assignment(&assignment, Box::new([]));
     expected.llm.endpoint = smith_domain_run::charter::Endpoint(WORKER_ENDPOINT);
     expected.llm.dialect = RESPONSES;
     let name = jig_protocol_charter::EndpointName {
@@ -166,7 +167,7 @@ fn an_assignment_carries_its_items_encoded_charter_and_identity_value() {
 
     let values = fixtures::values_with_identity(1, b"forge-token-1234");
     let event = crate::assignment::down(
-        assignment,
+        fixtures::fit_assignment(assignment, Box::new([]), &settings),
         &forges,
         &encoding,
         fixtures::assignment_limits(&settings),
@@ -237,8 +238,6 @@ fn routed_assignment() -> (crate::settings::Engine, root::Assignment) {
     let [identity] = assignment.grants.as_ref() else { panic!("fixture identity grant") };
     assignment.grants =
         Box::new([*identity, Grant { account: MODEL_ACCOUNT, form: Form::Credential(Scheme::Bearer), ..*identity }]);
-    assignment.model_routes =
-        crate::settings::charter_bindings(&settings.jig).context_routes.select(&assignment.run, &assignment.grants);
     (settings, assignment)
 }
 
@@ -371,15 +370,13 @@ fn a_fresh_start_whose_tail_reaches_the_turns_headers_still_encodes() {
     let mut tail = b"\x00\x00\x01\x2aearlier words of a turn that came before this one, ".to_vec();
     tail.extend_from_slice(&[0xff, 0xfe, 0x00, 0x00, 0x00, 0x05]);
     tail.extend_from_slice(b"The README's last line is in.");
-    let mut sections = assignment.sections.into_vec();
-    sections.push(temper_engine_domain::BriefSection {
+    let sections = Box::new([temper_engine_domain::BriefSection {
         kind: temper_engine_domain::BriefKind::Core(jig_domain_brief::Core::TranscriptTail),
         body: temper_engine_domain::BriefBody::Text(tail.into()),
-    });
-    assignment.sections = sections.into_boxed_slice();
+    }]);
     let values = fixtures::values_with_identity(1, b"forge-token-1234");
     let event = crate::assignment::down(
-        assignment,
+        fixtures::fit_assignment(assignment, sections, &settings),
         &fixtures::forge_table(&fixtures::forges()),
         &encoding,
         fixtures::assignment_limits(&settings),
@@ -401,13 +398,13 @@ fn an_assignments_brief_and_messages_replace_non_utf8_bytes() {
     let settings = fixtures::engine();
     let encoding = fixtures::encoding(&settings);
     let mut assignment = assignment_with_identity();
-    assignment.sections = Box::new([root::BriefSection {
+    let sections = Box::new([root::BriefSection {
         kind: root::BriefKind::Forge(root::ForgeBriefKind::Pull),
         body: root::BriefBody::Text(b"head\xff\xfetail".as_slice().into()),
     }]);
     assignment.messages = Box::new([word(3, tasks::Party::Person(8), b"words\xc3")]);
     let event = crate::assignment::down(
-        assignment,
+        fixtures::fit_assignment(assignment, sections, &settings),
         &fixtures::forge_table(&fixtures::forges()),
         &encoding,
         fixtures::assignment_limits(&settings),
@@ -430,13 +427,13 @@ fn an_assignments_brief_and_messages_replace_non_utf8_bytes() {
 fn an_assignments_section_titles_replace_non_utf8_bytes() {
     let settings = fixtures::engine();
     let encoding = fixtures::encoding(&settings);
-    let mut assignment = assignment_with_identity();
-    assignment.sections = Box::new([root::BriefSection {
+    let assignment = assignment_with_identity();
+    let sections = Box::new([root::BriefSection {
         kind: root::BriefKind::Forge(root::ForgeBriefKind::Document(b"doc\xff".as_slice().into())),
         body: root::BriefBody::Text(b"text".as_slice().into()),
     }]);
     let event = crate::assignment::down(
-        assignment,
+        fixtures::fit_assignment(assignment, sections, &settings),
         &fixtures::forge_table(&fixtures::forges()),
         &encoding,
         fixtures::assignment_limits(&settings),
@@ -481,7 +478,7 @@ fn an_assignments_answered_tools_become_text_but_their_bodies_stay_bytes() {
         },
     ]);
     let event = crate::assignment::down(
-        assignment,
+        fixtures::fit_assignment(assignment, Box::new([]), &settings),
         &fixtures::forge_table(&fixtures::forges()),
         &encoding,
         fixtures::assignment_limits(&settings),
@@ -536,7 +533,7 @@ fn an_assignment_that_cannot_encode_its_items_is_refused() {
     let assignment = fixtures::assignment_with(fixtures::repository(7, b"acme", b"shop"));
     let values = fixtures::values_with_identity(1, b"forge-token-1234");
     let reason = crate::assignment::down(
-        assignment,
+        fixtures::fit_assignment(assignment, Box::new([]), &settings),
         &fixtures::forge_table(&[]),
         &encoding,
         fixtures::assignment_limits(&settings),
@@ -615,7 +612,7 @@ fn an_assignment_preserves_its_ordered_messages_and_answered_calls() {
     }]);
     let values = fixtures::values_with_identity(1, b"forge-token-1234");
     let event = crate::assignment::down(
-        assignment,
+        fixtures::fit_assignment(assignment, Box::new([]), &settings),
         &fixtures::forge_table(&fixtures::forges()),
         &encoding,
         fixtures::assignment_limits(&settings),
@@ -754,7 +751,8 @@ fn a_listener_that_opens_during_closing_is_closed_immediately() {
     assert!(workers.host.closed());
 }
 #[test]
-fn an_assignment_that_cannot_encode_is_answered_invalid_through_the_link() {
+fn an_assignment_that_cannot_encode_its_workspace_is_answered_invalid_through_the_link() {
+    let settings = fixtures::engine();
     let mut workers = fixtures::workers();
     let mut events = skein_lib::Queue::uncapped();
     let mut assignment = fixtures::assignment_with(fixtures::repository(7, b"acme", b"shop"));
@@ -762,8 +760,8 @@ fn an_assignment_that_cannot_encode_is_answered_invalid_through_the_link() {
     workers.assignment(
         Time::ZERO,
         Token::new(8),
-        assignment,
-        fixtures::assignment_limits(&fixtures::engine()),
+        fixtures::fit_assignment(assignment, Box::new([]), &settings),
+        fixtures::assignment_limits(&settings),
         &fixtures::values_with_identity(1, b"forge-token-1234"),
         &mut events,
     );
@@ -787,58 +785,27 @@ fn an_assignment_that_cannot_encode_is_answered_invalid_through_the_link() {
 }
 
 #[test]
-fn a_first_goal_over_its_room_is_answered_with_its_fixed_ownership() {
+fn a_first_goal_over_its_room_reports_fixed_ownership() {
+    use root::charter_fit::{Measure, Refusal, fit};
+
     let settings = fixtures::engine();
-    let mut assignment = fixtures::assignment_with_settings(fixtures::repository(7, b"acme", b"shop"), &settings);
+    let mut assignment = fixtures::assignment_with(fixtures::repository(7, b"acme", b"shop"));
     assignment.charter = 5;
     assignment.run.policy.tools = tasks::Tools(0);
     assignment.run.policy.instructions = skein_lib::bytes::zeroed(65_536);
-    let mut charter = temper_engine_smith::charter(&assignment);
+    let charter = root::charter::from_assignment(&assignment, Box::new([]));
     assert_eq!(charter.grants.host_tools.len(), 1);
     assert_eq!(charter.grants.host_tools[0].name.as_ref(), b"read_docs");
-    charter.brief.sections = Box::new([]);
-    let owned = charter.owned_bytes().unwrap();
-    let mut workers = fixtures::workers();
-    let limits = fixtures::assignment_limits(&settings);
-    assert_eq!(limits.charter_bytes, 65_536);
-    assert!(owned > limits.charter_bytes, "synthetic fixed ownership {owned} must exceed its allowance");
-    let expected = jig_protocol_engine_workers::Unencoded {
-        field: "charter.fixed_owned",
-        reason: None,
-        figure: Some(owned),
-        bound: Some(65_536),
-        ceiling: Some(67_108_864),
-    }
-    .words(b"assignment");
-    let mut events = skein_lib::Queue::uncapped();
-    workers.assignment(
-        Time::ZERO,
-        Token::new(8),
-        assignment,
-        limits,
-        &fixtures::values_with_identity(1, b"forge-token-1234"),
-        &mut events,
-    );
-    let Some(root::Event::Worker(root::WorkerInput::Link {
-        channel,
-        link: root::Link::Up { up: host::LinkUp::Answer { run, attempt, answer }, parts },
-    })) = events.pop()
-    else {
-        panic!("invalid start answer")
-    };
-    assert_eq!(channel, Token::new(8));
-    assert_eq!((run, attempt), (Token::new(7), Token::new(2)));
-    assert_eq!(parts, root::Parts::none());
-    assert_eq!((answer.turns, answer.spent, answer.read), (0, 0, None));
-    assert!(answer.refused.is_empty());
+    let figure = charter.owned_bytes().unwrap();
+    let bound = fixtures::assignment_limits(&settings).charter_bytes;
+    assert_eq!(bound, 65_536);
+    assert!(figure > bound, "the goal's fixed ownership exceeds its allowance");
+    let bindings = crate::settings::charter_bindings(&settings.jig);
+    let routes = bindings.context_routes.select(&assignment.run, &assignment.grants);
     assert_eq!(
-        answer.ending,
-        host::Ending::Refused(host::Refusal::Invalid(host::Invalid::Start {
-            cause: host::StartCause::Other,
-            why: expected,
-        }))
+        fit(charter, &routes, &bindings, bound),
+        Err(Refusal::Size { measure: Measure::FixedOwned, figure, bound })
     );
-    assert!(events.is_empty());
 }
 
 #[test]
@@ -894,13 +861,14 @@ fn a_restored_assignment_uses_the_stored_deployment_identity_not_the_new_seed() 
 
     let channel = Token::new(7);
     fixtures::sign_in_worker(&mut service, channel);
-    let run = fixtures::claim_chat(&mut service);
+    let delivered = fixtures::claim_chat(&mut service);
+    let run = &delivered.0;
     let expected = jig_protocol_charter::run_identity(&stored_id, run.task, run.conversation);
     assert_eq!(run.identity, expected, "the restored engine names the run");
     let engine = service.engine.as_ref().unwrap();
     let jig_protocol_engine_workers::Event::Down { down: host::LinkDown::Assign { assignment }, .. } = engine
         .workers
-        .encoded_assignment(engine.env.now, channel, run, engine.env.limits.assignment, &engine.values)
+        .encoded_assignment(engine.env.now, channel, delivered, engine.env.limits.assignment, &engine.values)
         .unwrap()
     else {
         panic!("assignment encodes")
@@ -914,15 +882,19 @@ fn a_worker_assignment_uses_the_services_configured_forges() {
     let mut service = fixtures::started();
     let mut assignment = fixtures::assignment_with(fixtures::repository(7, b"acme", b"shop"));
     assignment.workspace.repositories[0].provider.forge = 99;
+    let (assignment, fitted) = fixtures::fit_assignment(assignment, Box::new([]), &fixtures::engine());
     crate::route::request(
         service.engine.as_mut().expect("engine"),
         root::Request::Worker(root::WorkerRequest::Deliver(root::Delivery::Assigned {
             channel: Token::new(8),
             assignment: Box::new(assignment),
+            fitted,
         })),
     );
+    let engine = service.engine.as_mut().expect("engine");
+    engine.receive_workers();
     let Some(root::Event::Worker(root::WorkerInput::Link { channel, link: root::Link::Ended { ended, parts } })) =
-        service.engine.as_mut().expect("engine").events.pop()
+        engine.events.pop()
     else {
         panic!("worker assignment refused through its root input")
     };
@@ -994,7 +966,7 @@ fn a_program_grants_charter_keeps_its_source_account() {
     let empty = crate::values::Values::new(0, 0);
     let jig_protocol_engine_workers::Event::Down { down: host::LinkDown::Assign { assignment: sent }, values, .. } =
         crate::assignment::down(
-            assignment,
+            fixtures::fit_assignment(assignment, Box::new([]), &settings),
             &fixtures::forge_table(&fixtures::forges()),
             &encoding,
             fixtures::assignment_limits(&settings),
@@ -1040,7 +1012,7 @@ fn a_first_attempt_saves_writable_documents_without_enabling_repository_saves() 
         }
         let jig_protocol_engine_workers::Event::Down { down: host::LinkDown::Assign { assignment }, parts, .. } =
             crate::assignment::down(
-                run,
+                fixtures::fit_assignment(run, Box::new([]), &settings),
                 &fixtures::forge_table(&fixtures::forges()),
                 &encoding,
                 fixtures::assignment_limits(&settings),

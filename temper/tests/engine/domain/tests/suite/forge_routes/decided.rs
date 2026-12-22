@@ -1,5 +1,6 @@
 //! A task's named decision is live and durable.
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_reaches::{Class, Kind, Reach, Reason};
 
 #[path = "decided/work.rs"]
@@ -9,11 +10,11 @@ const CHANNEL: Token = Token::new(7);
 const CALL: u64 = 96;
 const STEPS: u32 = 200; // A root call's durable round trip, without forge IO.
 
-fn start(tracked: bool, words: &[u8]) -> (World, engine::Assignment) {
+fn start(tracked: bool, words: &[u8]) -> (World, ObservedRun) {
     start_as(tracked, !tracked, people::EndedBy::Result, words)
 }
 
-fn start_as(tracked: bool, conversation: bool, ended_by: people::EndedBy, words: &[u8]) -> (World, engine::Assignment) {
+fn start_as(tracked: bool, conversation: bool, ended_by: people::EndedBy, words: &[u8]) -> (World, ObservedRun) {
     start_with_classes(tracked, conversation, ended_by, words, None)
 }
 
@@ -23,7 +24,7 @@ fn start_with_classes(
     ended_by: people::EndedBy,
     words: &[u8],
     classes_before_work: Option<&[u8]>,
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     let mut world = World::configured_limits(
         true,
         true,
@@ -73,15 +74,11 @@ fn start_with_classes(
     (world, run)
 }
 
-fn tracked_world(world: World, words: &[u8]) -> (World, engine::Assignment) {
+fn tracked_world(world: World, words: &[u8]) -> (World, ObservedRun) {
     tracked_world_with_classes(world, words, None)
 }
 
-fn tracked_world_with_classes(
-    world: World,
-    words: &[u8],
-    classes_before_work: Option<&[u8]>,
-) -> (World, engine::Assignment) {
+fn tracked_world_with_classes(world: World, words: &[u8], classes_before_work: Option<&[u8]>) -> (World, ObservedRun) {
     use temper_engine_domain_world::forge_routes::{
         ChangeOwner, change_method_with, host_change_owner, start_change_owner,
     };
@@ -220,7 +217,7 @@ fn case(name: &'static str, caller: Caller, kind: Kind, class: Class, away: bool
     }
 }
 
-fn caller(case: &Case) -> (World, engine::Assignment) {
+fn caller(case: &Case) -> (World, ObservedRun) {
     let (mut world, parent) = match case.caller {
         Caller::Goal | Caller::GoalsChild => {
             start_with_classes(true, false, people::EndedBy::Result, case.words, case.custom.then_some(CUSTOM_CLASSES))
@@ -762,7 +759,7 @@ contract = 'change'
     world.close();
 }
 
-fn asking_change_world(agent: bool) -> (World, engine::Assignment) {
+fn asking_change_world(agent: bool) -> (World, ObservedRun) {
     let world = World::configured_limits(
         true,
         true,

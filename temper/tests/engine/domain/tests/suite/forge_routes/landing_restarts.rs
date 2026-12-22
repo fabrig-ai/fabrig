@@ -3,6 +3,7 @@ use super::super::{goal_branch, goal_landing};
 use super::*;
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_landing as landing;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::tier_runs::Tier;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
@@ -140,7 +141,7 @@ fn restart(world: &mut World) {
     world.send(worker_hello(world));
 }
 
-pub(super) fn pushed_change(world: &mut World, owner: &engine::Assignment, call: u64) -> (u64, engine::Assignment) {
+pub(super) fn pushed_change(world: &mut World, owner: &engine::Assignment, call: u64) -> (u64, ObservedRun) {
     let (change, producer) = make_change(world, owner, call, b"org/repo");
     let branch = producer.workspace.repositories[0].push.as_ref().expect("producer branch").clone();
     let base = world.fake.branch(b"org/repo", b"main").expect("main");
