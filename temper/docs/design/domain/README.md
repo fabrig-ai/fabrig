@@ -28,9 +28,10 @@ outputs; through it, it serves people, their agents and their forges.
   part with the forge's workspace and brief sections. The root names its
   run from the stored deployment, task and conversation, not its attempt.
   The engine domain builds smith's typed charter and the host's starting
-  inbox from the assignment. Its charter fitter uses binding sizes, not
-  endpoint names or addresses. A call's answer is the core's part with
-  the forge's.
+  inbox from the assignment. It selects a numbered display route, if any,
+  for the main and each carried model. Its charter fitter uses those
+  selections and endpoint-name sizes, not names or addresses. A call's
+  answer is the core's part with the forge's.
 - **Shared worker parts:** the engine's boundary projects checkout starts,
   access and save destinations from its forge workspace, with addresses
   named by forge, owner and repository. The sending protocol layer binds

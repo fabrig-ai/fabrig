@@ -201,7 +201,12 @@ pub struct AssignmentParts {
 }
 
 #[must_use]
-pub fn assignment(assignment: core::Assignment, parts: AssignmentParts, identity: [u8; 16]) -> Assignment {
+pub fn assignment(
+    assignment: core::Assignment,
+    parts: AssignmentParts,
+    identity: [u8; 16],
+    model_routes: temper_engine_domain_boundary::ModelRoutes,
+) -> Assignment {
     Assignment {
         task: assignment.task,
         attempt: assignment.attempt,
@@ -214,6 +219,7 @@ pub fn assignment(assignment: core::Assignment, parts: AssignmentParts, identity
         },
         charter: assignment.charter,
         run: assignment.run,
+        model_routes,
         requester: parts.requester,
         in_work: parts.in_work,
         sections: parts.sections,

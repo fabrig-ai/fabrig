@@ -41,12 +41,11 @@ and [a repository's `.temper/`](temper-dir/README.md).
 - **Secrets never reach a domain.** A domain names a credential by
   number and generation; values live in the protocol layer's tables and
   in jig's secrets' store, each forge's records under temper's tag.
-- **The engine makes no LLM call.** Runs are on workers, each in an
-  agent process: smith's agent over its direct backend or a program's
-  (Claude Code). The engine's protocol layer resolves model bindings,
-  fits and encodes the domain's typed charter, and translates host calls
-  and their answers. It keeps the configured endpoint names; the domain's
-  fitter needs only their sizes and which display references can be filled.
+- **The engine makes no LLM call.** Workers run smith or a program in a
+  child process. The protocol layer fits and encodes charters and translates
+  host calls and answers. It binds endpoint names by number and dialect,
+  and fills selected display counts only for charters. The domain gets
+  endpoint-name sizes and numeric route facts, not names, addresses or caps.
 - **Frozen wires, kept stores.** Each wire's version is frozen once a
   build ships it; a mismatch costs no task. A stored family changes by
   defaults, former names and jobs, never a version move, and older

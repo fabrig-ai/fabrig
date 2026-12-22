@@ -1,13 +1,12 @@
 //! Measure the current charter wire layout directly from borrowed policy.
 
-use jig_domain_link::Grant;
 use skein_codec::{Reason, text_is_valid};
 use smith_charter::v5::{CEILINGS, Path, paths};
 use smith_domain_run::charter::{Grants, Llm, Speed};
 use smith_domain_run::outcome::{ChangeSpec, FieldRule, OutcomeSpec, TextSpec, VerdictRule};
 use smith_domain_run::{Charter, HostTool, Prices};
 
-use super::{Bindings, Refusal};
+use super::{Bindings, ModelRoutes, Refusal};
 
 const FLAG: u32 = 1;
 const TAG: u32 = 1;
@@ -16,7 +15,7 @@ const U32: u32 = 4;
 const U64: u32 = 8;
 const SPAN: u32 = U64;
 
-pub(super) fn measure(charter: &Charter, grants: &[Grant], bindings: &Bindings) -> Result<u64, Refusal> {
+pub(super) fn measure(charter: &Charter, routes: &ModelRoutes, bindings: &Bindings) -> Result<u64, Refusal> {
     // Endpoint resolution precedes wire validation, with carried models resolved first.
     for llm in &charter.models {
         endpoint_bytes(llm, bindings)?;
@@ -43,10 +42,10 @@ pub(super) fn measure(charter: &Charter, grants: &[Grant], bindings: &Bindings) 
     size.add(SPAN, paths::BUDGET_TIME)?;
     size.add(U32, paths::RESERVE_TURNS)?;
     size.add(SPAN, paths::RESERVE_TIME)?;
-    size.llm(&charter.llm, main_endpoint, grants, bindings)?;
+    size.llm(&charter.llm, main_endpoint, routes.main().is_some())?;
     size.list(charter.models.len(), CEILINGS.charter_models, paths::CHARTER_MODELS)?;
-    for llm in &charter.models {
-        size.llm(llm, endpoint_bytes(llm, bindings)?, grants, bindings)?;
+    for (index, llm) in charter.models.iter().enumerate() {
+        size.llm(llm, endpoint_bytes(llm, bindings)?, routes.carried(index).is_some())?;
     }
     size.add(SPAN, paths::CHARTER_WAITING)?;
     size.add(FLAG, paths::CHARTER_RESUME)?;
@@ -199,7 +198,7 @@ impl Size {
         Ok(())
     }
 
-    fn llm(&mut self, llm: &Llm, endpoint: u32, grants: &[Grant], bindings: &Bindings) -> Result<(), Refusal> {
+    fn llm(&mut self, llm: &Llm, endpoint: u32, has_display_reference: bool) -> Result<(), Refusal> {
         // Bindings supply the length of the configured UTF-8 endpoint text.
         if endpoint > CEILINGS.llm_endpoint {
             return Err(schema(paths::LLM_ENDPOINT, Reason::Bound));
@@ -215,9 +214,7 @@ impl Size {
         if let Some(speed) = &llm.speed {
             self.speed(speed)?;
         }
-        // The assignment's route replaces the source LLM's display reference.
-        let reference = bindings.context_routes.reference(llm.endpoint.0, &llm.model, llm.account, grants);
-        self.optional_fixed(reference.is_some(), U32, paths::LLM_CONTEXT_REFERENCE)
+        self.optional_fixed(has_display_reference, U32, paths::LLM_CONTEXT_REFERENCE)
     }
 
     fn speed(&mut self, speed: &Speed) -> Result<(), Refusal> {

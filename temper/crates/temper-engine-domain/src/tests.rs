@@ -606,6 +606,96 @@ fn a_restored_conversation_keeps_its_run_identity_on_a_later_attempt() {
 }
 
 #[test]
+fn an_emitted_assignment_pairs_routes_with_the_carried_models_and_their_own_accounts() {
+    use crate::charter_fit::{ContextRoute, ContextRoutes, EndpointRef};
+    use core::engine::host::{Assembled, Channel, Down};
+    use jig_domain_link::{Form, Grant, Scheme, SourceName};
+
+    let (mut store, env) = resume::restored_start_store();
+    let mut config = resume_fixture::config(7);
+    let responses = EndpointRef { number: 17, dialect: 3 };
+    let claude = EndpointRef { number: 24, dialect: 2 };
+    config.charter_bindings.context_routes =
+        ContextRoutes { openai_responses: Some(responses), claude_code: Some(claude) };
+    let mut domain = Domain::new(config, &env.limits).unwrap();
+    crate::step(&mut domain, &env, crate::Event::Restart { pending: false });
+    store.run(&mut domain, &env, false);
+    assert!(domain.ready());
+
+    let mut prepared = agent_assignment(1);
+    let mut terra = prepared.run.policy.model.clone();
+    terra.endpoint = responses.number;
+    terra.dialect = responses.dialect;
+    terra.name = b"gpt-6.1-terra".as_slice().into();
+    let sonnet = core::Model {
+        endpoint: claude.number,
+        dialect: claude.dialect,
+        name: b"claude-sonnet-5-5".as_slice().into(),
+        ..terra.clone()
+    };
+    let other_dialect = core::Model { dialect: 2, ..terra.clone() };
+    prepared.run.policy.model = terra.clone();
+    prepared.run.policy.alternatives = Box::new([
+        sonnet.clone(), // Eligible, but omitted.
+        terra.clone(),  // On the program account, not the bearer account.
+        sonnet,
+        other_dialect,
+        terra.clone(), // Key account.
+        terra.clone(), // No grant for this account.
+        terra,
+    ]);
+    prepared.run.carried_models = core::CarriedModels::Named { omitted: 1, more: true };
+    prepared.run.sources = Box::new([Some(8), Some(9), Some(9), Some(9), Some(8), Some(10), Some(11), Some(8)]);
+    let bearer = Grant {
+        account: 8,
+        generation: 1,
+        form: Form::Credential(Scheme::Bearer),
+        valid: skein_lib::Duration::from_secs(30),
+    };
+    prepared.grants = Box::new([
+        bearer,
+        Grant { account: 9, form: Form::Program(SourceName::new(b"test-source").unwrap()), ..bearer },
+        Grant { account: 10, form: Form::Credential(Scheme::Key), ..bearer },
+    ]);
+    let claim = agent_claim(prepared, Box::new([]), Box::new([]));
+    let Assembled::Run { assignment, .. } = crate::assemble::assemble(&mut domain, claim) else {
+        panic!("a prepared run")
+    };
+    let channel = Token::new(8);
+    let mut requests = Queue::uncapped();
+    requests.push(core::Request::Held(core::engine::Peer::Host(Channel(channel), Down::Assign(assignment))));
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    route_requests_for_test(&mut domain, &env, &mut decision, requests);
+    accept_step(&mut domain, &env, decision);
+    let delivered = step_start_fixture::settle(&mut domain, &env);
+    let [crate::Request::Worker(crate::WorkerRequest::Deliver(Delivery::Assigned { channel: to, assignment }))] =
+        delivered.as_ref()
+    else {
+        panic!("one assignment reaches the worker: {delivered:?}")
+    };
+    assert_eq!(*to, channel);
+    let charter = crate::charter::build(assignment);
+    let numeric = |llm: &smith_domain_run::charter::Llm| (llm.endpoint.0, llm.dialect, llm.account);
+    assert_eq!(numeric(&charter.llm), (17, 3, Some(8)));
+    assert_eq!(assignment.model_routes.main(), Some(ContextRoute::OpenAiResponses));
+    let expected = [
+        ((17, 3, Some(9)), None),
+        ((24, 2, Some(9)), Some(ContextRoute::ClaudeCode)),
+        ((17, 2, Some(8)), None),
+        ((17, 3, Some(10)), None),
+        ((17, 3, Some(11)), None),
+        ((17, 3, Some(8)), Some(ContextRoute::OpenAiResponses)),
+    ];
+    assert_eq!(charter.models.len(), expected.len());
+    for (index, (llm, expected)) in charter.models.iter().zip(expected).enumerate() {
+        assert_eq!((numeric(llm), assignment.model_routes.carried(index)), expected, "carried model {index}");
+        assert_eq!(llm.context_reference, None);
+    }
+    assert_eq!(assignment.model_routes.carried_count(), 2);
+    assert_eq!(charter.llm.context_reference, None);
+}
+
+#[test]
 fn a_conversations_prepared_text_ask_reaches_its_assignment() {
     let (mut domain, env) = resume_fixture::root();
     let mut assignment = agent_assignment(1);

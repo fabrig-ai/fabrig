@@ -838,6 +838,7 @@ fn assignment_within(assignment: &crate::Assignment, limits: &Limits) -> bool {
         || assignment.attempt == 0
         || assignment.sections.len() > skein_lib::usize_of(limits.deliveries)
         || assignment.saved.len() > skein_lib::usize_of(limits.deliveries)
+        || assignment.model_routes.carried_count() > assignment.run.policy.alternatives.len()
     {
         return false;
     }

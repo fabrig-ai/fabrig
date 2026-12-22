@@ -1,10 +1,11 @@
 //! Fit a typed charter before the protocol fills its configured bindings.
 
 use alloc::boxed::Box;
-use jig_domain_link::Grant;
 use smith_domain_run::Charter;
 
-pub use temper_engine_domain_room::bindings::{Bindings, ContextReference, ContextRoutes, EndpointSize};
+pub use temper_engine_domain_room::bindings::{
+    Bindings, ContextRoute, ContextRoutes, EndpointRef, EndpointSize, ModelRoutes,
+};
 
 mod size;
 
@@ -58,9 +59,9 @@ impl Refusal {
 }
 
 /// Keep a charter whole if both measures fit. Otherwise only the brief may
-/// change. The result retains the input's unresolved model bindings.
-pub fn fit(mut charter: Charter, grants: &[Grant], bindings: &Bindings, bound: u64) -> Result<Charter, Refusal> {
-    if charter.owned_bytes().ok_or(Refusal::Ownership)? <= bound && size::measure(&charter, grants, bindings)? <= bound
+/// change. Measure the assignment's selected routes without resolving them.
+pub fn fit(mut charter: Charter, routes: &ModelRoutes, bindings: &Bindings, bound: u64) -> Result<Charter, Refusal> {
+    if charter.owned_bytes().ok_or(Refusal::Ownership)? <= bound && size::measure(&charter, routes, bindings)? <= bound
     {
         return Ok(charter);
     }
@@ -68,7 +69,7 @@ pub fn fit(mut charter: Charter, grants: &[Grant], bindings: &Bindings, bound: u
     let brief = core::mem::replace(&mut charter.brief.sections, Box::new([]));
     let fixed_owned = charter.owned_bytes().ok_or(Refusal::Ownership)?;
     check(Measure::FixedOwned, fixed_owned, bound)?;
-    let fixed_encoded = size::measure(&charter, grants, bindings)?;
+    let fixed_encoded = size::measure(&charter, routes, bindings)?;
     check(Measure::FixedEncoded, fixed_encoded, bound)?;
 
     // Each owned section cell covers its two wire lengths. Reserve only the
@@ -77,7 +78,7 @@ pub fn fit(mut charter: Charter, grants: &[Grant], bindings: &Bindings, bound: u
     let owned_bound = bound.saturating_sub(fixed_encoded.saturating_sub(fixed_owned));
     temper_protocol_brief::fit_brief_bytes(&mut charter, owned_bound);
     check(Measure::Owned, charter.owned_bytes().ok_or(Refusal::Ownership)?, bound)?;
-    check(Measure::Encoded, size::measure(&charter, grants, bindings)?, bound)?;
+    check(Measure::Encoded, size::measure(&charter, routes, bindings)?, bound)?;
     Ok(charter)
 }
 

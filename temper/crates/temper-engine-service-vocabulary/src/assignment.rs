@@ -65,7 +65,7 @@ pub fn down(
     };
     let mut charter = root::charter::build(&assignment);
     let messages = root::charter::messages(assignment.task, &assignment.messages, limits.message_bytes);
-    bind_context(&mut charter, &encoding.context_routes, &assignment.grants);
+    bind_context(&mut charter, &encoding.context_routes, &assignment.model_routes)?;
     let charter = fitted_charter(charter, encoding, limits.charter_bytes)?;
     let grants = grants(&assignment.grants);
     let filled = values.grants(&grants, now);
@@ -148,11 +148,31 @@ pub fn job_down(
     })
 }
 
-fn bind_context(charter: &mut smith_domain_run::Charter, routes: &ContextRoutes, grants: &[Grant]) {
-    charter.llm.context_reference = routes.reference(&charter.llm, grants);
-    for llm in &mut charter.models {
-        llm.context_reference = routes.reference(llm, grants);
+fn bind_context(
+    charter: &mut smith_domain_run::Charter,
+    bindings: &ContextRoutes,
+    routes: &root::charter_fit::ModelRoutes,
+) -> Result<(), kit::Unencoded> {
+    bind_model(&mut charter.llm, bindings, routes.main())?;
+    for (index, llm) in charter.models.iter_mut().enumerate() {
+        bind_model(llm, bindings, routes.carried(index))?;
     }
+    Ok(())
+}
+
+fn bind_model(
+    llm: &mut smith_domain_run::charter::Llm,
+    bindings: &ContextRoutes,
+    route: Option<root::charter_fit::ContextRoute>,
+) -> Result<(), kit::Unencoded> {
+    llm.context_reference = match route {
+        Some(route) => {
+            let endpoint = root::charter_fit::EndpointRef { number: llm.endpoint.0, dialect: llm.dialect };
+            Some(bindings.resolve(route, endpoint, llm.window).ok_or(unencoded("charter.context_routes"))?)
+        }
+        None => None,
+    };
+    Ok(())
 }
 
 // The wire's section framing is two u32 lengths; a decoded Section owns two

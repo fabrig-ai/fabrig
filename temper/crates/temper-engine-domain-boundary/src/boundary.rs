@@ -39,6 +39,8 @@ pub struct Assignment {
     pub charter: u32,
     /// Root-owned charter policy and task result contract for this activation.
     pub run: Box<RunCharter>,
+    /// Selected display routes for the numeric models in `run`.
+    pub model_routes: temper_engine_domain_room::bindings::ModelRoutes,
     /// The task's requester at claim.
     pub requester: tasks::Party,
     /// Whether this task belongs to a work with recorded recipes.

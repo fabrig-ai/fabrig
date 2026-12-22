@@ -365,7 +365,8 @@ pub(crate) fn assignment(domain: &mut Domain, assignment: core::Assignment) -> c
     let parts = domain.assignment_parts.remove(&assignment.task).expect("prepared temper assignment parts");
     let identity =
         jig_protocol_charter::run_identity(&domain.deployment().id, assignment.task, assignment.conversation);
-    worker_link::assignment(assignment, parts, identity)
+    let model_routes = domain.charter_bindings().context_routes.select(&assignment.run, &assignment.grants);
+    worker_link::assignment(assignment, parts, identity, model_routes)
 }
 
 #[cfg(test)]

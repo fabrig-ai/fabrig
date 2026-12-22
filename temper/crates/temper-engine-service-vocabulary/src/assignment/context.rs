@@ -1,44 +1,61 @@
-//! Display references for the routes measured side by side.
+//! Resolve selected route numbers to display token counts.
 
-use jig_domain_link::Grant;
 use jig_protocol_config::{Endpoint, EndpointAddress, Transport};
-use smith_domain_run::charter::Llm;
-use temper_engine_domain::charter_fit::{ContextReference, ContextRoutes as RouteFacts};
+use temper_engine_domain::charter_fit::{ContextRoute, ContextRoutes as RouteFacts, EndpointRef};
 
-/// The configured endpoints to which Temper's built-in display references apply.
+/// The sender's display bindings for the configured stock routes.
 #[derive(Debug)]
 pub struct ContextRoutes {
-    facts: RouteFacts,
+    openai_responses: Option<Binding>,
+    claude_code: Option<Binding>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Binding {
+    endpoint: EndpointRef,
+    cap: u32,
 }
 
 impl ContextRoutes {
     /// A similarly named custom endpoint does not inherit the public route's reference.
     #[must_use]
     pub fn configured(endpoints: &[Endpoint]) -> Self {
-        let mut routes = RouteFacts::NONE;
+        let mut routes = Self { openai_responses: None, claude_code: None };
         for endpoint in endpoints {
+            let identity = EndpointRef { number: endpoint.number, dialect: endpoint.dialect };
             if stock_responses(endpoint) {
-                routes.openai_responses = Some(endpoint.number);
+                routes.openai_responses = Some(Binding { endpoint: identity, cap: 475_000 });
             }
             if endpoint.name.as_ref() == b"anthropic"
                 && endpoint.provider.as_ref() == b"anthropic"
                 && endpoint.program.as_deref() == Some(b"claude_code")
             {
-                routes.claude_code = Some(endpoint.number);
+                routes.claude_code = Some(Binding { endpoint: identity, cap: 1_000_000 });
             }
         }
-        Self { facts: routes }
+        routes
     }
 
-    pub(crate) const fn facts(&self) -> RouteFacts {
-        self.facts
+    pub(crate) fn facts(&self) -> RouteFacts {
+        RouteFacts { openai_responses: identity(self.openai_responses), claude_code: identity(self.claude_code) }
     }
 
-    pub(super) fn reference(&self, llm: &Llm, grants: &[Grant]) -> Option<u32> {
-        match self.facts.reference(llm.endpoint.0, &llm.model, llm.account, grants)? {
-            ContextReference::OpenAiResponses => Some(llm.window.min(475_000)),
-            ContextReference::ClaudeCode => Some(llm.window.min(1_000_000)),
+    pub(super) fn resolve(&self, route: ContextRoute, endpoint: EndpointRef, window: u32) -> Option<u32> {
+        let binding = match route {
+            ContextRoute::OpenAiResponses => self.openai_responses,
+            ContextRoute::ClaudeCode => self.claude_code,
+        }?;
+        if binding.endpoint != endpoint {
+            return None;
         }
+        Some(window.min(binding.cap))
+    }
+}
+
+fn identity(binding: Option<Binding>) -> Option<EndpointRef> {
+    match binding {
+        Some(binding) => Some(binding.endpoint),
+        None => None,
     }
 }
 
@@ -65,7 +82,7 @@ fn stock_responses(endpoint: &Endpoint) -> bool {
 mod tests {
     use super::*;
     use crate::tests::fixtures;
-    use jig_domain_link::{Form, Scheme};
+    use jig_domain_link::{Form, Grant, Scheme};
 
     #[test]
     fn estimates_use_the_assigned_route_not_the_models_name_alone() {
@@ -86,33 +103,43 @@ mod tests {
         let sign_in = Form::Credential(Scheme::Bearer);
         let key = Form::Credential(Scheme::Key);
         let claude = Form::Program(jig_domain_link::SourceName::new(b"test-source").unwrap());
-        let root = fixtures::assignment_with(fixtures::repository(7, b"acme", b"shop"));
-        let mut llm = temper_engine_smith::charter(&root).llm;
-        llm.account = Some(2);
-        for (model, endpoint, form, window, expected) in [
-            (TERRA, openai, sign_in, ASSIGNED, Some(475_000)),
-            (TERRA, openai, sign_in, LOWER, Some(LOWER)),
-            (TERRA, openai, key, ASSIGNED, None),
-            (b"unmeasured", openai, sign_in, ASSIGNED, None),
-            (SONNET, program, claude, ASSIGNED, Some(1_000_000)),
-            (SONNET, api, key, ASSIGNED, None),
+        let mut root = fixtures::assignment_with(fixtures::repository(7, b"acme", b"shop"));
+        root.run.sources = Box::new([Some(2)]);
+        for (model, endpoint, dialect, form, window, expected) in [
+            (TERRA, openai, 3, sign_in, ASSIGNED, Some(475_000)),
+            (TERRA, openai, 3, sign_in, LOWER, Some(LOWER)),
+            (TERRA, openai, 3, key, ASSIGNED, None),
+            (TERRA, openai, 2, sign_in, ASSIGNED, None),
+            (b"unmeasured", openai, 3, sign_in, ASSIGNED, None),
+            (SONNET, program, 2, claude, ASSIGNED, Some(1_000_000)),
+            (SONNET, api, 2, key, ASSIGNED, None),
         ] {
-            llm.model = model.into();
-            llm.endpoint.0 = endpoint;
-            llm.window = window;
+            let selected = &mut root.run.policy.model;
+            selected.name = model.into();
+            selected.endpoint = endpoint;
+            selected.dialect = dialect;
+            selected.window = window;
             let grant = Grant { form, account: 2, generation: 1, valid: skein_lib::Duration::from_secs(60) };
             let other = Grant { form: sign_in, account: 3, ..grant };
-            assert_eq!(routes.reference(&llm, &[other, grant]), expected, "{model:?}, {form:?}");
+            let choice = routes.facts().select(&root.run, &[other, grant]);
+            let endpoint = EndpointRef { number: endpoint, dialect };
+            let resolved = match choice.main() {
+                Some(route) => routes.resolve(route, endpoint, window),
+                None => None,
+            };
+            assert_eq!(resolved, expected, "{model:?}, {form:?}");
         }
         for endpoint in endpoints.iter_mut() {
             if endpoint.number == openai {
                 endpoint.transport = Transport::Plaintext;
             }
         }
-        llm.endpoint.0 = openai;
-        llm.model = TERRA.into();
+        let selected = &mut root.run.policy.model;
+        selected.endpoint = openai;
+        selected.dialect = 3;
+        selected.name = TERRA.into();
         let grant = Grant { form: sign_in, account: 2, generation: 1, valid: skein_lib::Duration::from_secs(60) };
-        assert_eq!(ContextRoutes::configured(endpoints.as_slice()).reference(&llm, &[grant]), None);
+        assert_eq!(ContextRoutes::configured(endpoints.as_slice()).facts().select(&root.run, &[grant]).main(), None);
     }
 
     fn endpoint(endpoints: &[Endpoint], name: &[u8]) -> u32 {

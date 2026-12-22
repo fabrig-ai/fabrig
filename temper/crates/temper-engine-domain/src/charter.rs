@@ -27,8 +27,9 @@ pub const RAISED: &[u8] = b"raised";
 /// The fixed sub-agent offer for models beyond the named.
 pub const MORE_LINE: &[u8] = b"It may also run on any other model the deployment offers; read_models lists them.";
 
-/// Build the charter for a worker start, with text ready to fit and model
-/// references still unresolved.
+/// Build the charter for a worker start, with text ready to fit. Endpoint
+/// numbers and `assignment.model_routes` are unresolved, in the same model
+/// order selected by the run's carried-model policy.
 #[must_use]
 pub fn build(assignment: &Assignment) -> run::Charter {
     let mut charter = with_history(assignment, !assignment.transcript.is_empty());
