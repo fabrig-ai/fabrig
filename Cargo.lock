@@ -7360,6 +7360,7 @@ dependencies = [
  "temper-domain-parts",
  "temper-engine-domain-forge",
  "temper-engine-domain-limits",
+ "temper-engine-domain-room",
  "temper-engine-domain-see",
  "temper-engine-domain-store",
  "temper-engine-domain-translate",

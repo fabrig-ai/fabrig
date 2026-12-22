@@ -28,6 +28,7 @@ pub use host::{
 pub use journal_stop::JournalStop;
 pub use laying::{PersonPool, Site, Standing};
 use temper_engine_domain_forge::Push;
+pub use temper_engine_domain_room::bindings::ModelRoutes;
 use temper_engine_domain_see::SeeAnswer;
 use temper_engine_domain_store as store;
 use temper_engine_domain_store::{CallRecord, Range, WorkerStatement};

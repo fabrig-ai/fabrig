@@ -5,9 +5,9 @@
 
 use alloc::boxed::Box;
 pub use temper_domain_parts::{
-    Access, DocumentsItem, FilesItem, HandBounds, Landed, Landing, Missing, Preparation, PushDiagnostic, PushFailure,
-    PushReason, Replayed, Repository, SaveDestination, SavedRepository, Start, Target, Unhand, Unhanded, WaitingFile,
-    Work, Workspace,
+    Access, CheckoutAddress, DocumentsItem, FilesItem, GitAddress, HandBounds, Landed, Landing, Missing, Preparation,
+    PushDiagnostic, PushFailure, PushReason, Replayed, Repository, SaveDestination, SavedRepository, Start, Target,
+    Unhand, Unhanded, WaitingFile, Work, Workspace,
 };
 pub use temper_worker_domain_checkout::{DocumentsSavePhase, goals};
 

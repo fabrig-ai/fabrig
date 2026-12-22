@@ -696,22 +696,11 @@ impl Workers {
     pub fn configured(settings: &mut crate::settings::Engine) -> Result<Self, Problems> {
         // The host validates these derived bounds against its prepared schema.
         let worker_limits = derived_limits(settings).ok_or(kit::host::invalid(What::Bound))?;
-        let mut endpoints =
-            List::with_capacity(u32::try_from(settings.jig.llm.endpoints.len()).expect("endpoint count"));
-        for endpoint in &settings.jig.llm.endpoints {
-            endpoints
-                .push(smith_protocol_translate::Endpoint {
-                    name: endpoint.name.clone(),
-                    number: endpoint.number,
-                    dialect: endpoint.dialect,
-                })
-                .expect("endpoint count");
-        }
         let workers = Self::new(
             &settings.jig,
             Encoding {
                 limits: crate::translate::limits(&settings.limits).ok_or(kit::host::invalid(What::Bound))?,
-                endpoints: smith_protocol_translate::Endpoints::new(endpoints),
+                endpoints: crate::settings::charter_endpoints(&settings.jig),
                 context_routes: crate::assignment::ContextRoutes::configured(&settings.jig.llm.endpoints),
             },
             Box::new([]),

@@ -57,10 +57,9 @@ fn repository(name: &[u8], expected: u64) -> wire::Repository {
         admit: false,
         tag: 0,
         name: name.into(),
-        remote: REMOTE.into(),
+        address: wire::CheckoutAddress::Resolved(wire::GitAddress { remote: REMOTE.into(), git: None }),
         save: None,
         copy: false,
-        git: None,
         start: wire::Start::Commit { commit: expected },
         access: wire::Access::Writable {
             push: PUSH.into(),

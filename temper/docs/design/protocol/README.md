@@ -23,10 +23,10 @@ and [a repository's `.temper/`](temper-dir/README.md).
   forge kit) and the setup host, the git component, its parts on jig's
   channel, its families in jig's store, its git identities, its host
   tools, and the clients' listener with its wire.
-- **Generated records.** Channel, store and client records come from
-  schemas. One adapter above the worker record codec maps the workspace
-  and terminal reports to and from the shared domain vocabulary; the
-  services select parts, check bounds and handle bytes.
+- **Generated records.** Schemas define channel, store and client records.
+  One adapter maps shared worker parts. Services select and bound parts
+  and handle bytes. On send the engine binds checkout references from
+  its live forge table; only resolved Git addresses cross.
 - **A shape from the document alone:** standalone (engine and worker in
   one process, joined as `workers`), engine alone, or worker alone
   dialling on loopback. A cluster on one machine is a test shape.
@@ -41,12 +41,11 @@ and [a repository's `.temper/`](temper-dir/README.md).
 - **Secrets never reach a domain.** A domain names a credential by
   number and generation; values live in the protocol layer's tables and
   in jig's secrets' store, each forge's records under temper's tag.
-- **The engine makes no LLM call.** Runs are on workers, each in an
-  agent process: smith's agent over its direct backend or a program's
-  (Claude Code). The engine's protocol layer resolves model bindings,
-  fits and encodes the domain's typed charter, and translates host calls
-  and their answers. It keeps the configured endpoint names; the domain's
-  fitter needs only their sizes and which display references can be filled.
+- **The engine makes no LLM call.** Workers run smith or a program in a
+  child process. The protocol layer fits and encodes charters and translates
+  host calls and answers. It binds endpoint names by number and dialect,
+  and fills selected display counts only for charters. The domain gets
+  endpoint-name sizes and numeric route facts, not names, addresses or caps.
 - **Frozen wires, kept stores.** Each wire's version is frozen once a
   build ships it; a mismatch costs no task. A stored family changes by
   defaults, former names and jobs, never a version move, and older

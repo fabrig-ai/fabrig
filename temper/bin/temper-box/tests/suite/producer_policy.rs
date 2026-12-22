@@ -4,6 +4,7 @@ use temper_engine_domain as engine;
 
 fn assignment(charter: &engine::Charter, ended_by: tasks::EndedBy) -> engine::Assignment {
     engine::Assignment {
+        model_routes: engine::charter_fit::ModelRoutes::empty(),
         requester: tasks::Party::Person(1),
         confined: false,
         in_work: false,

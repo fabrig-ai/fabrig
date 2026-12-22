@@ -1,7 +1,9 @@
-//! The startup facts needed to size a charter without resolving it.
+//! Numeric model-route facts from the deployment and selections for one run.
 
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::{Model, RunCharter};
 use jig_domain_link::{Form, Grant, Scheme};
+use skein_lib::List;
 
 /// The wire name's byte count for one checked endpoint and dialect.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -11,7 +13,7 @@ pub struct EndpointSize {
     pub name_bytes: u32,
 }
 
-/// Name sizes and display-reference eligibility; no names, addresses or credential values.
+/// Name sizes and display-route facts; no names, addresses or credential values.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Bindings {
     pub endpoints: Box<[EndpointSize]>,
@@ -31,45 +33,117 @@ impl Bindings {
     }
 }
 
+/// A configured endpoint's numeric identity, including its replay dialect.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct EndpointRef {
+    pub number: u32,
+    pub dialect: u32,
+}
+
 /// The configured stock endpoints eligible for display references.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ContextRoutes {
-    pub openai_responses: Option<u32>,
-    pub claude_code: Option<u32>,
+    pub openai_responses: Option<EndpointRef>,
+    pub claude_code: Option<EndpointRef>,
 }
 
-/// Which display reference the protocol should fill, without its value.
+/// Internal route numbers, neither wire fields nor display token counts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ContextReference {
-    OpenAiResponses,
-    ClaudeCode,
+#[repr(u32)]
+pub enum ContextRoute {
+    OpenAiResponses = 1,
+    ClaudeCode = 2,
+}
+
+/// Display routes beside the main and carried models of an assignment.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ModelRoutes {
+    main: Option<ContextRoute>,
+    // Sparse, in charter order. A model without a route needs no cell.
+    carried: Box<[CarriedRoute]>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+struct CarriedRoute {
+    index: u32,
+    route: ContextRoute,
+}
+
+impl ModelRoutes {
+    /// An assignment with no display routes.
+    #[must_use]
+    pub fn empty() -> Self {
+        Self { main: None, carried: Box::new([]) }
+    }
+
+    #[must_use]
+    pub const fn main(&self) -> Option<ContextRoute> {
+        self.main
+    }
+
+    /// The route at a position in the charter, after omitted alternatives are skipped.
+    #[must_use]
+    pub fn carried(&self, index: usize) -> Option<ContextRoute> {
+        let index = u32::try_from(index).ok()?;
+        for entry in &self.carried {
+            if entry.index == index {
+                return Some(entry.route);
+            }
+            if entry.index > index {
+                break;
+            }
+        }
+        None
+    }
+
+    /// Each selected route adds at most one cell per retained policy alternative.
+    #[must_use]
+    pub const fn carried_count(&self) -> usize {
+        self.carried.len()
+    }
 }
 
 impl ContextRoutes {
     pub const NONE: Self = Self { openai_responses: None, claude_code: None };
 
-    /// A reference is present only for the measured model, endpoint and grant form.
+    /// Select only the main and carried models, using each model's retained source.
     #[must_use]
-    pub fn reference(
-        self,
-        endpoint: u32,
-        model: &[u8],
-        account: Option<u32>,
-        grants: &[Grant],
-    ) -> Option<ContextReference> {
+    pub fn select(self, run: &RunCharter, grants: &[Grant]) -> ModelRoutes {
+        if self == Self::NONE {
+            return ModelRoutes::empty();
+        }
+        let main = self.reference(&run.policy.model, run.sources.first().copied().flatten(), grants);
+        let mut carried = List::uncapped();
+        let mut index = 0_u32;
+        for (position, model) in run.policy.alternatives.iter().enumerate() {
+            if !run.carried_models.carries(position) {
+                continue;
+            }
+            let slot = position.checked_add(1).expect("one source slot beyond the alternative position");
+            let source = run.sources.get(slot).copied().flatten();
+            if let Some(route) = self.reference(model, source, grants) {
+                carried.push(CarriedRoute { index, route }).expect("one route per bounded alternative");
+            }
+            index = index.checked_add(1).expect("bounded alternatives");
+        }
+        ModelRoutes { main, carried: carried.into_boxed() }
+    }
+
+    fn reference(self, model: &Model, account: Option<u32>, grants: &[Grant]) -> Option<ContextRoute> {
         let source = account?;
+        let endpoint = Some(EndpointRef { number: model.endpoint, dialect: model.dialect });
         for grant in grants {
             if grant.account != source {
                 continue;
             }
             match grant.form {
                 Form::Credential(Scheme::Bearer)
-                    if self.openai_responses == Some(endpoint) && model == b"gpt-6.1-terra" =>
+                    if self.openai_responses == endpoint && model.name.as_ref() == b"gpt-6.1-terra" =>
                 {
-                    return Some(ContextReference::OpenAiResponses);
+                    return Some(ContextRoute::OpenAiResponses);
                 }
-                Form::Program(_) if self.claude_code == Some(endpoint) && model == b"claude-sonnet-5-5" => {
-                    return Some(ContextReference::ClaudeCode);
+                Form::Program(_) if self.claude_code == endpoint && model.name.as_ref() == b"claude-sonnet-5-5" => {
+                    return Some(ContextRoute::ClaudeCode);
                 }
                 Form::Credential(_) | Form::Program(_) | Form::Application => {}
             }

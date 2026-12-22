@@ -32,12 +32,13 @@ pub(crate) fn spec(workstream: u64, task: u64, run: u64, workspace: wire::Worksp
         specs.push(self::repository(repository)).expect("room for every repository");
     }
     let documents = if let Some(item) = documents {
+        let wire::GitAddress { remote, git } = resolved(item.address);
         Some(Box::new(checkout::documents::Item {
             task,
             run,
             name: item.name,
-            remote: item.remote,
-            git: item.git,
+            remote,
+            git,
             identity: item.identity,
             account: item.account,
             reference: item.reference,
@@ -65,21 +66,17 @@ pub(crate) fn workstream(key: &[u8]) -> u64 {
     u64::from_be_bytes(key.try_into().expect("the root keys every checkout by eight bytes"))
 }
 
+fn resolved(address: wire::CheckoutAddress) -> wire::GitAddress {
+    match address {
+        wire::CheckoutAddress::Resolved(address) => address,
+        wire::CheckoutAddress::Forge { .. } => unreachable!("worker admission requires a resolved checkout address"),
+    }
+}
+
 fn repository(repository: wire::Repository) -> checkout::Repository {
-    let wire::Repository {
-        tag: _,
-        name,
-        qualified: _,
-        remote,
-        git,
-        start,
-        access,
-        identity,
-        account,
-        save,
-        admit,
-        copy,
-    } = repository;
+    let wire::Repository { tag: _, name, qualified: _, address, start, access, identity, account, save, admit, copy } =
+        repository;
+    let wire::GitAddress { remote, git } = resolved(address);
     let (push, expected, landing, delivered, pin, offer, prefixes): (_, _, _, _, _, _, Box<[Box<[u8]>]>) = match access
     {
         wire::Access::ReadOnly | wire::Access::CreateOnly { .. } => (None, None, None, None, None, None, Box::new([])),

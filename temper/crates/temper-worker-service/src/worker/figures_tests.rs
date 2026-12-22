@@ -57,7 +57,10 @@ impl Story {
             smith_protocol_channel::encode_charter(&charter, &self.settings.limits.charter, &self.settings.endpoints)
                 .unwrap();
         let mut items = fixtures::one_repository();
-        items.repositories[0].remote = remote.into();
+        let root::wire::CheckoutAddress::Resolved(address) = &mut items.repositories[0].address else {
+            panic!("a resolved address in the fixture");
+        };
+        address.remote = remote.into();
         self.stand.worker.offer(root::Event::Assign { assignment, items: Ok(items) });
     }
     fn figures(&mut self, figures: Figures) -> Note {

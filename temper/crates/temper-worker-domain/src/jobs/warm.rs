@@ -142,9 +142,10 @@ pub(super) fn stage(spec: &mut wire::JobSpec, items: &wire::Workspace) -> Result
     if repository.copy {
         return Err(b"warm does not take a copy");
     }
+    let address = repository.address.as_resolved().ok_or(b"remote".as_slice())?;
     let spec = WarmSpec {
-        remote: repository.remote.clone(),
-        git: repository.git.clone(),
+        remote: address.remote.clone(),
+        git: address.git.clone(),
         identity: repository.identity,
         account: repository.account,
         head: Commit::new(ask.head),

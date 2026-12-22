@@ -48,8 +48,10 @@ fn copy_repository() -> (parts::Repository, v1::Repository) {
         parts::Repository {
             tag: TAG,
             name: NAME.into(),
-            remote: REMOTE.into(),
-            git: Some(b"/tools/git".as_slice().into()),
+            address: parts::CheckoutAddress::Resolved(parts::GitAddress {
+                remote: REMOTE.into(),
+                git: Some(b"/tools/git".as_slice().into()),
+            }),
             qualified: Some("tools/shop".into()),
             start: parts::Start::Replay { branch: COPY.into(), from: OFFER_HEAD, onto: ONTO },
             access: parts::Access::Writable {
@@ -97,8 +99,7 @@ fn plain_repository() -> (parts::Repository, v1::Repository) {
         parts::Repository {
             tag: 11,
             name: NAME.into(),
-            remote: REMOTE.into(),
-            git: None,
+            address: parts::CheckoutAddress::Resolved(parts::GitAddress { remote: REMOTE.into(), git: None }),
             qualified: None,
             start: parts::Start::Merged { branch: b"topic".as_slice().into(), heads: Box::new(HEADS) },
             access: parts::Access::ReadOnly,
@@ -136,8 +137,7 @@ fn documents() -> (parts::DocumentsItem, v1::DocumentsItem) {
         parts::DocumentsItem {
             tag: 13,
             name: NAME.into(),
-            remote: REMOTE.into(),
-            git: None,
+            address: parts::CheckoutAddress::Resolved(parts::GitAddress { remote: REMOTE.into(), git: None }),
             identity: 20,
             account: Some(21),
             reference: REFERENCE.into(),
@@ -245,6 +245,30 @@ fn plain_workspace_does_not_retain_wire_only_compatibility_flags() {
     let workspace = codec::workspace(decoded);
     assert_eq!(workspace, parts::Workspace { repositories: Box::new([plain]), ..mode_workspace() });
     assert_eq!(wire::items(&codec::items(&workspace, &v1::CEILINGS).unwrap()), wire::items(&canonical));
+}
+
+#[test]
+fn workspace_encoding_refuses_unbound_repository_and_documents_addresses() {
+    let reference = parts::CheckoutAddress::Forge {
+        forge: 1,
+        owner: b"tools".as_slice().into(),
+        repository: b"shop".as_slice().into(),
+    };
+    let (mut repository, _) = copy_repository();
+    repository.address = reference.clone();
+    let (mut documents, _) = documents();
+    documents.address = reference;
+    let mut workspace = parts::Workspace { repositories: Box::new([repository]), ..mode_workspace() };
+    let repository = codec::items(&workspace, &v1::CEILINGS);
+    workspace.repositories = Box::new([]);
+    workspace.documents = Some(documents);
+    assert_eq!(
+        (repository, codec::items(&workspace, &v1::CEILINGS)),
+        (
+            Err(v1::paths::REPOSITORY_REMOTE.problem(skein_codec::Reason::Malformed)),
+            Err(v1::paths::DOCUMENTS_ITEM_REMOTE.problem(skein_codec::Reason::Malformed)),
+        )
+    );
 }
 
 #[test]

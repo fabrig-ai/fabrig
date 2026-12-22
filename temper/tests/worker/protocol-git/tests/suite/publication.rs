@@ -56,6 +56,7 @@ fn through_worker_wire(event: temper_worker_domain::Event) -> temper_worker_doma
     };
     let Event::AssignJob { mut job, items: Ok(items), spec: Ok(spec) } = event else { panic!("publish assignment") };
     let [item] = items.repositories.as_ref() else { panic!("one repository") };
+    let address = item.address.as_resolved().expect("resolved publishing checkout address");
     let (Start::Commit { commit }, Access::CreateOnly { branch }) = (&item.start, &item.access) else {
         panic!("pinned base and one absent destination")
     };
@@ -65,8 +66,8 @@ fn through_worker_wire(event: temper_worker_domain::Event) -> temper_worker_doma
         .push(v1::Repository {
             tag: item.tag,
             name: item.name.clone(),
-            remote: item.remote.clone(),
-            git: item.git.clone(),
+            remote: address.remote.clone(),
+            git: address.git.clone(),
             start: v1::Start::Commit(v1::Commit { commit: *commit }),
             access: v1::Access::CreateOnly(v1::Branch { branch: branch.clone() }),
             identity: item.identity,

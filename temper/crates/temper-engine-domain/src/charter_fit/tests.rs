@@ -1,4 +1,4 @@
-use super::{Bindings, ContextRoutes, EndpointSize, fit, size::measure};
+use super::{Bindings, ContextRoutes, EndpointRef, EndpointSize, ModelRoutes, fit, size::measure};
 use jig_domain_link::{Form, Grant, Scheme};
 use skein_lib::{Duration, List, len_u64};
 use smith_charter::v5::CEILINGS;
@@ -24,17 +24,29 @@ fn measured_width_matches_the_smith_encoder() {
         form: Form::Credential(Scheme::Bearer),
         valid: Duration::from_secs(60),
     }];
+    let mut run = temper_engine_step_kit::assignment::held_assignment().run;
+    let mut carried = run.policy.model.clone();
+    carried.endpoint = CARRIED;
+    carried.dialect = CARRIED_DIALECT;
+    carried.name = b"gpt-6.1-terra".as_slice().into();
+    run.policy.alternatives = Box::new([carried]);
+    run.sources = Box::new([None, Some(CARRIED_ACCOUNT)]);
+    let routes = bindings.context_routes.select(&run, &grants);
     let mut over = rich();
     let brief = &mut over.brief.sections[0].text;
     *brief = "Review café.\n".repeat(150).into_bytes().into_boxed_slice();
     let full = brief.len();
-    let cut = fit(over, &grants, &bindings, 1_024).expect("fixed part and cut brief fit");
+    let cut = fit(over, &routes, &bindings, 1_024).expect("fixed part and cut brief fit");
     let kept = &cut.brief.sections[0].text;
     assert!(kept.len() < full && kept.ends_with(b" bytes; whole: the task's activity]\n"));
-    let cases: [(&str, Charter, &[u32]); 3] =
-        [("rich", rich(), &[DISPLAY_REFERENCE]), ("small", small(), &[]), ("cut", cut, &[DISPLAY_REFERENCE])];
-    for (name, mut charter, references) in cases {
-        let measured = measure(&charter, &grants, &bindings).expect("bounded charter");
+    let none = ModelRoutes::empty();
+    let cases: [(&str, Charter, &ModelRoutes, &[u32]); 3] = [
+        ("rich", rich(), &routes, &[DISPLAY_REFERENCE]),
+        ("small", small(), &none, &[]),
+        ("cut", cut, &routes, &[DISPLAY_REFERENCE]),
+    ];
+    for (name, mut charter, routes, references) in cases {
+        let measured = measure(&charter, routes, &bindings).expect("bounded charter");
         // Only the encoder's input gets the resolved display reference.
         for (llm, reference) in charter.models.iter_mut().zip(references) {
             llm.context_reference = Some(*reference);
@@ -53,7 +65,10 @@ fn endpoints() -> (Bindings, Endpoints) {
         entries.push(WireEndpoint { number, dialect, name: name.into() }).unwrap();
         sizes.push(EndpointSize { number, dialect, name_bytes: name.len().try_into().unwrap() }).unwrap();
     }
-    let context_routes = ContextRoutes { openai_responses: Some(CARRIED), ..ContextRoutes::NONE };
+    let context_routes = ContextRoutes {
+        openai_responses: Some(EndpointRef { number: CARRIED, dialect: CARRIED_DIALECT }),
+        ..ContextRoutes::NONE
+    };
     (Bindings { endpoints: sizes.into_boxed(), context_routes }, Endpoints::new(entries))
 }
 

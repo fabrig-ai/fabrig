@@ -141,10 +141,12 @@ pub fn one_repository() -> wire::Workspace {
             qualified: None,
             admit: false,
             save: None,
-            git: None,
             tag: (1_u64 << 32) | 3,
             name: b"app".as_slice().into(),
-            remote: b"https://forge.example/acme/app.git".as_slice().into(),
+            address: wire::CheckoutAddress::Resolved(wire::GitAddress {
+                remote: b"https://forge.example/acme/app.git".as_slice().into(),
+                git: None,
+            }),
             start: wire::Start::Base { branch: b"main".as_slice().into() },
             access: wire::Access::Writable {
                 offer: None,

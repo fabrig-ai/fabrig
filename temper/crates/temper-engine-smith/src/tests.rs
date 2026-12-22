@@ -29,6 +29,7 @@ fn decided(tool: &[u8], json: &[u8]) -> Result<engine::Call, Problem> {
 
 pub(super) fn assignment() -> engine::Assignment {
     engine::Assignment {
+        model_routes: engine::charter_fit::ModelRoutes::empty(),
         requester: tasks::Party::Person(1),
         confined: false,
         in_work: false,

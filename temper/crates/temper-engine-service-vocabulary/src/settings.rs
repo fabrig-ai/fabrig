@@ -179,7 +179,7 @@ pub fn charter_endpoints(engine: &jig_protocol_config::Engine) -> smith_protocol
     smith_protocol_translate::Endpoints::new(entries)
 }
 
-/// Project the checked bindings used to measure a charter, without keeping any names or addresses.
+/// Project endpoint sizes and numeric display-route facts for the domain.
 #[must_use]
 pub fn charter_bindings(engine: &jig_protocol_config::Engine) -> temper_engine_domain::charter_fit::Bindings {
     use temper_engine_domain::charter_fit::{Bindings, EndpointSize};

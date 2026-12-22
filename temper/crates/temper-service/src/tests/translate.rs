@@ -100,12 +100,192 @@ fn each_repository_takes_its_forges_git_program() {
         assert_eq!(repository.git.as_deref(), program, "forge {number}");
         assert_eq!(repository.remote.as_ref(), b"https://forge.example/acme/shop.git");
         let workspace = translate::workspace(Some(&items));
-        assert_eq!(workspace.repositories[0].git.as_deref(), program, "worker's forge {number}");
+        assert_eq!(
+            workspace.repositories[0].address.as_resolved().unwrap().git.as_deref(),
+            program,
+            "worker's forge {number}"
+        );
     }
 }
 fn branch() -> wire::Branch {
     wire::Branch { branch: b"main".as_slice().into() }
 }
+const CHECKOUT_FORGEJO: u16 = 2;
+const CHECKOUT_INSTALLATION: u64 = 41;
+const CHECKOUT_SIDE_REMOTE: &[u8] = b"https://other.example/git/ops/side.git";
+const CHECKOUT_DOCUMENTS_REF: &[u8] = b"refs/temper/documents/7";
+const CHECKOUT_DOCUMENTS_DESTINATION: &[u8] = b"refs/temper/documents/8";
+
+fn expected_checkout_items(home_remote: &[u8], program: &[u8], home_tag: u64, side_tag: u64) -> wire::Items {
+    let home_record = wire::Repository {
+        name: b"shop".as_slice().into(),
+        remote: home_remote.into(),
+        git: Some(program.into()),
+        tag: home_tag,
+        start: wire::Start::Base(branch()),
+        access: wire::Access::ReadOnly,
+        identity: 1,
+        account: Some(CHECKOUT_INSTALLATION),
+        save: None,
+        admit: false,
+        copy: false,
+    };
+    let side_record = wire::Repository {
+        name: b"side".as_slice().into(),
+        remote: CHECKOUT_SIDE_REMOTE.into(),
+        git: None,
+        tag: side_tag,
+        identity: 2,
+        account: None,
+        ..home_record.clone()
+    };
+    wire::Items {
+        repositories: List::from_boxed(Box::new([home_record, side_record])),
+        documents: Some(wire::DocumentsItem {
+            name: b"documents".as_slice().into(),
+            remote: home_remote.into(),
+            git: Some(program.into()),
+            tag: home_tag,
+            identity: 1,
+            account: Some(CHECKOUT_INSTALLATION),
+            reference: CHECKOUT_DOCUMENTS_REF.into(),
+            start: Some([5; 32]),
+            writable: true,
+            destination: Some(CHECKOUT_DOCUMENTS_DESTINATION.into()),
+        }),
+        files: None,
+        confined: false,
+        rerun: Some(3),
+        hook_timeout_max_seconds: 900,
+        read_goals: false,
+        read_offer_wake: false,
+        offer_answers: false,
+        check_offer_way: false,
+    }
+}
+
+fn checkout_workspace() -> root::ForgeWorkspace {
+    let mut home = fixtures::repository(7, b"Acme", b"shop");
+    home.push = None;
+    home.save = None;
+    let mut side = fixtures::repository(8, b"ops", b"side");
+    side.provider.forge = CHECKOUT_FORGEJO;
+    side.tag = temper_engine_domain_forge::tag(CHECKOUT_FORGEJO, 8);
+    side.identity = 2;
+    side.push = None;
+    side.save = None;
+    root::ForgeWorkspace {
+        documents: Some(Box::new(root::DocumentsItem {
+            name: b"documents".as_slice().into(),
+            tag: home.tag,
+            provider: home.provider,
+            owner: home.owner.clone(),
+            repository: home.name.clone(),
+            identity: home.identity,
+            reference: CHECKOUT_DOCUMENTS_REF.into(),
+            start: Some([5; 32]),
+            writable: true,
+            destination: Some(CHECKOUT_DOCUMENTS_DESTINATION.into()),
+        })),
+        repositories: Box::new([home, side]),
+        rerun: Some(3),
+        hook_timeout_max_seconds: 900,
+        files: None,
+    }
+}
+
+#[test]
+fn a_run_binds_its_checkout_addresses_to_the_live_forges_without_changing_items_bytes() {
+    use jig_domain_host::LinkDown;
+    use jig_protocol_engine_workers::Event;
+    use skein_lib::{Time, Token};
+    use temper_worker_domain::wire::{CheckoutAddress, GitAddress};
+
+    const GITHUB: u16 = 1;
+    let settings = fixtures::engine();
+    let encoding = fixtures::encoding(&settings);
+    let identity = fixtures::configured_engine().identities.into_iter().next().unwrap();
+    let mut values = fixtures::values_with_identity(identity.number, b"test-credential");
+    values.tokens = crate::forge::tokens::Tokens::new(&settings);
+    values.tokens.keep(&identity, 1);
+    values
+        .tokens
+        .forges
+        .get_mut(&GITHUB)
+        .unwrap()
+        .made
+        .push((b"acme".as_slice().into(), CHECKOUT_INSTALLATION))
+        .unwrap();
+
+    let mut github = fixtures::forges().into_iter().next().unwrap();
+    github.kind = crate::settings::Kind::GitHub;
+    let mut forgejo = fixtures::forges().into_iter().next().unwrap();
+    forgejo.number = CHECKOUT_FORGEJO;
+    forgejo.git = b"https://other.example/git".as_slice().into();
+    let mut forges = fixtures::forge_table(&[github, forgejo]);
+
+    let input = checkout_workspace();
+    let [home, side] = input.repositories.as_ref() else { panic!("two fixture repositories") };
+    for (base, program, home_remote) in [
+        (
+            b"https://forge.example".as_slice(),
+            b"/tools/git".as_slice(),
+            b"https://forge.example/Acme/shop.git".as_slice(),
+        ),
+        (
+            b"https://moved.example/git".as_slice(),
+            b"/other/git".as_slice(),
+            b"https://moved.example/git/Acme/shop.git".as_slice(),
+        ),
+    ] {
+        let github = forges.get_mut(GITHUB).unwrap();
+        github.git = base.into();
+        github.git_program = Some(program.into());
+        let mut run = fixtures::assignment_with(home.clone());
+        run.run.policy.resume = false;
+        run.workspace = input.clone();
+        let Event::Down { down: LinkDown::Assign { assignment }, parts, .. } = crate::assignment::down(
+            run,
+            &forges,
+            &encoding,
+            fixtures::assignment_limits(&settings),
+            &values,
+            Token::new(43),
+            Time::ZERO,
+        )
+        .unwrap() else {
+            panic!("a run assignment")
+        };
+        let [part] = parts.as_ref() else { panic!("one workspace part") };
+        assert_eq!(assignment.assignment.workspace.as_ref().unwrap().items, part.token);
+
+        let expected = expected_checkout_items(home_remote, program, home.tag, side.tag);
+        assert_eq!(part.bytes, expected.encode(&encoding.limits).unwrap(), "workspace item bytes for {base:?}");
+
+        let worker = crate::worker_route::items(&assignment, &parts, &encoding.limits).unwrap();
+        let [home, side] = worker.repositories.as_ref() else { panic!("two repositories") };
+        let documents = worker.documents.unwrap();
+        let resolved = CheckoutAddress::Resolved(GitAddress { remote: home_remote.into(), git: Some(program.into()) });
+        assert_eq!(home.address, resolved);
+        assert_eq!(home.qualified.as_deref(), Some("Acme/shop"));
+        assert_eq!(
+            (home.name.as_ref(), home.identity, home.account),
+            (b"shop".as_slice(), 1, Some(CHECKOUT_INSTALLATION))
+        );
+        assert_eq!(
+            side.address,
+            CheckoutAddress::Resolved(GitAddress { remote: CHECKOUT_SIDE_REMOTE.into(), git: None })
+        );
+        assert_eq!(side.qualified.as_deref(), Some("ops/side"));
+        assert_eq!((side.name.as_ref(), side.identity, side.account), (b"side".as_slice(), 2, None));
+        assert_eq!(documents.address, resolved);
+        assert_eq!(
+            (documents.name.as_ref(), documents.identity, documents.account),
+            (b"documents".as_slice(), 1, Some(CHECKOUT_INSTALLATION)),
+        );
+    }
+}
+
 #[test]
 fn each_workspace_start_reaches_its_items() {
     let limits = fixtures::wire_limits();
@@ -459,7 +639,7 @@ fn documents_assignment_reaches_the_worker_with_every_member() {
     use jig_domain_host::LinkDown;
     use jig_protocol_engine_workers::Event;
     use skein_lib::{Time, Token};
-    use temper_worker_domain::wire::DocumentsItem;
+    use temper_worker_domain::wire::{CheckoutAddress, DocumentsItem, GitAddress};
 
     let settings = fixtures::engine();
     let encoding = fixtures::encoding(&settings);
@@ -513,8 +693,10 @@ fn documents_assignment_reaches_the_worker_with_every_member() {
                 destination: None,
                 tag: home.tag,
                 name: b"documents-2".as_slice().into(),
-                remote: b"https://forge.example/acme/shop.git".as_slice().into(),
-                git: Some(b"project-git".as_slice().into()),
+                address: CheckoutAddress::Resolved(GitAddress {
+                    remote: b"https://forge.example/acme/shop.git".as_slice().into(),
+                    git: Some(b"project-git".as_slice().into()),
+                }),
                 identity: identity.number,
                 account: Some(41),
                 reference: reference.into(),

@@ -1,38 +1,57 @@
 //! Project forge checkout choices into the worker's workspace vocabulary.
 
-use crate::{ForgeRepository, ForgeStart};
-use alloc::boxed::Box;
-use temper_domain_parts::{Access, Repository, Start, Target, Workspace};
+#[cfg(test)]
+mod tests;
 
-/// Bind an already resolved locator to the engine's checkout and lease choices.
-/// A publication start must describe only its pinned base and create target.
-#[must_use]
-pub fn repository(
-    source: &ForgeRepository,
-    resume: bool,
-    remote: Box<[u8]>,
-    git: Option<Box<[u8]>>,
-    account: Option<u64>,
-    qualified: Option<Box<str>>,
-) -> Option<Repository> {
-    let (access, admit) = access(source)?;
+use crate::{ForgeRepository, ForgeStart};
+use temper_domain_parts::{Access, CheckoutAddress, DocumentsItem, Repository, Start, Target, Workspace};
+
+/// Project the checkout and lease without a forge configuration. If access
+/// is invalid, keep the address so the sender can check it before refusing access.
+pub fn repository(source: &ForgeRepository, resume: bool) -> Result<Repository, CheckoutAddress> {
+    let address = CheckoutAddress::Forge {
+        forge: source.provider.forge,
+        owner: source.owner.clone(),
+        repository: source.name.clone(),
+    };
+    let Some((access, admit)) = access(source) else { return Err(address) };
     let copy = source.copy.is_some();
-    Some(Repository {
+    Ok(Repository {
         copy,
         admit,
         save: if resume || copy { source.save.clone() } else { None },
         tag: source.tag,
         name: source.name.clone(),
-        qualified,
-        remote,
-        git,
+        address,
+        qualified: None,
         start: start(&source.start),
         access,
         identity: source.identity,
-        account,
+        account: None,
     })
 }
 
+/// The documents directory names the checkout locally, not on the forge.
+#[must_use]
+pub fn documents(source: &crate::DocumentsItem) -> DocumentsItem {
+    DocumentsItem {
+        tag: source.tag,
+        name: source.name.clone(),
+        address: CheckoutAddress::Forge {
+            forge: source.provider.forge,
+            owner: source.owner.clone(),
+            repository: source.repository.clone(),
+        },
+        identity: source.identity,
+        account: None,
+        reference: source.reference.clone(),
+        destination: source.destination.clone(),
+        start: source.start,
+        writable: source.writable,
+    }
+}
+
+// A publication start describes only its pinned base and create target.
 fn access(source: &ForgeRepository) -> Option<(Access, bool)> {
     if let ForgeStart::PublishWays { branch, .. } = &source.start {
         if source.copy.is_some()

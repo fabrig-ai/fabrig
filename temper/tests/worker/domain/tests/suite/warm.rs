@@ -371,7 +371,10 @@ fn warm_checkout_refusals_are_unprepared_jobs() {
         let mut event = assignment(JOB_SECONDS);
         let Event::AssignJob { job, items: Ok(items), .. } = &mut event else { panic!("valid fixture") };
         job.run = incoming;
-        items.repositories[0].remote = remote.into();
+        let wire::CheckoutAddress::Resolved(address) = &mut items.repositories[0].address else {
+            panic!("a resolved address in the fixture");
+        };
+        address.remote = remote.into();
         world.event(event);
         let note = world.note_for(remote, from);
         assert_eq!(note.outcome, warm::Outcome::Failed { detail: detail.into() });
@@ -424,8 +427,10 @@ fn warm_invalid_assignments_never_touch_the_checkout() {
                 items.documents = Some(wire::DocumentsItem {
                     tag: 1,
                     name: b"documents".as_slice().into(),
-                    remote: b"org/documents".as_slice().into(),
-                    git: None,
+                    address: wire::CheckoutAddress::Resolved(wire::GitAddress {
+                        remote: b"org/documents".as_slice().into(),
+                        git: None,
+                    }),
                     identity: 7,
                     account: None,
                     reference: b"refs/heads/main".as_slice().into(),

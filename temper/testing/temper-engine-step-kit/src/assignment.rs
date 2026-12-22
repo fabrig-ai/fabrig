@@ -9,6 +9,7 @@ use temper_engine_domain_boundary::{Assignment, BriefBody, BriefKind, BriefSecti
 #[must_use]
 pub fn held_assignment() -> Assignment {
     Assignment {
+        model_routes: temper_engine_domain_boundary::ModelRoutes::empty(),
         requester: jig_domain_tasks::Party::Person(1),
         confined: false,
         in_work: false,
