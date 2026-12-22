@@ -129,16 +129,45 @@ fn assignment_with_identity() -> temper_engine_domain::Assignment {
     assignment.transcript = Box::new([b"turn".as_slice().into()]);
     assignment
 }
+
+const CHECKOUT_FORGE: u16 = 2;
+const CHECKOUT_PROGRAM: &[u8] = b"/tools/checkout-git";
+const SHOP_REMOTE: &[u8] = b"https://checkout.example/git/acme/shop.git";
+const NOTES_REMOTE: &[u8] = b"https://checkout.example/git/acme/notes.git";
+const DOCUMENTS_REF: &[u8] = b"refs/temper/documents/7";
+
+const WORKER_ENDPOINT: u32 = 41;
+const RESPONSES: u32 = 3;
+const MODEL_WINDOW: u32 = 1_048_576;
+const DISPLAY_TOKENS: u32 = 475_000;
+
 #[test]
 fn an_assignment_carries_its_items_encoded_charter_and_identity_value() {
-    let settings = fixtures::engine();
+    use temper_worker_service::worker_route;
+
+    let (settings, mut assignment) = routed_assignment();
     let encoding = fixtures::encoding(&settings);
-    let mut assignment = assignment_with_identity();
-    assignment.confined = true;
+    let forges = checkout_forges(&mut assignment);
+
+    // Jig supplies the unchanged charter fields; the expected name and display count are fixture literals.
+    let mut expected = root::charter::build(&assignment);
+    expected.llm.endpoint = smith_domain_run::charter::Endpoint(WORKER_ENDPOINT);
+    expected.llm.dialect = RESPONSES;
+    let name = jig_protocol_charter::EndpointName {
+        number: WORKER_ENDPOINT,
+        dialect: RESPONSES,
+        name: b"openai".as_slice().into(),
+    };
+    let mut expected =
+        decoded_charter(&jig_protocol_charter::encode(expected, &[name], &smith_charter::CEILINGS).unwrap());
+    expected.main.context_reference = Some(DISPLAY_TOKENS);
+    let charter_bytes = expected.encode(&smith_charter::CEILINGS).unwrap();
+    let items_bytes = bound_items().encode(&encoding.limits).unwrap();
+
     let values = fixtures::values_with_identity(1, b"forge-token-1234");
     let event = crate::assignment::down(
         assignment,
-        &fixtures::forge_table(&fixtures::forges()),
+        &forges,
         &encoding,
         fixtures::assignment_limits(&settings),
         &values,
@@ -148,7 +177,7 @@ fn an_assignment_carries_its_items_encoded_charter_and_identity_value() {
     .unwrap();
     let jig_protocol_engine_workers::Event::Down {
         channel,
-        down: jig_domain_host::LinkDown::Assign { assignment },
+        down: host::LinkDown::Assign { assignment },
         parts,
         values,
     } = event
@@ -156,28 +185,181 @@ fn an_assignment_carries_its_items_encoded_charter_and_identity_value() {
         panic!("assignment event")
     };
     assert_eq!(channel, Token::new(8));
-    assert_eq!(assignment.assignment.run, Token::new(7));
-    assert_eq!(assignment.assignment.attempt, Token::new(2));
-    assert_eq!(
-        assignment.assignment.identity,
-        [118, 213, 170, 119, 186, 221, 240, 223, 121, 163, 222, 185, 198, 157, 28, 125]
-    );
-    assert!(assignment.assignment.save);
-    let workspace = assignment.assignment.workspace.unwrap();
+    let run = &assignment.assignment;
+    assert_eq!((run.run, run.attempt), (Token::new(7), Token::new(2)));
+    assert_eq!(run.identity, [118, 213, 170, 119, 186, 221, 240, 223, 121, 163, 222, 185, 198, 157, 28, 125]);
+    assert!(run.save);
+    let workspace = run.workspace.as_ref().expect("assigned workspace");
     assert_eq!(workspace.workstream, 7);
-    assert_eq!(workspace.items, parts[0].token);
-    let items =
-        temper_protocol_worker_wire::v1::Items::decode(&encoding.limits, &mut skein_lib::Reader::new(&parts[0].bytes))
-            .unwrap();
+    let [part] = parts.as_ref() else { panic!("one workspace part") };
+    assert_eq!(workspace.items, part.token);
+    assert_eq!(run.charter, charter_bytes, "Smith charter bytes");
+    assert_eq!(part.bytes, items_bytes, "Items part bytes");
+
+    let items = worker_route::items(&assignment, &parts, &encoding.limits).expect("worker reads Items");
     assert!(items.confined);
-    assert_eq!(items.repositories.get(0).unwrap().remote.as_ref(), b"https://forge.example/acme/shop.git");
-    let charter = decoded_charter(&assignment.assignment.charter);
-    assert!(charter.resume);
-    let Some(GrantValue::Application { secret }) = &values[0] else { panic!("an application value") };
+    let [shop] = items.repositories.as_ref() else { panic!("one checkout") };
+    let documents = items.documents.expect("documents checkout");
+    assert_eq!(documents.name.as_ref(), b"documents");
+    for (address, remote) in [(&shop.address, SHOP_REMOTE), (&documents.address, NOTES_REMOTE)] {
+        let address = address.as_resolved().expect("worker gets a resolved checkout");
+        assert_eq!((address.remote.as_ref(), address.git.as_deref()), (remote, Some(CHECKOUT_PROGRAM)));
+    }
+
+    assert_worker_model(assignment);
+
+    let [Some(GrantValue::Application { secret }), None] = values.as_ref() else { panic!("only the fake forge value") };
     let value = fixtures::decoded_identity(secret);
     let temper_protocol_worker_wire::v1::Kind::Forgejo(token) = &value.kind else { panic!("Forgejo identity") };
     assert_eq!(token.token.expose(), b"forge-token-1234");
 }
+
+fn routed_assignment() -> (crate::settings::Engine, root::Assignment) {
+    use jig_domain_link::Scheme;
+
+    const ENGINE_ENDPOINT: u32 = 17;
+    const MODEL_ACCOUNT: u32 = 2;
+
+    let mut settings = fixtures::engine();
+    settings.jig.llm.endpoints = Box::new([settings.jig.llm.endpoints[0].clone(), responses_endpoint(ENGINE_ENDPOINT)]);
+    let mut assignment = assignment_with_identity();
+    assignment.confined = true;
+    assignment.run.policy.instructions = b"Inspect the bound assignment.".as_slice().into();
+    let model = &mut assignment.run.policy.model;
+    model.endpoint = ENGINE_ENDPOINT;
+    model.dialect = RESPONSES;
+    model.name = b"gpt-6.1-terra".as_slice().into();
+    model.window = MODEL_WINDOW;
+    assignment.run.policy.alternatives = Box::new([]);
+    assignment.run.sources = Box::new([Some(MODEL_ACCOUNT)]);
+    assignment.run.accounts[0].account = MODEL_ACCOUNT;
+    assignment.run.accounts[0].source = MODEL_ACCOUNT;
+    let [identity] = assignment.grants.as_ref() else { panic!("fixture identity grant") };
+    assignment.grants =
+        Box::new([*identity, Grant { account: MODEL_ACCOUNT, form: Form::Credential(Scheme::Bearer), ..*identity }]);
+    assignment.model_routes =
+        crate::settings::charter_bindings(&settings.jig).context_routes.select(&assignment.run, &assignment.grants);
+    (settings, assignment)
+}
+
+fn responses_endpoint(number: u32) -> jig_protocol_config::Endpoint {
+    for provider in crate::stock::providers() {
+        for mut endpoint in provider.endpoints {
+            if endpoint.name.as_ref() == b"openai" {
+                endpoint.number = number;
+                return endpoint;
+            }
+        }
+    }
+    panic!("stock Responses route");
+}
+
+fn checkout_forges(assignment: &mut root::Assignment) -> crate::forges::Forges {
+    let default_forge = fixtures::forges().into_iter().next().unwrap();
+    let mut checkout = default_forge.clone();
+    checkout.number = CHECKOUT_FORGE;
+    checkout.git = b"https://checkout.example/git".as_slice().into();
+    checkout.git_program = Some(CHECKOUT_PROGRAM.into());
+    let [shop] = assignment.workspace.repositories.as_mut() else { panic!("fixture repository") };
+    shop.provider.forge = CHECKOUT_FORGE;
+    shop.tag = temper_engine_domain_forge::tag(CHECKOUT_FORGE, 7);
+    assignment.workspace.documents = Some(Box::new(root::DocumentsItem {
+        tag: temper_engine_domain_forge::tag(CHECKOUT_FORGE, 9),
+        name: b"documents".as_slice().into(),
+        provider: skein_forge::api::Repository { forge: CHECKOUT_FORGE, repository: 9 },
+        owner: b"acme".as_slice().into(),
+        repository: b"notes".as_slice().into(),
+        identity: 1,
+        reference: DOCUMENTS_REF.into(),
+        start: Some([5; 32]),
+        writable: false,
+        destination: None,
+    }));
+    fixtures::forge_table(&[default_forge, checkout])
+}
+
+fn assert_worker_model(assignment: host::Assignment) {
+    use skein_lib::List;
+
+    let mut agent = fixtures::agent();
+    agent.endpoints =
+        smith_protocol_channel::Endpoints::new(List::from_boxed(Box::new([smith_protocol_channel::Endpoint {
+            number: WORKER_ENDPOINT,
+            dialect: RESPONSES,
+            name: b"openai".as_slice().into(),
+        }])));
+    agent.bounds.endpoints[0].endpoint = WORKER_ENDPOINT;
+    agent.bounds.endpoints[0].window = MODEL_WINDOW;
+    let host::Assignment { assignment: run, tell_parts, parts, answered, messages, .. } = assignment;
+    let start = host::Start {
+        tell_parts,
+        parts,
+        live: run.live,
+        workspace: None,
+        charter: run.charter,
+        activation: run.attempt.raw(),
+        identity: run.identity,
+        // The assignment fixture's turn is only a placeholder for resumption.
+        turns: Box::new([]),
+        answered,
+        messages,
+        grants: run.grants,
+    };
+    let start =
+        temper_worker_service::worker_route::decode(run.run, start, &agent).expect("worker reads Smith charter");
+    let charter = start.charter.value();
+    assert!(charter.resume);
+    assert_eq!((charter.llm.endpoint.0, charter.llm.dialect), (WORKER_ENDPOINT, RESPONSES));
+    assert_eq!(charter.llm.context_reference, Some(DISPLAY_TOKENS));
+}
+
+fn bound_items() -> temper_protocol_worker_wire::v1::Items {
+    use temper_protocol_worker_wire::v1 as wire;
+
+    wire::Items {
+        confined: true,
+        rerun: None,
+        hook_timeout_max_seconds: 3_600,
+        repositories: skein_lib::List::from_boxed(Box::new([wire::Repository {
+            name: b"shop".as_slice().into(),
+            remote: SHOP_REMOTE.into(),
+            git: Some(CHECKOUT_PROGRAM.into()),
+            tag: temper_engine_domain_forge::tag(CHECKOUT_FORGE, 7),
+            start: wire::Start::Base(wire::Branch { branch: b"main".as_slice().into() }),
+            access: wire::Access::Writable(wire::Writable {
+                push: b"temper/task-7".as_slice().into(),
+                expected: None,
+                landing: None,
+                delivered: None,
+                pin: None,
+                offer: None,
+            }),
+            identity: 1,
+            account: None,
+            save: Some(b"temper/7/s7".as_slice().into()),
+            admit: true,
+            copy: false,
+        }])),
+        documents: Some(wire::DocumentsItem {
+            name: b"documents".as_slice().into(),
+            remote: NOTES_REMOTE.into(),
+            git: Some(CHECKOUT_PROGRAM.into()),
+            tag: temper_engine_domain_forge::tag(CHECKOUT_FORGE, 9),
+            identity: 1,
+            account: None,
+            reference: DOCUMENTS_REF.into(),
+            start: Some([5; 32]),
+            writable: false,
+            destination: None,
+        }),
+        files: None,
+        read_goals: false,
+        read_offer_wake: false,
+        offer_answers: false,
+        check_offer_way: false,
+    }
+}
+
 #[test]
 #[expect(clippy::disallowed_methods, reason = "ordinary tests assemble byte fixtures and inspect text")]
 fn a_fresh_start_whose_tail_reaches_the_turns_headers_still_encodes() {
