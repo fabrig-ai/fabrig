@@ -115,9 +115,8 @@ pub fn run(seed: u64, case: Case) -> Result<(), String> {
                 admit: true,
                 tag: 42,
                 name: b"work".as_slice().into(),
-                remote: REMOTE.into(),
+                address: wire::CheckoutAddress::Resolved(wire::GitAddress { remote: REMOTE.into(), git: None }),
                 save: None,
-                git: None,
                 start: wire::Start::Commit { commit: expected.raw() },
                 access: wire::Access::Writable {
                     offer: None,

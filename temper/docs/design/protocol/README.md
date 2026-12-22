@@ -23,10 +23,10 @@ and [a repository's `.temper/`](temper-dir/README.md).
   forge kit) and the setup host, the git component, its parts on jig's
   channel, its families in jig's store, its git identities, its host
   tools, and the clients' listener with its wire.
-- **Generated records.** Channel, store and client records come from
-  schemas. One adapter above the worker record codec maps the workspace
-  and terminal reports to and from the shared domain vocabulary; the
-  services select parts, check bounds and handle bytes.
+- **Generated records.** Schemas define channel, store and client records.
+  One adapter maps shared worker parts. Services select and bound parts
+  and handle bytes. On send the engine binds checkout references from
+  its live forge table; only resolved Git addresses cross.
 - **A shape from the document alone:** standalone (engine and worker in
   one process, joined as `workers`), engine alone, or worker alone
   dialling on loopback. A cluster on one machine is a test shape.

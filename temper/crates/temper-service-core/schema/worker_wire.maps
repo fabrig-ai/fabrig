@@ -13,7 +13,7 @@ record Writable
 record Prefixes { branches slice }
 enum Access = parts::Access
 record Repository by hand
-record DocumentsItem = parts::DocumentsItem
+record DocumentsItem by hand
 record WaitingFile = parts::WaitingFile
 record HandBounds = parts::HandBounds
 record FilesItem = parts::FilesItem { waiting slice }

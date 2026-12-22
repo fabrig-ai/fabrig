@@ -70,8 +70,9 @@ landing that touches a repository. Part of
 
 - **The checkout domain** (`temper-worker-domain-checkout`) names the
   operations and their terminals ([the domains' map](../../domain/README.md)).
-- **The engine** makes each repository's remote and git identity, which
-  reach the worker as workspace items and grants.
+- **The engine's protocol layer** binds each checkout's remote and
+  optional Git program for its workspace item. The Git identity's value
+  reaches the worker separately, in a grant.
 - **skein's io** runs the processes and file operations.
 - **Configuration** names the worker's git and limits
   ([its map](../configuration/README.md)).

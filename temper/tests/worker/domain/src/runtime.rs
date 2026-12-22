@@ -565,10 +565,12 @@ impl World {
             qualified: None,
             admit: false,
             save: Some(Box::from(&b"saved"[..])),
-            git: None,
             tag: 19,
             name: Box::from(&b"app"[..]),
-            remote: Box::from(&b"org/app"[..]),
+            address: wire::CheckoutAddress::Resolved(wire::GitAddress {
+                remote: Box::from(&b"org/app"[..]),
+                git: None,
+            }),
             identity: 0,
             account: None,
             start: if self.settings.merging {

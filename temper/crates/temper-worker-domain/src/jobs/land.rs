@@ -95,11 +95,12 @@ pub(super) fn admit(spec: &mut wire::JobSpec, items: &wire::Workspace, limits: &
             return Err(b"land member");
         }
     }
+    let address = repository.address.as_resolved().ok_or(b"remote".as_slice())?;
     Ok(Job {
         request: ask,
         repository: repository.name.clone(),
-        git: repository.git.clone(),
-        remote: repository.remote.clone(),
+        git: address.git.clone(),
+        remote: address.remote.clone(),
         identity: repository.identity,
         account: repository.account,
         active: None,

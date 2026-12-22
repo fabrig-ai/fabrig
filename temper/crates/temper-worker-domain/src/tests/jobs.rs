@@ -353,6 +353,29 @@ fn refuses_assignment(job_kind: JobKind, decoded: bool, prefixes: bool, why: &[u
 }
 
 #[test]
+fn a_job_with_an_unbound_repository_is_refused_before_preparation() {
+    let mut h = harness(false);
+    let mut assign = assignment(true, false);
+    let Event::AssignJob { items: Ok(items), .. } = &mut assign else { panic!("a job with decoded items") };
+    items.repositories[0].address = wire::CheckoutAddress::Forge {
+        forge: 1,
+        owner: b"acme".as_slice().into(),
+        repository: b"app".as_slice().into(),
+    };
+    let rows = h.step(assign);
+    assert_eq!(
+        answer(&rows),
+        &host::JobEnding::Refused(host::JobRefusal::Invalid(host::JobInvalid::Start {
+            why: b"remote".as_slice().into(),
+        })),
+    );
+    assert_eq!(rows.len(), 1, "the refusal is the only request");
+    assert!(h.domain.job_specs.is_empty());
+    assert!(h.domain.items.is_empty());
+    assert_eq!(h.domain.workspaces(), 0);
+}
+
+#[test]
 fn a_job_whose_spec_did_not_decode_is_refused_its_start() {
     const PREPARE: JobKind = JobKind(1);
     const MERGE: JobKind = JobKind(3);

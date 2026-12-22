@@ -3,13 +3,43 @@
 use crate::FilesItem;
 use alloc::boxed::Box;
 
+/// A checkout's locator before or after the engine's protocol layer binds it.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum CheckoutAddress {
+    /// A forge's number and the repository's name there, not its local directory.
+    Forge {
+        forge: u16,
+        owner: Box<[u8]>,
+        repository: Box<[u8]>,
+    },
+    Resolved(GitAddress),
+}
+
+/// The Git operands carried on the worker channel, without credentials.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GitAddress {
+    /// The remote bytes, opaque to the checkout domain.
+    pub remote: Box<[u8]>,
+    /// The forge's Git program, or none to use the worker's own.
+    pub git: Option<Box<[u8]>>,
+}
+
+impl CheckoutAddress {
+    #[must_use]
+    pub fn as_resolved(&self) -> Option<&GitAddress> {
+        match self {
+            Self::Forge { .. } => None,
+            Self::Resolved(address) => Some(address),
+        }
+    }
+}
+
 /// A work's separate documents directory and the ref that holds its files.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DocumentsItem {
     pub tag: u64,
     pub name: Box<[u8]>,
-    pub remote: Box<[u8]>,
-    pub git: Option<Box<[u8]>>,
+    pub address: CheckoutAddress,
     pub identity: u32,
     pub account: Option<u64>,
     pub reference: Box<[u8]>,
@@ -49,11 +79,7 @@ pub struct Repository {
     pub name: Box<[u8]>,
     /// The forge's owner/name for guide reports, when the locator identifies it.
     pub qualified: Option<Box<str>>,
-    /// The forge's address of the repository, never interpreted: the
-    /// protocol layer maps it to a URL.
-    pub remote: Box<[u8]>,
-    /// The item's program, carried to checkout and never read.
-    pub git: Option<Box<[u8]>>,
+    pub address: CheckoutAddress,
     pub start: Start,
     pub access: Access,
     /// Who the worker is to the forge for this repository, to read it and to

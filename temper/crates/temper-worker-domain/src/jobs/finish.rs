@@ -59,6 +59,7 @@ pub(super) fn admit(spec: &wire::JobSpec, items: &wire::Workspace) -> Result<Fin
     {
         return Err(b"finish hook path");
     }
+    let address = repository.address.as_resolved().ok_or(b"remote".as_slice())?;
     let push = if ask.push {
         let Some(expected) = *expected else { return Err(b"finish push needs an expected head") };
         if repository.admit {
@@ -67,7 +68,7 @@ pub(super) fn admit(spec: &wire::JobSpec, items: &wire::Workspace) -> Result<Fin
         Some(Target {
             branch: push.clone(),
             expected: Commit::new(expected),
-            remote: repository.remote.clone(),
+            remote: address.remote.clone(),
             identity: repository.identity,
             account: repository.account,
         })
@@ -78,7 +79,7 @@ pub(super) fn admit(spec: &wire::JobSpec, items: &wire::Workspace) -> Result<Fin
         hook: ask.hook,
         commit: Commit::new(commit),
         repository: repository.name.clone(),
-        git: repository.git.clone(),
+        git: address.git.clone(),
         push,
         active: None,
     })

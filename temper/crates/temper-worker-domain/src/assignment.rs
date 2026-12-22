@@ -41,13 +41,14 @@ pub(crate) fn check(items: &Workspace, limits: &Limits) -> Result<(), &'static [
                 return Err(b"documents directory names a repository");
             }
         }
-        if !name(&item.remote, limits) {
+        let address = item.address.as_resolved().ok_or(b"documents remote".as_slice())?;
+        if !name(&address.remote, limits) {
             return Err(b"documents remote");
         }
         if !name(&item.reference, limits) || !checkout::documents::valid_reference(&item.reference) {
             return Err(b"documents reference");
         }
-        if let Some(program) = &item.git
+        if let Some(program) = &address.git
             && (!program.starts_with(b"/") || len(program) > u64::from(checkout::PROGRAM_BYTES) || program.contains(&0))
         {
             return Err(b"documents git");
@@ -104,10 +105,11 @@ fn repository(repository: &Repository, limits: &Limits) -> Result<(), &'static [
     if !name(&repository.name, limits) || !component(&repository.name) {
         return Err(b"repository name");
     }
-    if !name(&repository.remote, limits) {
+    let address = repository.address.as_resolved().ok_or(b"remote".as_slice())?;
+    if !name(&address.remote, limits) {
         return Err(b"remote");
     }
-    if let Some(program) = &repository.git
+    if let Some(program) = &address.git
         && (!program.starts_with(b"/") || len(program) > u64::from(checkout::PROGRAM_BYTES) || program.contains(&0))
     {
         return Err(b"repository git");

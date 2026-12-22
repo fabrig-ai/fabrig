@@ -295,18 +295,17 @@ fn repository_item(
     limits: &v1::Limits,
 ) -> Result<worker::Repository, v1::Problem> {
     let path = v1::paths::REPOSITORY_REMOTE;
-    let forge = forges.get(repository.provider.forge).ok_or(problem(path))?;
-    let remote = git_remote(&forge.git, &repository.owner, &repository.name, limits.repository_remote, path)?;
-    let qualified = worker_parts::qualified_name(&remote, &repository.name);
-    let item = worker_workspace::repository(
-        repository,
-        resume,
-        remote,
-        forge.git_program.clone(),
-        account(forge, tokens, &repository.owner),
-        qualified,
-    )
-    .ok_or(problem(v1::paths::REPOSITORY_ACCESS))?;
+    let projected = worker_workspace::repository(repository, resume);
+    // The address is checked before access, even on a row with invalid access.
+    let reference = match &projected {
+        Ok(item) => &item.address,
+        Err(reference) => reference,
+    };
+    let (address, account) = bind_checkout(reference, forges, tokens, limits.repository_remote, path)?;
+    let mut item = projected.or(Err(problem(v1::paths::REPOSITORY_ACCESS)))?;
+    item.qualified = worker_parts::qualified_name(&address.remote, &item.name);
+    item.address = worker::CheckoutAddress::Resolved(address);
+    item.account = account;
     worker_parts::check_start(&item.start, limits)?;
     Ok(item)
 }
@@ -317,21 +316,29 @@ fn documents_item(
     tokens: &crate::forge::tokens::Tokens,
     limits: &v1::Limits,
 ) -> Result<worker::DocumentsItem, v1::Problem> {
-    let path = v1::paths::DOCUMENTS_ITEM_REMOTE;
-    let forge = forges.get(item.provider.forge).ok_or(problem(path))?;
-    let remote = git_remote(&forge.git, &item.owner, &item.repository, limits.documents_item_remote, path)?;
-    Ok(worker::DocumentsItem {
-        tag: item.tag,
-        name: item.name.clone(),
-        remote,
-        git: forge.git_program.clone(),
-        identity: item.identity,
-        account: account(forge, tokens, &item.owner),
-        reference: item.reference.clone(),
-        destination: item.destination.clone(),
-        start: item.start,
-        writable: item.writable,
-    })
+    let mut item = worker_workspace::documents(item);
+    let (address, account) =
+        bind_checkout(&item.address, forges, tokens, limits.documents_item_remote, v1::paths::DOCUMENTS_ITEM_REMOTE)?;
+    item.address = worker::CheckoutAddress::Resolved(address);
+    item.account = account;
+    Ok(item)
+}
+
+fn bind_checkout(
+    reference: &worker::CheckoutAddress,
+    forges: &crate::forges::Forges,
+    tokens: &crate::forge::tokens::Tokens,
+    limit: u32,
+    path: v1::Path,
+) -> Result<(worker::GitAddress, Option<u64>), v1::Problem> {
+    match reference {
+        worker::CheckoutAddress::Forge { forge, owner, repository } => {
+            let forge = forges.get(*forge).ok_or(problem(path))?;
+            let remote = git_remote(&forge.git, owner, repository, limit, path)?;
+            Ok((worker::GitAddress { remote, git: forge.git_program.clone() }, account(forge, tokens, owner)))
+        }
+        worker::CheckoutAddress::Resolved(_) => Err(path.problem(Reason::Malformed)),
+    }
 }
 
 fn account(forge: &settings::Forge, tokens: &crate::forge::tokens::Tokens, owner: &[u8]) -> Option<u64> {
@@ -632,6 +639,26 @@ mod tests {
                 ..engine::ForgeWorkspace::default()
             };
             assert_eq!(workspace_items(&workspace, false, false, &forges, &tokens, &limits), Err(problem(path)));
+        }
+    }
+
+    #[test]
+    fn repository_addresses_are_checked_before_invalid_publication_access() {
+        use crate::tests::fixtures;
+        let forges = fixtures::forge_table(&fixtures::forges());
+        let tokens = crate::forge::tokens::Tokens::empty();
+        let limits = fixtures::wire_limits();
+        let mut repository = fixtures::repository(1, b"acme", b"home");
+        repository.start = engine::ForgeStart::PublishWays { base: [3; 32], branch: b"temper/ways".as_slice().into() };
+        // The fixture still has a save and a push, neither allowed for publication.
+        for (forge, repository_remote, path) in [
+            (99, limits.repository_remote, v1::paths::REPOSITORY_REMOTE),
+            (1, 1, v1::paths::REPOSITORY_REMOTE),
+            (1, limits.repository_remote, v1::paths::REPOSITORY_ACCESS),
+        ] {
+            repository.provider.forge = forge;
+            let limits = v1::Limits { repository_remote, ..limits };
+            assert_eq!(repository_item(&repository, false, &forges, &tokens, &limits), Err(problem(path)));
         }
     }
 

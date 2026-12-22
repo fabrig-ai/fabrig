@@ -28,4 +28,6 @@ mod workspace;
 pub use answer::{Landed, Landing, Missing, Preparation, Replayed, SavedRepository, Work};
 pub use files::{FilesItem, HandBounds, Unhand, Unhanded, WaitingFile};
 pub use push::{PushDiagnostic, PushFailure, PushReason};
-pub use workspace::{Access, DocumentsItem, Repository, SaveDestination, Start, Target, Workspace};
+pub use workspace::{
+    Access, CheckoutAddress, DocumentsItem, GitAddress, Repository, SaveDestination, Start, Target, Workspace,
+};

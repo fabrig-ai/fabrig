@@ -31,11 +31,12 @@ outputs; through it, it serves people, their agents and their forges.
   inbox from the assignment. Its charter fitter uses binding sizes, not
   endpoint names or addresses. A call's answer is the core's part with
   the forge's.
-- **Shared worker parts:** the engine's boundary chooses checkout starts,
-  access and save destinations from its forge workspace. The service
-  resolves forge references to build the shared workspace. The boundary
-  reduces shared terminal reports to engine evidence and saved-start
-  tags; those tags stay internal to the engine.
+- **Shared worker parts:** the engine's boundary projects checkout starts,
+  access and save destinations from its forge workspace, with addresses
+  named by forge, owner and repository. The sending protocol layer binds
+  those references; the worker receives resolved checkout addresses. The
+  boundary reduces shared terminal reports to engine evidence and
+  saved-start tags; those tags stay internal to the engine.
 - **Host calls decoded at the edge:** the protocol layer decodes a
   call; the root stages it under a token, checks its shape against the
   core's bounds, and the fleet admits it only from its task's live

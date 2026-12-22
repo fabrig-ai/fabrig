@@ -50,10 +50,12 @@ tested. What is open is listed in [`unbuilt.md`](unbuilt.md).
   worker takes a `Workspace` and reports `Work` and `Preparation`. The
   engine reduces the decoded reports to its own `Parts`. Both directions
   name a repository by the deployment's tag.
-- **The remote is made on the engine,** from its forge's `git` base, its
-  owner and its name, so workers need no forge configuration (section 4).
-  So is its git, where its forge has its own: the forge's git program,
-  named in each of its repositories' items; none names the worker's.
+- **Checkout addresses bind on send.** The engine domain names the forge,
+  owner and repository for each repository or documents checkout. The
+  engine's protocol layer makes the remote from that forge's `git` base
+  and fills its optional Git program from the live forge table. The wire
+  carries only that resolved pair (section 4); workers need no forge
+  configuration.
 - **The adapter handles typed records, not routing.** Each service still
   selects the named parts and applies its byte admission rules. The
   composed system world skips jig's wire round trip (section 7).
@@ -67,7 +69,7 @@ tested. What is open is listed in [`unbuilt.md`](unbuilt.md).
 ```
 engine's root      Assignment { workspace: ForgeWorkspace, confined, … }          Link::Up { up, parts: Parts }
   ▲                                                                       ▲
-engine's routing   resolves forge references; Workspace → Items          Left, Saved, Preparation → Work, Preparation → Parts
+engine's routing   binds checkout references; Workspace → Items          Left, Saved, Preparation → Work, Preparation → Parts
   ▲ jig's Part { token, bytes }                                           ▲
 jig-protocol-engine-workers  ◄──── the worker's link, jig's channel ────►  jig-protocol-worker-link
   ▼ jig's Part { token, bytes }                                           ▼
@@ -78,7 +80,7 @@ worker's root      Event::Assign { assignment, items }                  Request:
 
 | Part | In jig's record (jig's `protocol/channel/records.md`) | Way | temper's record | The engine's side | The worker's side |
 |---|---|---|---|---|---|
-| the run's mode and workspace items | the assignment's `workspace.items` | down | `Items` | `Workspace` built from `Assignment.workspace` and the mode fixed at the claim | `Workspace` with the attempt's mode and per-repository save destinations |
+| the run's mode and workspace items | the assignment's `workspace.items` | down | `Items` | workspace projected from `Assignment.workspace` and the mode fixed at the claim; checkout references bound for the send | `Workspace` with resolved checkout addresses, the attempt's mode and per-repository save destinations |
 | what a run left | an answer's `work.left` | up | `Left` | `Parts.pushed` and `Parts.copy` | `Work.landed` and `Work.replayed` |
 | what it saved and could not hand | an answer's `work.saved` | up | `Saved` | `Parts.saved`, `Parts.documents` and `Parts.copy` | `Work.saved`, `documents`, `unhanded` and `unhanded_more` |
 | a failed preparation | a failed answer's `unprepared`, `permanent`'s `resource` | up | `Preparation` | `Parts.preparation` | shared `Preparation` |
@@ -135,8 +137,8 @@ map as follows:
 |---|---|---|
 | `tag` | `tag`, the deployment's tag: the forge's number and the repository's id, packed (`../domain/forge/adoption/README.md`) | `tag`, echoed in what landed |
 | `name` | `name` | `name`: the directory, one path component, unique in the workspace |
-| `remote` | made: the `git` base of the forge whose number is `provider.forge`, its record's (../domain/forge/adoption/README.md), `/`, `owner`, `/`, `name`, `.git` | `remote`, never interpreted by the domain; the git component's URL |
-| `git` | made by the routing: the git program of the forge whose number is `provider.forge`, its record's, or for the playground's fake forge the machine's fake `git` (configuration/file.md), resolved to an absolute path; none for a forge with none | `git`, never interpreted by the domain; the program the git component runs for every operation on the repository, and `workers[].git` for none |
+| `remote` | the reference names `provider.forge`, `owner` and `name`. Routing takes the referenced forge's `git` base, `/`, the owner, `/`, the repository name, `.git` | `address`'s resolved remote, opaque to the checkout; the git component's URL |
+| `git` | the referenced forge's git program, including the machine's fake `git` for the playground (configuration/file.md), or none if the forge uses the worker's git | `address`'s resolved program, or none for `workers[].git` |
 | `start` | `ForgeStart`, with `PublishWays` projected to a pinned `Commit` | `Start`; `Merged` carries its dependency heads in order, and `Replay` carries the exact old and new bases |
 | `access` | `PublishWays` gives `CreateOnly` for its branch; otherwise nonempty prefixes give `Prefixes`, a push branch gives `Writable`, and neither gives `ReadOnly`. On a writable copy, the expected push head is the copy's head and `offer` names the offer branch and its expected head. | `Access`, with separate leases for the writable branch and its offer, if any |
 | `identity` | `identity`: the number of the forge's git identity, the credential jig grants the attempt (credentials-git-identities.md, section 1) | `identity`, the grant's number in the application's table |
@@ -205,14 +207,18 @@ map as follows:
   tool for the main agent, only with the delivery grant, not a terminal
   save. The engine's internal saved-start tags select which repositories
   start from their saved work; there is no tag-list field in `Workspace`.
-- **The remote and the git** tell the worker where and how to reach the
-  forge. The identity and account fields select the credential, whose
-  value travels in the grant (section 6).
+- **One checkout address pairs the remote and the program.** For
+  documents the reference names the home repository, not the local
+  documents directory. The codec writes only resolved addresses and
+  reads the remote and program back as a pair. The identity and account
+  fields select the credential independently; its value travels in the
+  grant (section 6).
 - **A forge's git program is local.** It is a path on the engine's
   machine, so a forge that names one serves workers on that machine
   alone, as a fake forge's listener is loopback's (setup/playground/README.md):
-  standalone's worker, and the cluster's workers alone. A worker on another host takes its own machine's git for every
-  repository (configuration/file.md).
+  standalone's worker or the cluster's workers. Forges serving a worker
+  on another host must omit the program so the worker uses its own git
+  (configuration/file.md).
 - **Checked at the worker's entrance:** names, remotes, programs and
   branches within its limits, a program that is not an absolute path,
   and a repository named twice are refused as an
@@ -364,7 +370,7 @@ on the domain vocabulary; the schema, layouts and record codecs are unchanged.
 
 | Path | Sending side | Receiving side |
 |---|---|---|
-| workspace | `temper_engine_service_vocabulary::translate` builds `Workspace` using the engine boundary's checkout choices and resolves the remote, git program and account. The run and job assignment routes call `worker_parts::items`. An unconfined run without workspace content has no `Items` part. | `temper_worker_service::worker_route` calls `worker_parts::workspace` on decoded `Items`. No part means an empty, unconfined workspace; jobs ignore the decoded mode. |
+| workspace | The engine boundary projects each checkout with its forge reference. `temper_engine_service_vocabulary::translate` binds the remote, git program and account for each send. The run and job assignment routes call `worker_parts::items`, which refuses an unbound address. An unconfined run without workspace content has no `Items` part. | `temper_worker_service::worker_route` calls `worker_parts::workspace` on decoded `Items`, yielding resolved addresses only. The worker refuses an unresolved address at typed admission too. No part means an empty, unconfined workspace; jobs ignore the decoded mode. |
 | terminal reports | `temper_worker_service::worker_route` calls `worker_parts::{work, preparation}` on the shared reports, then sends records under the tokens the ending names. | `temper_engine_service_vocabulary::translate::parts` calls `worker_parts::{decode_work, decode_preparation}` and gives the shared reports to `temper_engine_domain_boundary::Parts::from_work` for reduction. |
 | identity | The engine encodes the forge's identity value (section 6). | The worker validates the value before keeping it in its identities' table. |
 
@@ -372,9 +378,10 @@ on the domain vocabulary; the schema, layouts and record codecs are unchanged.
   mode fixed at assembly (`../domain/README.md`). The
   worker retains it on the attempt before discarding an empty workspace;
   mode alone causes no checkout, saving or workspace grants.
-- **Repositories are built in order.** The engine resolves each item and
-  checks its checkout choices before checking room for that item. It does
-  not visit later entries after the first failure. Both sides use
+- **Repositories are built in order.** An address lookup or remote bound
+  failure takes precedence over invalid access or too many merged heads.
+  These checks precede testing room for the row, including the first
+  excess row; later rows are not visited. Both sides use
   `worker_parts::qualified_name`: the final `owner/name.git` of the
   remote must match the item name and give a nonempty owner and a UTF-8
   `owner/name` of at most 256 bytes. That name is not a wire field.

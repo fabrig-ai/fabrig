@@ -226,9 +226,8 @@ fn assign(world: &mut World, head: u64, program: &[u8]) -> Result<(), String> {
                 admit: false,
                 tag: 0,
                 name: b"fabrig".as_slice().into(),
-                remote: REMOTE.into(),
+                address: wire::CheckoutAddress::Resolved(wire::GitAddress { remote: REMOTE.into(), git: None }),
                 save: None,
-                git: None,
                 start: wire::Start::Branch { branch: b"topic".as_slice().into() },
                 access: wire::Access::Writable {
                     offer: None,

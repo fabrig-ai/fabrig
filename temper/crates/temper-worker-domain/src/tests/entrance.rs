@@ -33,7 +33,10 @@ fn workspace_items_are_refused_naming_the_item_or_carry_their_program_to_checkou
     ] {
         let mut h = Harness::new();
         let mut workspace = if duplicate { items(&[b"app", b"app"]) } else { items(&[b"app"]) };
-        workspace.repositories.first_mut().expect("one repository").git = match program {
+        let crate::wire::CheckoutAddress::Resolved(address) = &mut workspace.repositories[0].address else {
+            panic!("a resolved address in the fixture");
+        };
+        address.git = match program {
             Some(program) => Some(Box::from(program)),
             None => None,
         };
@@ -50,6 +53,37 @@ fn workspace_items_are_refused_naming_the_item_or_carry_their_program_to_checkou
                 "{row}: program reaches checkout"
             );
         }
+    }
+}
+
+#[test]
+fn directly_assigned_checkout_references_are_refused_before_preparation() {
+    use crate::wire::{CheckoutAddress, DocumentsItem};
+
+    let reference =
+        CheckoutAddress::Forge { forge: 1, owner: b"acme".as_slice().into(), repository: b"app".as_slice().into() };
+    for (documents, why) in [(false, b"remote".as_slice()), (true, b"documents remote".as_slice())] {
+        let mut h = Harness::new();
+        let mut workspace = items(&[b"app"]);
+        if documents {
+            workspace.documents = Some(DocumentsItem {
+                tag: 1,
+                name: b"documents".as_slice().into(),
+                address: reference.clone(),
+                identity: 1,
+                account: None,
+                reference: b"refs/temper/documents/1".as_slice().into(),
+                start: None,
+                writable: false,
+                destination: None,
+            });
+        } else {
+            workspace.repositories[0].address = reference.clone();
+        }
+        let assign = Event::Assign { assignment: assignment(true, Box::new([])), items: Ok(workspace) };
+        assert_eq!(&*h.step(assign), [refused(why)]);
+        assert_eq!(h.domain.host().hosted(), 0);
+        assert_eq!(h.domain.workspaces(), 0);
     }
 }
 

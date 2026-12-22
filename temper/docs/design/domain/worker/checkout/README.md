@@ -74,7 +74,8 @@ push and save left on the forge. Part of [the worker](../README.md).
 
 - **The worker's root** asks prepares, pushes and saves, and asks the
   engine for what the checkout needs (whether a dependency landed, a
-  goal's reds).
+  goal's reds). It passes Git remotes and optional programs, not forge
+  references.
 - **[The checkout's git](../../../protocol/git/README.md)** runs each
   operation; its marks, stores and bases are that component's files.
 - **The forge** through git alone. A writable repository's missing base

@@ -499,9 +499,8 @@ impl World {
                 admit: false,
                 tag: u64::try_from(index).expect("repository tag"),
                 name: name.into(),
-                remote: REMOTE.into(),
+                address: wire::CheckoutAddress::Resolved(wire::GitAddress { remote: REMOTE.into(), git: None }),
                 save: None,
-                git: None,
                 start: wire::Start::Base { branch: b"main".as_slice().into() },
                 access: if name == b"work" && delivers {
                     wire::Access::Writable {

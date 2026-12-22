@@ -23,9 +23,10 @@ as a box's in-process worker, or on a socket to a remote engine.
   assignment is jig's, with the workstream that keys the checkout and
   smith's charter and transcript as bytes. Temper's shared workspace beside it
   names the repositories, their starts, access and save destinations,
-  the documents and files items, and the confinement mode. Sizes and
-  names are checked at the entrance; a violation is an invalid start
-  naming the item.
+  the documents and files items, and the confinement mode. Runs and jobs
+  take resolved checkout addresses only; the worker needs no forge table.
+  Sizes and names are checked at the entrance; a violation is an invalid
+  start naming the item.
 - **A run's life is the hub's,** with temper's parts: prepare the
   checkout, start the agent with the workspace as prepared, serve its
   `deliver` as a push, save at park, unfinished end or cancel, release

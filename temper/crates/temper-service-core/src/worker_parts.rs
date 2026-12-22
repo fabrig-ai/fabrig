@@ -10,7 +10,6 @@ use temper_protocol_worker_wire::{LEFT_BYTES, v1};
 pub use maps::{push_failure_to_domain, push_failure_to_record};
 
 /// Translate a workspace, deriving the compatibility bits from its copies.
-#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 pub fn items(workspace: &parts::Workspace, limits: &v1::Limits) -> Result<v1::Items, v1::Problem> {
     let mut repositories = List::with_capacity(limits.items_repositories);
     let mut has_copy = false;
@@ -25,7 +24,7 @@ pub fn items(workspace: &parts::Workspace, limits: &v1::Limits) -> Result<v1::It
         hook_timeout_max_seconds: workspace.hook_timeout_max_seconds,
         repositories,
         documents: match &workspace.documents {
-            Some(item) => Some(maps::documents_item_to_record(item)),
+            Some(item) => Some(documents_item_to_record(item)?),
             None => None,
         },
         files: match &workspace.files {
@@ -53,7 +52,7 @@ pub fn workspace(items: v1::Items) -> parts::Workspace {
         repositories: repositories.into_boxed(),
         rerun: items.rerun,
         documents: match items.documents {
-            Some(item) => Some(maps::documents_item_to_domain(item)),
+            Some(item) => Some(documents_item_to_domain(item)),
             None => None,
         },
         files: match items.files {
@@ -64,12 +63,14 @@ pub fn workspace(items: v1::Items) -> parts::Workspace {
 }
 
 fn repository_to_record(repository: &parts::Repository, limits: &v1::Limits) -> Result<v1::Repository, v1::Problem> {
+    let address =
+        repository.address.as_resolved().ok_or(v1::paths::REPOSITORY_REMOTE.problem(skein_codec::Reason::Malformed))?;
     check_start(&repository.start, limits)?;
     Ok(v1::Repository {
         tag: repository.tag,
         name: repository.name.clone(),
-        remote: repository.remote.clone(),
-        git: repository.git.clone(),
+        remote: address.remote.clone(),
+        git: address.git.clone(),
         start: maps::start_to_record(&repository.start)?,
         access: maps::access_to_record(&repository.access)?,
         identity: repository.identity,
@@ -104,8 +105,7 @@ fn repository_to_domain(repository: v1::Repository) -> parts::Repository {
         qualified,
         tag: repository.tag,
         name: repository.name,
-        remote: repository.remote,
-        git: repository.git,
+        address: parts::CheckoutAddress::Resolved(parts::GitAddress { remote: repository.remote, git: repository.git }),
         start: maps::start_to_domain(repository.start),
         access: maps::access_to_domain(repository.access),
         identity: repository.identity,
@@ -113,6 +113,39 @@ fn repository_to_domain(repository: v1::Repository) -> parts::Repository {
         save: repository.save,
         admit: repository.admit,
         copy: repository.copy,
+    }
+}
+
+fn documents_item_to_record(item: &parts::DocumentsItem) -> Result<v1::DocumentsItem, v1::Problem> {
+    let parts::DocumentsItem { tag, name, address, identity, account, reference, start, writable, destination } = item;
+    let address =
+        address.as_resolved().ok_or(v1::paths::DOCUMENTS_ITEM_REMOTE.problem(skein_codec::Reason::Malformed))?;
+    Ok(v1::DocumentsItem {
+        tag: *tag,
+        name: name.clone(),
+        remote: address.remote.clone(),
+        git: address.git.clone(),
+        identity: *identity,
+        account: *account,
+        reference: reference.clone(),
+        start: *start,
+        writable: *writable,
+        destination: destination.clone(),
+    })
+}
+
+fn documents_item_to_domain(item: v1::DocumentsItem) -> parts::DocumentsItem {
+    let v1::DocumentsItem { tag, name, remote, git, identity, account, reference, start, writable, destination } = item;
+    parts::DocumentsItem {
+        tag,
+        name,
+        address: parts::CheckoutAddress::Resolved(parts::GitAddress { remote, git }),
+        identity,
+        account,
+        reference,
+        start,
+        writable,
+        destination,
     }
 }
 
