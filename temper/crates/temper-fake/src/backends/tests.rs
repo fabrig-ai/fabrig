@@ -656,7 +656,10 @@ fn program_offer_has_a_runnable_model_route_in_both_documents() {
             .filter(|entry| entry.model.provider == 2 && !entry.withdrawn)
             .map(|entry| entry.model.name.as_ref())
             .collect();
-        assert_eq!(names, [b"claude-opus-5-5".as_slice(), b"claude-sonnet-5-5", b"claude-fable-5-2"]);
+        assert_eq!(
+            names,
+            [b"claude-opus-5-5".as_slice(), b"claude-sonnet-5-5", b"claude-fable-5-2", b"claude-opus-5-6"]
+        );
     }
 }
 
