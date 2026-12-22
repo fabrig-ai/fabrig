@@ -415,10 +415,20 @@ pub struct OfferedModel {
     pub effort: Option<Box<[u8]>>,
 }
 
+/// The application's answer to a committed claim.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Assembled {
+    /// A run ready for placement.
     Run { assignment: Box<Assignment>, workstream: u64, kinds: fleet::Kinds, version: fleet::Version },
+    /// A job ready for placement.
     Job(Box<Job>),
+    /// Assembly failed before placement; the engine settles the attempt as permanent and unpriced.
+    Refused {
+        task: u64,
+        attempt: u64,
+        /// UTF-8 failure text, bounded by `tasks::REASON_BYTES`.
+        reason: Box<[u8]>,
+    },
 }
 
 /// A claimed job assembled by its application.

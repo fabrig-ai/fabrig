@@ -348,6 +348,53 @@ fn a_committed_claim_leaves_as_the_same_assignment() {
 }
 
 #[test]
+fn a_refused_assembly_settles_without_placing_the_attempt() {
+    const REASON: &[u8] = b"the assignment cannot include every required section";
+    let (mut engine, env, assembled) = committed_claim(0);
+    let Assembled::Run { assignment, .. } = assembled else { panic!("a durable agent claim") };
+    let task = RUN.raw();
+    let attempt = assignment.attempt;
+    let spent = engine.core.tasks.task(task).expect("claimed task").numbers.spent;
+    let refusal = Assembled::Refused { task, attempt, reason: REASON.into() };
+    let out = step(&mut engine, &env, Event::Hosting(Hosting::Assembled(refusal)));
+
+    let terminal = out
+        .iter()
+        .find_map(|request| match request {
+            Request::Write(crate::Write::Save(Record::Core(CoreRecord::Terminal(row)))) => Some(row),
+            _ => None,
+        })
+        .expect("the refusal writes the claim's terminal");
+    assert_eq!((terminal.task, terminal.attempt, terminal.cumulative), (task, attempt, 0));
+    assert_eq!(terminal.end, tasks::End::FailedWithReason { class: tasks::Class::Permanent, reason: REASON.into() });
+    let row = out
+        .iter()
+        .find_map(|request| match request {
+            Request::Write(crate::Write::Save(Record::Tasks(tasks::Stored::Live(row)))) if row.number == task => {
+                Some(row)
+            }
+            _ => None,
+        })
+        .expect("the refusal writes the task's settled state");
+    assert_eq!((row.last_answer(), row.numbers.spent), (Some(attempt), spent));
+    assert_eq!(
+        row.retry_notice(),
+        Some(&tasks::RetryNotice::Failed {
+            class: tasks::Class::Permanent,
+            count: 1,
+            allowance: env.limits.tasks.retries.permanent.retries,
+            reason: Some(REASON.into()),
+        })
+    );
+    let placed = place(&mut engine, &env);
+    let acknowledged = step(&mut engine, &env, Event::Resume(resume_from(&out)));
+    for request in out.iter().chain(&placed).chain(&acknowledged) {
+        assert!(!matches!(request, Request::Held(Peer::Host(..)) | Request::Now(Peer::Host(..))), "{request:?}");
+    }
+    assert!(engine.core.fleet.attempt_views().is_empty(), "the claim did not enter the fleet");
+}
+
+#[test]
 fn a_busy_job_is_offered_on_another_channel_with_its_workspace() {
     let (mut engine, env) = fresh(Box::new([JOB]));
     hello(&mut engine, &env, FIRST, 0, Box::new([JOB]));

@@ -224,8 +224,9 @@ fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Qu
             }
         }
         Event::Hosting(host::Hosting::Assembled(input)) => {
-            let event = hosts::assembled(&mut engine.core, input);
-            core_event(&mut engine.core, env, event, out);
+            if let Some(event) = hosts::assembled(&mut engine.core, input) {
+                core_event(&mut engine.core, env, event, out);
+            }
         }
         Event::Hosting(host::Hosting::Asked { channel, run, attempt, number, answer }) => {
             let event = CoreEvent::Fleet(fleet::Event::Asked { channel: channel.0, run, attempt, number, answer });

@@ -4,11 +4,15 @@ use super::{
     Peer, Request, Resume,
     host::{Assembled, Channel, Down, In, Job},
 };
-use crate::{Assignment, Core, CoreEvent, Limits, SettledCall, routing::flight::Flight};
+use crate::{
+    Assignment, Core, CoreEvent, Limits, SettledCall,
+    routing::{children::unpriced_activation, flight::Flight},
+};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, requests};
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
+use jig_domain_tasks as tasks;
 use skein_lib::{Env, Map, Queue, ReplyTo, Token};
 
 pub(super) mod calls;
@@ -138,8 +142,8 @@ pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In) -> Op
     Some(CoreEvent::Fleet(event))
 }
 
-pub(super) fn assembled(core: &mut Core, input: Assembled) -> CoreEvent {
-    CoreEvent::Fleet(match input {
+pub(super) fn assembled(core: &mut Core, input: Assembled) -> Option<CoreEvent> {
+    let event = match input {
         Assembled::Run { assignment, workstream, kinds, version } => {
             let task = assignment.task;
             let run = Token::new(task);
@@ -182,7 +186,23 @@ pub(super) fn assembled(core: &mut Core, input: Assembled) -> CoreEvent {
                 adopt: false,
             }
         }
-    })
+        Assembled::Refused { task, attempt, reason } => return refused_assembly(core, task, attempt, &reason),
+    };
+    Some(CoreEvent::Fleet(event))
+}
+
+fn refused_assembly(core: &mut Core, task: u64, attempt: u64, reason: &[u8]) -> Option<CoreEvent> {
+    if !core.ready() || !core.current_proof(task, attempt) {
+        return None;
+    }
+    let row = core.tasks.task(task)?;
+    if tasks::run_attempt(&row.phase) != Some(attempt) || row.last_answer() == Some(attempt) {
+        return None;
+    }
+    // The terminal record keeps the reason as well as the task's retry notice.
+    let reason = Box::from(skein_lib::bytes::utf8_prefix(reason, skein_lib::usize_of(tasks::REASON_BYTES)));
+    let end = tasks::End::FailedWithReason { class: tasks::Class::Permanent, reason };
+    Some(CoreEvent::Tasks(unpriced_activation(core, Token::new(task), Token::new(attempt), end)))
 }
 
 /// Fence the decoded ask without retaining a call or making a decision.
