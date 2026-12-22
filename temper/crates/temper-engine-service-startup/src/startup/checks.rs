@@ -547,6 +547,7 @@ pub fn root(
     let (forge, identities) = crate::forge::config(engine, seeds.deployment);
     core.kinds.clone_from(&engine.kinds);
     let config = domain::Config {
+        charter_bindings: settings::charter_bindings(&engine.jig),
         host_part: engine.host_part,
         kinds_stock: engine.kinds_stock.clone(),
         period_span: engine.period_span,

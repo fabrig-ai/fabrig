@@ -1,21 +1,21 @@
 //! Display references for the routes measured side by side.
 
-use jig_domain_link::{Form, Grant, Scheme};
+use jig_domain_link::Grant;
 use jig_protocol_config::{Endpoint, EndpointAddress, Transport};
 use smith_domain_run::charter::Llm;
+use temper_engine_domain::charter_fit::{ContextReference, ContextRoutes as RouteFacts};
 
 /// The configured endpoints to which Temper's built-in display references apply.
 #[derive(Debug)]
 pub struct ContextRoutes {
-    openai_responses: Option<u32>,
-    claude_code: Option<u32>,
+    facts: RouteFacts,
 }
 
 impl ContextRoutes {
     /// A similarly named custom endpoint does not inherit the public route's reference.
     #[must_use]
     pub fn configured(endpoints: &[Endpoint]) -> Self {
-        let mut routes = Self { openai_responses: None, claude_code: None };
+        let mut routes = RouteFacts::NONE;
         for endpoint in endpoints {
             if stock_responses(endpoint) {
                 routes.openai_responses = Some(endpoint.number);
@@ -27,30 +27,18 @@ impl ContextRoutes {
                 routes.claude_code = Some(endpoint.number);
             }
         }
-        routes
+        Self { facts: routes }
+    }
+
+    pub(crate) const fn facts(&self) -> RouteFacts {
+        self.facts
     }
 
     pub(super) fn reference(&self, llm: &Llm, grants: &[Grant]) -> Option<u32> {
-        let source = llm.account?;
-        for grant in grants {
-            if grant.account != source {
-                continue;
-            }
-            match grant.form {
-                Form::Credential(Scheme::Bearer)
-                    if self.openai_responses == Some(llm.endpoint.0) && llm.model.as_ref() == b"gpt-6.1-terra" =>
-                {
-                    return Some(llm.window.min(475_000));
-                }
-                Form::Program(_)
-                    if self.claude_code == Some(llm.endpoint.0) && llm.model.as_ref() == b"claude-sonnet-5-5" =>
-                {
-                    return Some(llm.window.min(1_000_000));
-                }
-                Form::Credential(_) | Form::Program(_) | Form::Application => {}
-            }
+        match self.facts.reference(llm.endpoint.0, &llm.model, llm.account, grants)? {
+            ContextReference::OpenAiResponses => Some(llm.window.min(475_000)),
+            ContextReference::ClaudeCode => Some(llm.window.min(1_000_000)),
         }
-        None
     }
 }
 
@@ -77,6 +65,7 @@ fn stock_responses(endpoint: &Endpoint) -> bool {
 mod tests {
     use super::*;
     use crate::tests::fixtures;
+    use jig_domain_link::{Form, Scheme};
 
     #[test]
     fn estimates_use_the_assigned_route_not_the_models_name_alone() {

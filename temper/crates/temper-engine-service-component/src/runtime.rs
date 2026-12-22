@@ -45,7 +45,8 @@ impl engine::Engine {
         opening: Option<&jig_protocol_store::Checked>,
     ) -> Result<Self, Problems> {
         let mut limits =
-            limits::engine(&settings.jig.limits, &settings.limits).ok_or(start_problem(b"limits", What::Bound))?;
+            limits::engine_with_agent(&settings.jig.limits, &settings.limits, settings.agent_charter_bytes)
+                .ok_or(start_problem(b"limits", What::Bound))?;
         limits.host_reply_bytes = settings.host_reply_bytes;
         if !temper_engine_domain::valid(&limits) {
             return Err(start_problem(b"memory_bytes", What::Bound));
@@ -100,7 +101,7 @@ impl engine::Engine {
             .expect("checked forge limits");
         forge.log_origin_limit = settings.limits.forges.log_origins;
         let notes = Queue::with_capacity(settings.limits.forge.forges);
-        let mut workers = workers::Workers::configured(&mut settings, seeds.deployment)?;
+        let mut workers = workers::Workers::configured(&mut settings)?;
         let mut core = core_config(&settings.jig, seeds);
         core.build = Box::from(settings.build);
         workers.default_workers(&core.defaults.workers);
@@ -108,6 +109,7 @@ impl engine::Engine {
         core.jobs.clone_from(&workers.jobs);
         let places = crate::places::Places::new(&settings);
         let config = temper_engine_domain::Config {
+            charter_bindings: settings::charter_bindings(&settings.jig),
             host_part: settings.host_part,
             kinds_stock: temper_engine_service_stock::stock::with_welcome(
                 settings.kinds_stock,

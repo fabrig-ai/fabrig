@@ -247,11 +247,12 @@ impl Workers {
         now: Time,
         channel: Token,
         value: root::Assignment,
+        limits: root::AssignmentLimits,
         values: &Values,
         events: &mut Queue<root::Event>,
     ) {
         let (task, attempt) = (value.task, value.attempt);
-        match self.encoded_assignment(now, channel, value, values) {
+        match self.encoded_assignment(now, channel, value, limits, values) {
             Ok(event) => self.down(now, event, events),
             Err(reason) => events.push(root::Event::Worker(root::WorkerInput::Link {
                 channel,
@@ -282,9 +283,10 @@ impl Workers {
         now: Time,
         channel: Token,
         value: root::Assignment,
+        limits: root::AssignmentLimits,
         values: &Values,
     ) -> Result<kit::Event, kit::Unencoded> {
-        crate::assignment::down(value, &self.forges, &self.encoding, values, channel, now)
+        crate::assignment::down(value, &self.forges, &self.encoding, limits, values, channel, now)
     }
     pub fn send(
         &mut self,
@@ -691,7 +693,7 @@ fn channel_limits_accept_stock_and_refuse_zero_handshake() {
 
 impl Workers {
     /// Construct checked channels from the service's typed settings.
-    pub fn configured(settings: &mut crate::settings::Engine, deployment: [u8; 16]) -> Result<Self, Problems> {
+    pub fn configured(settings: &mut crate::settings::Engine) -> Result<Self, Problems> {
         // The host validates these derived bounds against its prepared schema.
         let worker_limits = derived_limits(settings).ok_or(kit::host::invalid(What::Bound))?;
         let mut endpoints =
@@ -711,18 +713,6 @@ impl Workers {
                 limits: crate::translate::limits(&settings.limits).ok_or(kit::host::invalid(What::Bound))?,
                 endpoints: smith_protocol_translate::Endpoints::new(endpoints),
                 context_routes: crate::assignment::ContextRoutes::configured(&settings.jig.llm.endpoints),
-                deployment,
-                reply_bytes: settings.jig.limits.core.call_answer_bytes,
-                message_bytes: skein_lib::usize_of(settings.jig.limits.core.tasks.message_bytes)
-                    .min(usize::try_from(settings.jig.limits.hub.event_bytes).unwrap_or(usize::MAX)),
-                forge_reads: temper_engine_smith::ForgeReadBounds {
-                    rows: settings.limits.forge.client.rows,
-                    answer_bytes: settings.limits.forge.client.answer_bytes,
-                },
-                charter_bytes: crate::assignment::charter_bound(
-                    settings.jig.limits.hub.charter_bytes,
-                    settings.agent_charter_bytes,
-                ),
             },
             Box::new([]),
             &settings.limits,
@@ -756,7 +746,7 @@ mod tests {
             let mut settings = fixtures::engine();
             settings.schemas = schemas;
             let span = Span::start();
-            let workers = Workers::configured(&mut settings, fixtures::seeds().deployment).unwrap();
+            let workers = Workers::configured(&mut settings).unwrap();
             (workers, span.made())
         };
         let schemas = fixtures::prepared_schemas();
@@ -784,10 +774,7 @@ mod tests {
         settings.limits.forge.branch_reds = payload.reds_reds;
         for schemas in [fixtures::prepared_schemas(), &[]] {
             settings.schemas = schemas;
-            assert_eq!(
-                Workers::configured(&mut settings, fixtures::seeds().deployment).err(),
-                Some(kit::host::invalid(What::Bound)),
-            );
+            assert_eq!(Workers::configured(&mut settings).err(), Some(kit::host::invalid(What::Bound)),);
         }
     }
 
@@ -806,10 +793,7 @@ mod tests {
         assert!(!kit::limits::valid_with_schema(&short, &schema), "a required kind cannot fit the link's room");
         for schemas in [fixtures::prepared_schemas(), &[]] {
             settings.schemas = schemas;
-            assert_eq!(
-                Workers::configured(&mut settings, fixtures::seeds().deployment).err(),
-                Some(kit::host::invalid(What::Bound)),
-            );
+            assert_eq!(Workers::configured(&mut settings).err(), Some(kit::host::invalid(What::Bound)),);
         }
     }
 

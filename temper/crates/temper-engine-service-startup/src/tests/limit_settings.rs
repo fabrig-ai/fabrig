@@ -98,6 +98,26 @@ fn settings_follow_scaled_derivation_and_keep_the_stock_store() {
     assert_eq!(stock.store.store.value, sizes.value, "the largest map value at 100 sizes the store");
 }
 #[test]
+fn assignment_charter_room_uses_the_local_agent_or_the_worker_floor() {
+    let remote = startup::resolve_limits(&inputs(), &[], &[]).unwrap();
+    assert!(remote.jig.hub.charter_bytes > 65_536);
+    assert_eq!(remote.root.assignment.charter_bytes, 65_536);
+    assert_eq!(remote.root.host_reply_bytes, None);
+
+    let mut inputs = inputs_for(true);
+    let agent = inputs.agent.as_mut().unwrap();
+    agent.charter_bytes = 98_304;
+    agent.run_limits.run_bytes = agent.charter_bytes;
+    let local_reply = agent.host_reply_text;
+    let local = startup::resolve_limits(&inputs, &[], &[]).unwrap();
+    assert!(local.jig.hub.charter_bytes > 98_304);
+    assert_eq!(local.root.assignment.charter_bytes, 98_304);
+    assert_eq!(local.root.host_reply_bytes, Some(local_reply));
+    assert_eq!(local.root.assignment.reply_bytes, local.jig.core.call_answer_bytes);
+    assert_ne!(local.root.assignment.reply_bytes, local_reply);
+}
+
+#[test]
 fn eighty_goals_fit_the_fixed_store() {
     let resolved = startup::resolve_limits(
         &inputs(),

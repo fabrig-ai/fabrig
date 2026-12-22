@@ -413,6 +413,11 @@ fn fixture_root(
             model.provider = PROVIDER + 1;
             model.program = Some(b"claude_code".as_slice().into());
             model.endpoint = 2;
+            config.charter_bindings.endpoints = Box::new([1, 2].map(|number| engine::charter_fit::EndpointSize {
+                number,
+                dialect: model.dialect,
+                name_bytes: u32::try_from(b"endpoint-1".len()).expect("fixture endpoint name fits u32"),
+            }));
             config.core.settings.endpoints = Box::new([
                 jig_domain_core::EndpointFacts {
                     direct: Box::new([]),

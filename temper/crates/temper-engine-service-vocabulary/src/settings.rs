@@ -179,6 +179,28 @@ pub fn charter_endpoints(engine: &jig_protocol_config::Engine) -> smith_protocol
     smith_protocol_translate::Endpoints::new(entries)
 }
 
+/// Project the checked bindings used to measure a charter, without keeping any names or addresses.
+#[must_use]
+pub fn charter_bindings(engine: &jig_protocol_config::Engine) -> temper_engine_domain::charter_fit::Bindings {
+    use temper_engine_domain::charter_fit::{Bindings, EndpointSize};
+
+    let endpoints = &engine.llm.endpoints;
+    let mut sizes = List::with_capacity(u32::try_from(endpoints.len()).expect("endpoint count"));
+    for endpoint in endpoints {
+        sizes
+            .push(EndpointSize {
+                number: endpoint.number,
+                dialect: endpoint.dialect,
+                name_bytes: u32::try_from(endpoint.name.len()).expect("checked endpoint name"),
+            })
+            .expect("one size per endpoint");
+    }
+    Bindings {
+        endpoints: sizes.into_boxed(),
+        context_routes: crate::assignment::ContextRoutes::configured(endpoints).facts(),
+    }
+}
+
 /// Measure both charter checks, even without a local agent.
 #[must_use]
 pub fn host_part(engine: &jig_protocol_config::Engine, agent: Option<&Agent>) -> temper_engine_domain::room::HostPart {
@@ -188,7 +210,7 @@ pub fn host_part(engine: &jig_protocol_config::Engine, agent: Option<&Agent>) ->
     };
     temper_engine_smith::room::host_part(
         limits,
-        crate::assignment::charter_bound(engine.limits.hub.charter_bytes, allowance),
+        crate::limits::charter_bound(engine.limits.hub.charter_bytes, allowance),
         &charter_endpoints(engine),
         &engine.limits.core.brief_core_budgets,
     )

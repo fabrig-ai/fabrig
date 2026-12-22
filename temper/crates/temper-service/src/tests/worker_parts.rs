@@ -64,6 +64,7 @@ fn a_resolution_past_its_workers_charter_allowance_starts_cut() {
                 fixtures::resolution_with_pull(PULL_BYTES),
                 &fixtures::forge_table(&fixtures::forges()),
                 &encoding,
+                fixtures::assignment_limits(&settings),
                 &fixtures::values_with_identity(1, fixtures::FORGE_TOKEN),
                 RUN,
                 skein_lib::Time::ZERO,

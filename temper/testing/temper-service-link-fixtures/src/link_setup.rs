@@ -313,6 +313,7 @@ pub fn assignment_with_settings(
         task: 7,
         attempt: 2,
         conversation: 2,
+        identity: jig_protocol_charter::run_identity(&[7; 16], 7, 2),
         live: jig_domain_host::LiveAsk::NONE,
         run: Box::new(temper_engine_domain::RunCharter {
             carried_models: temper_engine_domain::CarriedModels::All,
@@ -347,6 +348,11 @@ pub fn assignment_with_settings(
 }
 
 #[must_use]
+pub fn assignment_limits(settings: &settings::Engine) -> temper_engine_domain::AssignmentLimits {
+    crate::limits::assignment(&settings.jig.limits, &settings.limits, settings.agent_charter_bytes)
+}
+
+#[must_use]
 pub fn encoding(settings: &settings::Engine) -> crate::assignment::Encoding {
     let mut entries = skein_lib::List::with_capacity(
         u32::try_from(settings.jig.llm.endpoints.len()).expect("engine fixture values fit their declared bounds"),
@@ -364,20 +370,6 @@ pub fn encoding(settings: &settings::Engine) -> crate::assignment::Encoding {
         limits: wire_limits(),
         endpoints: smith_protocol_channel::Endpoints::new(entries),
         context_routes: crate::assignment::ContextRoutes::configured(&settings.jig.llm.endpoints),
-        deployment: [7; 16],
-        reply_bytes: settings.jig.limits.core.call_answer_bytes,
-        message_bytes: usize::try_from(
-            u64::from(settings.jig.limits.core.tasks.message_bytes).min(settings.jig.limits.hub.event_bytes),
-        )
-        .expect("message bound fits usize"),
-        forge_reads: temper_engine_smith::ForgeReadBounds {
-            rows: settings.limits.forge.client.rows,
-            answer_bytes: settings.limits.forge.client.answer_bytes,
-        },
-        charter_bytes: crate::assignment::charter_bound(
-            settings.jig.limits.hub.charter_bytes,
-            settings.agent_charter_bytes,
-        ),
     }
 }
 

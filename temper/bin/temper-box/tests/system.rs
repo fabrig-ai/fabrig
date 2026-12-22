@@ -47,6 +47,7 @@ fn live_model_world(model: LiveModel<'_>) -> ClientWorld {
         config.core.defaults.models.clone_from(&stock.models);
         config.core.defaults.charters =
             stock.charters.iter().filter(|charter| matches!(charter.number, 2 | 4 | 17)).cloned().collect();
+        config.charter_bindings = temper_engine_service::settings::charter_bindings(&engine);
         let core = jig_protocol_config::core(&engine, config.core.deployment, fixtures::SEED);
         config.core.defaults.providers = core.defaults.providers;
         config.core.fixed_providers = core.fixed_providers;

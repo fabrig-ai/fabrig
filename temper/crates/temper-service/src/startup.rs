@@ -44,7 +44,7 @@ pub use application::{Forge, Identity, Transport, USER_BYTES, User};
 pub use checks::redirect_ports;
 use jig_protocol_config::{self as config, Path, Segment, read};
 use skein_codec::schema::Schema;
-use temper_engine_service::startup::{default_local_places, engine_limits, prepare_forges};
+use temper_engine_service::startup::{default_local_places, engine_limits_with_agent, prepare_forges};
 pub use temper_engine_service::startup::{engine, engine_over, engine_with, fixed, fleet_grace, worker_fleet_grace};
 
 pub use problems::{Problem, Problems, What, lines};
@@ -1182,7 +1182,7 @@ fn checked_start_over(
         limits: parsed.application.limits,
         store_limits: Some(store_limits),
     };
-    let root = engine_limits(&mut engine.jig.limits, &engine.limits, engine.jig.memory)?;
+    let root = engine_limits_with_agent(&mut engine.jig.limits, &engine.limits, engine.agent_charter_bytes)?;
     if let Some(&connector) = core.connectors.first() {
         engine.kinds = crate::stock::kinds(&root, connector);
     }

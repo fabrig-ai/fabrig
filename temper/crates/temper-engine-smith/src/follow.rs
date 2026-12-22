@@ -1,19 +1,11 @@
 //! The role's follow tool.
-use crate::{Problem, calls::Spec, json::Value};
+use crate::{Problem, json::Value};
 use skein_lib::List;
 use temper_engine_domain::FollowCall;
 use temper_engine_domain_forge::follows::FollowAct;
 
-pub(crate) const SPEC: Spec = Spec {
-    name: b"follow",
-    description: b"Read or act on follows.",
-    // MCP requires an object root without alternatives; conditionals keep each act's required members.
-    schema: br#"{"type":"object","additionalProperties":false,"properties":{"act":{"enum":["start","hold","skip","merge","list","show"],"description":"Act."},"follow":{"type":"integer","minimum":1,"maximum":4294967295,"description":"Follow number."},"commit":{"type":"string","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$","description":"Queued hash."},"commits":{"type":"array","minItems":2,"maxItems":32,"items":{"type":"string","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$"},"description":"Queue order."},"reason":{"type":"string","minLength":1,"maxLength":8192,"description":"Why."}},"required":["act"],"if":{"properties":{"act":{"enum":["list"]}}},"else":{"required":["follow"],"if":{"properties":{"act":{"enum":["merge"]}}},"then":{"required":["commits"]},"else":{"if":{"properties":{"act":{"enum":["show"]}}},"else":{"required":["commit"],"if":{"properties":{"act":{"enum":["hold","skip"]}}},"then":{"required":["reason"]}}}}}"#,
-    // One declaration covers writes and reads; the root serves list/show without a durable call.
-    effect: smith_domain_run::HostEffect::Write,
-    whole: None,
-    offer: crate::calls::Offer::Family(jig_domain_core::ToolFamilies::JIG.delegate),
-};
+#[cfg(test)]
+pub(crate) use temper_engine_domain::charter::tools::FOLLOW as SPEC;
 
 pub(crate) fn decode(value: &Value) -> Result<FollowCall, Problem> {
     let act = value.required(b"act")?.text(b"act")?;

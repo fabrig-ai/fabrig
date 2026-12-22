@@ -9,10 +9,9 @@ use jig_domain_host as host;
 use skein_lib::{List, Writer};
 use smith_domain as smith;
 use smith_domain_run as run;
+use temper_engine_domain::charter::RAISED;
 
 use crate::Problem;
-
-pub(crate) const RAISED: &[u8] = b"raised";
 
 /// Connector identity established by the worker's push and root's forge route.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

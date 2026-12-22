@@ -535,10 +535,46 @@ pub fn list(limits: &Limits) -> List<(&'static str, u64)> {
     values
 }
 
+/// A worker's charter allowance when no local agent is configured: Smith's `run_bytes` floor.
+pub const WORKER_CHARTER_BYTES: u64 = 65_536;
+
+/// The smaller of the hub and receiving agent's charter allowances.
+#[must_use]
+pub fn charter_bound(hub: u64, agent: Option<u64>) -> u64 {
+    hub.min(agent.unwrap_or(WORKER_CHARTER_BYTES))
+}
+
+/// Project the assignment bounds from the same settings as the rest of the root.
+#[must_use]
+pub fn assignment(
+    jig: &jig_protocol_config::Limits,
+    limits: &Limits,
+    agent_charter_bytes: Option<u64>,
+) -> engine::AssignmentLimits {
+    engine::AssignmentLimits {
+        charter_bytes: charter_bound(jig.hub.charter_bytes, agent_charter_bytes),
+        message_bytes: skein_lib::usize_of(jig.core.tasks.message_bytes)
+            .min(usize::try_from(jig.hub.event_bytes).unwrap_or(usize::MAX)),
+        reply_bytes: jig.core.call_answer_bytes,
+        forge_rows: limits.forge.client.rows,
+        forge_answer_bytes: limits.forge.client.answer_bytes,
+    }
+}
+
 /// Build the root's limits from jig's children and temper's own room.
 #[must_use]
 pub fn engine(jig: &jig_protocol_config::Limits, limits: &Limits) -> Option<engine::Limits> {
-    let root = engine_candidate(jig, limits);
+    engine_with_agent(jig, limits, None)
+}
+
+/// Build checked root limits with the local agent's charter allowance, if known.
+#[must_use]
+pub fn engine_with_agent(
+    jig: &jig_protocol_config::Limits,
+    limits: &Limits,
+    agent_charter_bytes: Option<u64>,
+) -> Option<engine::Limits> {
+    let root = engine_candidate_with_agent(jig, limits, agent_charter_bytes);
     if !engine::valid(&root) {
         return None;
     }
@@ -548,6 +584,16 @@ pub fn engine(jig: &jig_protocol_config::Limits, limits: &Limits) -> Option<engi
 /// The same effective projection, before sizing can refuse it anonymously.
 #[must_use]
 pub fn engine_candidate(jig: &jig_protocol_config::Limits, limits: &Limits) -> engine::Limits {
+    engine_candidate_with_agent(jig, limits, None)
+}
+
+/// Project a startup candidate, with the local agent's allowance where available.
+#[must_use]
+pub fn engine_candidate_with_agent(
+    jig: &jig_protocol_config::Limits,
+    limits: &Limits,
+    agent_charter_bytes: Option<u64>,
+) -> engine::Limits {
     engine::Limits {
         streams: jig.clients.streams,
         routes: jig.routes,
@@ -559,6 +605,7 @@ pub fn engine_candidate(jig: &jig_protocol_config::Limits, limits: &Limits) -> e
         retention: jig.core.retention,
         waits: jig.core.waits,
         journal: limits.root.journal,
+        assignment: assignment(jig, limits, agent_charter_bytes),
         loads: limits.root.loads,
         brief: engine::BriefLimits {
             budgets: engine::BriefBudgets {

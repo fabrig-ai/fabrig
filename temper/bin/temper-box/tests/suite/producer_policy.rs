@@ -10,6 +10,7 @@ fn assignment(charter: &engine::Charter, ended_by: tasks::EndedBy) -> engine::As
         task: 1,
         attempt: 1,
         conversation: 1,
+        identity: [0; 16],
         live: jig_domain_host::LiveAsk::NONE,
         charter: charter.number,
         run: Box::new(engine::RunCharter {

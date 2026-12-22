@@ -392,9 +392,14 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
             }
         }
         root::Delivery::Assigned { channel, assignment } => {
-            // Take the restored deployment id, as the forge binds it at restore.
-            engine.workers.encoding.deployment = engine.domain.deployment().id;
-            engine.workers.assignment(engine.env.now, channel, *assignment, &engine.values, &mut engine.worker_inputs);
+            engine.workers.assignment(
+                engine.env.now,
+                channel,
+                *assignment,
+                engine.env.limits.assignment,
+                &engine.values,
+                &mut engine.worker_inputs,
+            );
         }
         root::Delivery::ModelGiven { channel, given } => {
             let down = crate::assignment::model_given(*given, &engine.workers.encoding);
@@ -578,8 +583,9 @@ fn host_delivery(engine: &mut Engine, delivery: root::HostDelivery) {
             render_host(engine, to, &answer, &tool, key, read.as_deref(), job, page, ask, start_view);
         }
         delivery @ (root::HostDelivery::Message { .. } | root::HostDelivery::Answer { .. }) => {
-            let (channel, down) = crate::tools::send_host(Box::new(delivery), engine.workers.encoding().message_bytes)
-                .expect("wire host delivery");
+            let (channel, down) =
+                crate::tools::send_host(Box::new(delivery), engine.env.limits.assignment.message_bytes)
+                    .expect("wire host delivery");
             engine.workers.send(engine.env.now, channel, down, &engine.values, &mut engine.worker_inputs);
         }
     }

@@ -59,6 +59,12 @@ fn chat_world(ways: Option<&[u8]>, second_opus_account: bool) -> World {
     );
     let mut world = work::unadopted().with_settings_owner_configured(&user_key(1, SIGNED_IN_OWNER), |config| {
         config.core.defaults.charters = defaults.charters;
+        config.charter_bindings.endpoints =
+            Box::new(models.each_ref().map(|model| engine::charter_fit::EndpointSize {
+                number: model.endpoint,
+                dialect: model.dialect,
+                name_bytes: u32::try_from(b"endpoint-1".len()).expect("fixture endpoint name fits u32"),
+            }));
         let settings = &mut config.core.settings;
         let base = &settings.llm_providers.providers[0];
         settings.llm_providers.providers = Box::new([

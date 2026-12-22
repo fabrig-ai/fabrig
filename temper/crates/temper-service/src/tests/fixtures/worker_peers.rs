@@ -396,6 +396,7 @@ impl AskingChat {
         limits.loads.reply_bytes = 2_097_152;
         limits.loads.read_bytes = 2_097_152;
         let config = engine::Config {
+            charter_bindings: crate::settings::charter_bindings(&setup.jig),
             host_part: temper_engine_domain::room::HostPart {
                 allowance: u64::MAX,
                 ..temper_engine_domain::room::HostPart::EMPTY
@@ -677,11 +678,13 @@ pub(crate) fn asking_attempt(run: engine::Assignment, behavior: ResumeAttempt) -
     asking_grants(&mut stand.worker, &run.grants);
     let mut link = LinkPeer::with_settings(&settings, &agent);
     link.open(&mut stand.worker);
-    let encoding = fixtures::encoding(&fixtures::engine());
+    let settings = fixtures::engine();
+    let encoding = fixtures::encoding(&settings);
     let engine_link::Event::Down { down, parts, .. } = crate::assignment::down(
         run.clone(),
         &fixtures::forge_table(&fixtures::forges()),
         &encoding,
+        fixtures::assignment_limits(&settings),
         &crate::values::Values::new(2, 4096),
         CHANNEL,
         fixtures::NOW,

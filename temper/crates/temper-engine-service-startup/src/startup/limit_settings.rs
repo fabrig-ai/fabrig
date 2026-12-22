@@ -183,7 +183,7 @@ pub fn take(
     if held {
         return None;
     }
-    let next = resolve_limits(inputs, durable.0, durable.1).ok()?;
+    let next = running_limits(inputs, in_force, durable.0, durable.1)?;
     let moved = Moved::between(in_force, &next);
     if moved.whole {
         return Some(Take {
@@ -196,12 +196,25 @@ pub fn take(
     }
     let jig = live_list(LimitKind::Jig, taken.0, durable.0);
     let temper = live_list(LimitKind::Temper, taken.1, durable.1);
-    let next = resolve_limits(inputs, &jig, &temper).ok()?;
+    let next = running_limits(inputs, in_force, &jig, &temper)?;
     let moved = Moved::between(in_force, &next);
     if moved.other || next.root != in_force.root.with_live_from(&next.root) {
         return None;
     }
     Some(Take { next, jig_taken: jig, temper_taken: temper, worker_live: moved.worker_live, other: moved.other })
+}
+
+fn running_limits(
+    inputs: &LimitInputs,
+    in_force: &Resolved,
+    jig: &[Override],
+    temper: &[Override],
+) -> Option<Resolved> {
+    let mut next = resolve_limits(inputs, jig, temper).ok()?;
+    // The hub event cap can take effect in worker figures without resizing
+    // the message allowance on the engine's opening link.
+    next.root.assignment.message_bytes = in_force.root.assignment.message_bytes;
+    Some(next)
 }
 
 struct Moved {
@@ -522,7 +535,7 @@ fn complete(inputs: &LimitInputs, resolved: Resolved) -> Result<Resolved, Proble
         Some(&store),
     )?;
     jig = start.engine.jig.limits;
-    let mut root = super::engine_limits(&mut jig, &own, None)?;
+    let mut root = super::engine_limits_with_agent(&mut jig, &own, start.engine.agent_charter_bytes)?;
     root.host_reply_bytes = start.engine.host_reply_bytes;
     let application = temper_protocol_store::application(&root.forge, root.tasks.spec_bytes)
         .ok_or(checks::store_refusal(crate::store::Refusal::Map(jig_protocol_store::sizes::SizeRefusal::Ceiling)))?;

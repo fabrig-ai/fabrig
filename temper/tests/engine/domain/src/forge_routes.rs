@@ -1475,6 +1475,9 @@ impl World {
                     .expect("one stock policy");
                 config.core.seed_projects[0].policy = defaults.policies.get(&1).expect("stock policy 1").clone();
                 config.core.settings.models = Box::new([model.clone()]);
+                let binding = &mut config.charter_bindings.endpoints[0];
+                binding.number = model.endpoint;
+                binding.dialect = model.dialect;
                 config.core.settings.endpoints = Box::new([jig_domain_core::EndpointFacts {
                     direct: Box::new([]),
                     providers: Box::new([]),

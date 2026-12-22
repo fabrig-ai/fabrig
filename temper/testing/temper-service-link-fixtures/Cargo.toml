@@ -21,6 +21,7 @@ temper-worker-domain.workspace = true
 temper-worker-protocol-git-world.workspace = true
 temper-limits-fixtures.workspace = true
 temper-protocol-worker-wire.workspace = true
+jig-protocol-charter.workspace = true
 jig-protocol-config.workspace = true
 jig-protocol-config-fixtures.workspace = true
 jig-protocol-engine-workers.workspace = true

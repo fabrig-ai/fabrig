@@ -22,9 +22,6 @@ mod generated {
 }
 use alloc::boxed::Box;
 
-/// The requester's preferences section title.
-pub const PREFERENCES_TITLE: &[u8] = b"Kept about this person";
-
 /// The tools whose calls are the person's alone.
 pub const PRIVATE_TOOLS: [&[u8]; 1] = [b"remember"];
 
@@ -60,7 +57,8 @@ mod see;
 mod settings;
 mod start;
 mod start_call;
-mod start_schema;
+#[cfg(test)]
+use temper_engine_domain::charter::start_schema;
 mod ways;
 pub mod wire;
 pub use ways::ways_answer;
@@ -69,7 +67,7 @@ pub use answers::{
     ForgeReadBounds, answer, answer_bounded, answer_for_decided, answer_for_job, answer_for_page, answer_for_read,
     answer_for_task, answer_for_tool, unasked_kind,
 };
-pub use calls::{call, call_configured, call_in, tools};
+pub use calls::{call, call_configured, call_in};
 pub use contract::call_for_contract;
 pub use finish::{ChangeResource, Terminal, result, turn};
 pub use reference::reference;
@@ -78,7 +76,9 @@ pub use see::{ADDRESSES, SEE_PART, see_answer};
 pub use settings::{
     settings_answer, settings_answer_bounded, settings_note, settings_repository_answer, settings_text,
 };
-pub use start::{MORE_LINE, charter, section, start};
+pub use start::{charter, start};
+pub use temper_engine_domain::charter::tools::all as tools;
+pub use temper_engine_domain::charter::{MORE_LINE, PREFERENCES_TITLE, section};
 
 fn decimal(bytes: &[u8], member: &'static [u8]) -> Result<u64, Problem> {
     if bytes.is_empty() {

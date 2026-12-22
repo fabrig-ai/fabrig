@@ -274,8 +274,9 @@ fn check_start(
     let mut expected_items = None;
     let mut frame = None;
     let mut joint = Joint::new(settings);
+    let limits = fixtures::assignment_limits(settings);
     let sent = joint.peer.sent;
-    match workers.encoded_assignment(Time::ZERO, CHANNEL, assignment.clone(), values) {
+    match workers.encoded_assignment(Time::ZERO, CHANNEL, assignment.clone(), limits, values) {
         Ok(event) => {
             let kit::Event::Down { down: hub::LinkDown::Assign { assignment }, parts, .. } = &event else {
                 panic!("assignment event")
@@ -298,7 +299,7 @@ fn check_start(
         }
         Err(_) => {
             let mut events = Queue::uncapped();
-            workers.assignment(Time::ZERO, CHANNEL, assignment.clone(), values, &mut events);
+            workers.assignment(Time::ZERO, CHANNEL, assignment.clone(), limits, values, &mut events);
             let Some(root::Event::Worker(root::WorkerInput::Link {
                 channel: CHANNEL,
                 link: root::Link::Up { up: hub::LinkUp::Answer { answer, .. }, .. },
@@ -318,15 +319,16 @@ fn check_start(
         Outcome::Crosses => {
             assert_eq!(joint.assignments.len(), 1, "{profile:?} {part:?}+{extra}");
             let kit::Event::Down { down: hub::LinkDown::Assign { assignment: expected }, .. } =
-                workers.encoded_assignment(Time::ZERO, CHANNEL, assignment.clone(), values).unwrap()
+                workers.encoded_assignment(Time::ZERO, CHANNEL, assignment.clone(), limits, values).unwrap()
             else {
                 panic!("assignment")
             };
             let (frame_bytes, whole) = frame.unwrap();
             assert_eq!(bytes, frame_bytes, "{profile:?} {part:?}+{extra}: fitted frame bytes");
-            assert_assignment(joint.assignments.get(0).unwrap(), expected, whole, settings);
+            let seen = joint.assignments.get(0).unwrap();
+            assert_assignment(seen, expected, whole, settings);
             if let Part::Charter = part {
-                assert_charter(&joint.assignments.get(0).unwrap().assignment.charter, assignment, workers, extra);
+                assert_charter(&seen.assignment.charter, assignment, workers, limits.charter_bytes, extra);
             }
             assert_eq!(joint.items.get(0), expected_items.as_ref(), "the whole workspace reaches the worker root");
             assert!(joint.answers.is_empty());
@@ -360,7 +362,7 @@ fn check_start(
     let mut small = fixtures::assignment_with_settings(fixtures::repository(8, b"acme", b"shop"), settings);
     small.task = SMALL_RUN;
     small.workspace.repositories = Box::new([]);
-    let event = workers.encoded_assignment(joint.peer.now, CHANNEL, small, values).unwrap();
+    let event = workers.encoded_assignment(joint.peer.now, CHANNEL, small, limits, values).unwrap();
     joint.peer.component.down(joint.peer.now, event, &mut joint.peer.out);
     let previous = joint.assignments.len();
     joint.settle();
@@ -397,7 +399,7 @@ fn cannot_encode_words(
                 &workers.encoding().endpoints,
             )
             .unwrap();
-            let bound = workers.encoding().charter_bytes;
+            let bound = fixtures::assignment_limits(settings).charter_bytes;
             let (field, figure) = if owned > bound {
                 ("charter.fixed_owned", owned)
             } else {
@@ -488,12 +490,12 @@ fn fitted_frame(assignment: &hub::Assignment, parts: &[wire::Part], settings: &s
     (bytes.checked_add(whole.checked_mul(saving).unwrap()).unwrap(), whole)
 }
 
-fn assert_charter(bytes: &[u8], assignment: &root::Assignment, workers: &Workers, extra: usize) {
+fn assert_charter(bytes: &[u8], assignment: &root::Assignment, workers: &Workers, bound: u64, extra: usize) {
     let mut charter =
         smith_protocol_translate::decode_charter(bytes, &smith_charter::CEILINGS, &workers.encoding().endpoints)
             .unwrap();
-    assert!(charter.owned_bytes().unwrap() <= workers.encoding().charter_bytes);
-    assert!(u64::try_from(bytes.len()).unwrap() <= workers.encoding().charter_bytes);
+    assert!(charter.owned_bytes().unwrap() <= bound);
+    assert!(u64::try_from(bytes.len()).unwrap() <= bound);
     let mut original = temper_engine_smith::charter(assignment);
     if extra != 0 {
         assert_ne!(charter.brief, original.brief, "a charter past its room has its brief fitted");
@@ -527,19 +529,20 @@ fn filled(bytes: usize) -> Box<[u8]> {
 fn assignment(settings: &settings::Engine, workers: &Workers, part: Part, extra: usize) -> root::Assignment {
     let mut run = fixtures::assignment_with_settings(fixtures::repository(7, b"acme", b"shop"), settings);
     run.workspace.repositories = Box::new([]);
+    let bound = fixtures::assignment_limits(settings).charter_bytes;
     match part {
-        Part::Charter => charter(&mut run, workers, extra),
+        Part::Charter => charter(&mut run, workers, bound, extra),
         Part::FixedCharter => {
             run.run.policy.instructions = Box::new([]);
             run.sections = Box::new([]);
-            fill_instructions(&mut run, workers, extra);
+            fill_instructions(&mut run, workers, bound, extra);
         }
         Part::Window => window(&mut run, settings, extra),
         Part::Tree => tree(&mut run, &workers.encoding().limits, extra),
         Part::Inbox => inbox(&mut run, settings, extra),
         Part::Calls => calls(&mut run, settings, extra),
         Part::All => {
-            charter(&mut run, workers, extra);
+            charter(&mut run, workers, bound, extra);
             window(&mut run, settings, extra);
             tree(&mut run, &workers.encoding().limits, extra);
             inbox(&mut run, settings, extra);
@@ -549,7 +552,7 @@ fn assignment(settings: &settings::Engine, workers: &Workers, part: Part, extra:
     run
 }
 
-fn charter(run: &mut root::Assignment, workers: &Workers, extra: usize) {
+fn charter(run: &mut root::Assignment, workers: &Workers, bound: u64, extra: usize) {
     run.run.policy.instructions = Box::new([]);
     run.sections = Box::new([
         root::BriefSection {
@@ -561,15 +564,12 @@ fn charter(run: &mut root::Assignment, workers: &Workers, extra: usize) {
             body: root::BriefBody::Text(SPECIFICATION.into()),
         },
     ]);
-    fill_instructions(run, workers, 0);
+    fill_instructions(run, workers, bound, 0);
     let mut specification = skein_lib::Writer::new(SPECIFICATION.len().checked_add(extra).unwrap());
     specification.put(SPECIFICATION).unwrap();
     specification.put(&filled(extra)).unwrap();
     run.sections[1].body = root::BriefBody::Text(specification.finish());
-    assert_eq!(
-        charter_bytes(run, workers),
-        workers.encoding().charter_bytes.checked_add(u64::try_from(extra).unwrap()).unwrap()
-    );
+    assert_eq!(charter_bytes(run, workers), bound.checked_add(u64::try_from(extra).unwrap()).unwrap());
 }
 
 fn charter_bytes(run: &root::Assignment, workers: &Workers) -> u64 {
@@ -580,9 +580,9 @@ fn charter_bytes(run: &root::Assignment, workers: &Workers) -> u64 {
     charter.owned_bytes().unwrap().max(u64::try_from(bytes.len()).unwrap())
 }
 
-fn fill_instructions(run: &mut root::Assignment, workers: &Workers, extra: usize) {
+fn fill_instructions(run: &mut root::Assignment, workers: &Workers, bound: u64, extra: usize) {
     let fixed = charter_bytes(run, workers);
-    let room = usize::try_from(workers.encoding().charter_bytes.checked_sub(fixed).unwrap()).unwrap();
+    let room = usize::try_from(bound.checked_sub(fixed).unwrap()).unwrap();
     run.run.policy.instructions = filled(room.checked_add(extra).unwrap());
 }
 fn window(run: &mut root::Assignment, settings: &settings::Engine, extra: usize) {

@@ -474,6 +474,7 @@ fn live_settings_world() -> (SettingsWorld, jig_client_kit::harness::ClientId) {
             config.core.owners[0].clone(),
             jig_domain_people::InitialOwner { project: 0, identity: config.core.owners[0].identity.clone() },
         ]);
+        config.charter_bindings = temper_engine_service::settings::charter_bindings(&engine);
         let core = jig_protocol_config::core(&engine, config.core.deployment, fixtures::SEED);
         config.core.defaults.models = core.defaults.models;
         config.core.defaults.charters = core

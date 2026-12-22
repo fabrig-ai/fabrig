@@ -8,11 +8,13 @@ use temper_worker_domain::wire as worker;
 use temper_worker_service::worker_route;
 
 fn assigned(assignment: engine::Assignment) -> (host::Assignment, Box<[jig_protocol_worker_wire::Part]>) {
-    let encoding = fixtures::encoding(&fixtures::engine());
+    let settings = fixtures::engine();
+    let encoding = fixtures::encoding(&settings);
     let event = crate::assignment::down(
         assignment,
         &fixtures::forge_table(&fixtures::forges()),
         &encoding,
+        fixtures::assignment_limits(&settings),
         &fixtures::values_with_identity(1, b"forge-token-1234"),
         Token::new(8),
         Time::ZERO,

@@ -138,6 +138,8 @@ pub fn limits() -> engine::Limits {
         history: 2,
     };
     let deliveries = WALKING_DELIVERIES;
+    let client = temper_engine_forge_world::LIMITS.client;
+    let jig = jig_protocol_config_fixtures::small();
     let journal = JournalLimits {
         commits: 3,
         held: deliveries * 3 + 16,
@@ -149,10 +151,17 @@ pub fn limits() -> engine::Limits {
     };
     let mut limits = engine::Limits {
         streams: 1,
-        routes: jig_protocol_config_fixtures::small().routes,
-        policy_bytes: jig_protocol_config_fixtures::small().core.policy_bytes,
-        call_answer_bytes: jig_protocol_config_fixtures::small().core.call_answer_bytes,
+        routes: jig.routes,
+        policy_bytes: jig.core.policy_bytes,
+        call_answer_bytes: jig.core.call_answer_bytes,
         host_reply_bytes: None,
+        assignment: engine::AssignmentLimits {
+            charter_bytes: jig.hub.charter_bytes,
+            message_bytes: skein_lib::usize_of(tasks.message_bytes),
+            reply_bytes: jig.core.call_answer_bytes,
+            forge_rows: client.rows,
+            forge_answer_bytes: client.answer_bytes,
+        },
         rerun_processes: 4,
         settings: jig_domain_core::settings::Limits {
             revisions: 4,
@@ -162,9 +171,9 @@ pub fn limits() -> engine::Limits {
             permissions: 32,
             proposals: 4,
         },
-        templates: jig_protocol_config_fixtures::small().core.templates,
+        templates: jig.core.templates,
         documents: jig_domain_core::documents::DocumentLimits {
-            roles: jig_protocol_config_fixtures::small().core.documents.roles,
+            roles: jig.core.documents.roles,
             segments: 9,
             grants: authority_limits().grants.max(tasks.authority_grants),
             executors: authority_limits().executors.max(tasks.executor_kinds),
@@ -187,7 +196,7 @@ pub fn limits() -> engine::Limits {
             records: Duration::from_secs(30 * 86_400),
             summaries: Duration::from_secs(365 * 86_400),
         },
-        waits: jig_protocol_config_fixtures::small().core.waits,
+        waits: jig.core.waits,
         journal,
         loads: loads::Limits {
             read_bytes: 65_536,
@@ -302,6 +311,8 @@ fn authority_rules(ceiling: authority::Authority) -> authority::Rules {
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "the story constructs the whole engine configuration and worker settings")]
 pub fn config(seed: u64) -> engine::Config {
+    use engine::charter_fit::{Bindings, ContextRoutes, EndpointSize};
+
     let ceiling = authority_value(1000, Box::new([authority::Executor::Charter(1)]));
     let rules = authority_rules(ceiling.clone());
     // Check the same fixture bounds without allocating a discarded live policy table.
@@ -321,6 +332,10 @@ pub fn config(seed: u64) -> engine::Config {
         requirements: Box::new([]),
     };
     engine::Config {
+        charter_bindings: Bindings {
+            endpoints: Box::new([EndpointSize { number: 1, dialect: 3, name_bytes: 8 }]),
+            context_routes: ContextRoutes::NONE,
+        },
         host_part: temper_engine_domain::room::HostPart {
             allowance: u64::MAX,
             ..temper_engine_domain::room::HostPart::EMPTY

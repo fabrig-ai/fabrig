@@ -35,6 +35,7 @@ pub(super) fn assignment() -> engine::Assignment {
         task: 23,
         attempt: 7,
         conversation: 7,
+        identity: [0; 16],
         live: jig_domain_host::LiveAsk::NONE,
         charter: 1,
         run: Box::new(engine::RunCharter {

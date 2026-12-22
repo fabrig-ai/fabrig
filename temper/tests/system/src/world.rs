@@ -68,6 +68,12 @@ pub fn config(seed: u64) -> engine::Config {
     let charter = charter();
     // The charter's model is in the catalogue, as jig's core world sets it (tests/core charters.rs).
     config.core.settings.models = Box::new([charter.policy.model.clone()]);
+    // The test link encodes this one endpoint with an empty wire name.
+    config.charter_bindings.endpoints = Box::new([engine::charter_fit::EndpointSize {
+        number: charter.policy.model.endpoint,
+        dialect: charter.policy.model.dialect,
+        name_bytes: 0,
+    }]);
     config.core.settings.endpoints = Box::new([jig_domain_core::EndpointFacts {
         direct: Box::new([]),
         providers: Box::new([]),

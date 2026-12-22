@@ -70,26 +70,30 @@ fn assigned(out: &Delivery, task: u64) -> bool {
     matches!(out, Delivery::Assigned { assignment, .. } if assignment.task == task)
 }
 
-fn encoded_items(run: engine::Assignment) -> Option<v1::Items> {
+fn encoded_items(mut run: engine::Assignment) -> Option<v1::Items> {
+    run.identity = jig_protocol_charter::run_identity(&[0; 16], run.task, run.conversation);
     let endpoints =
         smith_protocol_translate::Endpoints::new(List::from_boxed(Box::new([smith_protocol_translate::Endpoint {
             number: run.run.policy.model.endpoint,
             dialect: run.run.policy.model.dialect,
             name: b"scripted".as_slice().into(),
         }])));
+    let limits = engine::AssignmentLimits {
+        charter_bytes: assignment::WORKER_CHARTER_BYTES,
+        message_bytes: usize::MAX,
+        reply_bytes: 4096,
+        forge_rows: temper_engine_smith::ForgeReadBounds::STOCK.rows,
+        forge_answer_bytes: temper_engine_smith::ForgeReadBounds::STOCK.answer_bytes,
+    };
     let encoding = assignment::Encoding {
         context_routes: assignment::ContextRoutes::configured(&[]),
         limits: v1::CEILINGS,
         endpoints,
-        deployment: [0; 16],
-        charter_bytes: assignment::WORKER_CHARTER_BYTES,
-        message_bytes: usize::MAX,
-        reply_bytes: 4096,
-        forge_reads: temper_engine_smith::ForgeReadBounds::STOCK,
     };
     let workstream = run.workstream;
-    let wire = assignment::down(run, &Forges::with_capacity(0), &encoding, &Values::new(0, 0), CHANNEL, Time::ZERO)
-        .expect("assignment encodes");
+    let wire =
+        assignment::down(run, &Forges::with_capacity(0), &encoding, limits, &Values::new(0, 0), CHANNEL, Time::ZERO)
+            .expect("assignment encodes");
     let WireEvent::Down { down: LinkDown::Assign { assignment }, parts, .. } = wire else { panic!("assign") };
     match (assignment.assignment.workspace, parts.as_ref()) {
         (None, []) => None,

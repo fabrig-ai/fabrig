@@ -363,7 +363,9 @@ pub(crate) fn left(
 
 pub(crate) fn assignment(domain: &mut Domain, assignment: core::Assignment) -> crate::Assignment {
     let parts = domain.assignment_parts.remove(&assignment.task).expect("prepared temper assignment parts");
-    worker_link::assignment(assignment, parts)
+    let identity =
+        jig_protocol_charter::run_identity(&domain.deployment().id, assignment.task, assignment.conversation);
+    worker_link::assignment(assignment, parts, identity)
 }
 
 #[cfg(test)]

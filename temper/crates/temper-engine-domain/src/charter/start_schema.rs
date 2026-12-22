@@ -1,10 +1,10 @@
 //! The declared and whole form of `start`.
-use crate::calls::{Offer, Spec, WorkTools};
+use super::tools::{Offer, Spec, WorkTools};
 use alloc::boxed::Box;
 use skein_lib::bytes;
 use smith_domain_run::HostEffect;
 
-pub(crate) const START: Spec = Spec {
+pub const START: Spec = Spec {
     name: b"start",
     description: b"Start a granted way or delegated recipe. Set wake to hear its result regardless of policy.",
     schema: br#"{"type":"object","additionalProperties":false,"properties":{"words":{"type":"string","description":"Complete brief."},"batch":{"type":"array","description":"Each start; see host-tools.","items":{"type":"object"}},"repository":{"type":"string","description":"owner/name."},"wake":{"type":"boolean"},"way":{"type":"string","description":"Way in your grant."},"into":{"type":"integer"},"ci":{"type":"boolean"},"up_to_date":{"type":"boolean"},"approvals":{"type":"array"},"priority":{"type":"integer"},"deadline":{"type":"integer"},"recipe":{"type":"string"},"advisor":{"type":"boolean","description":"Read-only leaf."},"agree":{"type":"boolean","description":"Ask first."},"name":{"type":"string","description":"Batch name."},"after":{"type":"array"},"merge":{"type":"string"},"repairs":{"type":"string"},"producer":{"type":"integer"},"llm":{"type":"object"}}}"#,
@@ -13,7 +13,7 @@ pub(crate) const START: Spec = Spec {
     offer: Offer::Work,
 };
 
-pub(crate) fn declared(work: WorkTools, plan: bool) -> Box<[u8]> {
+pub(super) fn declared(work: WorkTools, plan: bool) -> Box<[u8]> {
     let schema = START.schema;
     let way = member(schema, b"\"way\":");
     let recipe = member(schema, b"\"recipe\":");

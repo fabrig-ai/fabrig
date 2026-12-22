@@ -8,7 +8,7 @@ use temper_engine_domain_world::{fixtures, forge_stand::ForgeStand, protocol};
 const K: u64 = 13_512; // Sol: C = ceil((1,048,576 × 2,000 + 128,000 × 10,000) / 1,000,000), K = 4C.
 const CHANNEL: Token = Token::new(7);
 
-use super::stock::box_model;
+use super::stock::{self, box_model};
 
 // Writes for the stock B2 world's sixteen tasks, people and fleet.
 const B2_WRITES: u32 = 12_186;
@@ -43,6 +43,7 @@ fn configuration() -> engine::Config {
     config.core.defaults.workers = workers;
     config.core.defaults.providers = providers;
 
+    config.charter_bindings = temper_engine_service_vocabulary::settings::charter_bindings(stock::engine());
     config.core.settings.endpoints = Box::new([jig_domain_core::EndpointFacts {
         direct: Box::new([]),
         providers: Box::new([]),

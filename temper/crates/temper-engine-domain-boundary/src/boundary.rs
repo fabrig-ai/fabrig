@@ -31,6 +31,8 @@ pub struct Assignment {
     pub attempt: u64,
     /// The conversation's first attempt, shared by its resumes.
     pub conversation: u64,
+    /// Stable run identity from the deployment, task and conversation.
+    pub identity: [u8; 16],
     /// The core's ask for live content.
     pub live: host::LiveAsk,
     /// Configured charter, never selected by the worker.

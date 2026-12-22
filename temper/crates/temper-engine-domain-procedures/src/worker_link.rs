@@ -201,11 +201,12 @@ pub struct AssignmentParts {
 }
 
 #[must_use]
-pub fn assignment(assignment: core::Assignment, parts: AssignmentParts) -> Assignment {
+pub fn assignment(assignment: core::Assignment, parts: AssignmentParts, identity: [u8; 16]) -> Assignment {
     Assignment {
         task: assignment.task,
         attempt: assignment.attempt,
         conversation: assignment.conversation,
+        identity,
         live: host::LiveAsk {
             text: assignment.live.text,
             reasoning: assignment.live.reasoning,

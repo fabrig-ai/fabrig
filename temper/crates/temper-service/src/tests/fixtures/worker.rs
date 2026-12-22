@@ -12,6 +12,7 @@ fn assigned(repository: bool) -> jig_protocol_worker_link::Request {
         assignment,
         &crate::tests::fixtures::forge_table(&crate::tests::fixtures::forges()),
         &encoding,
+        super::assignment_limits(&settings),
         &values,
         skein_lib::Token::new(1),
         NOW,

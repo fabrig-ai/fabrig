@@ -125,6 +125,7 @@ fn stock_box_with(account: OneAccount, written: WrittenStock, with_home: bool) -
     let mut core = crate::startup::core(&parsed, [31; 16], 91);
     core.kinds = crate::stock::kinds(&limits, 1);
     let mut config = engine::Config {
+        charter_bindings: crate::settings::charter_bindings(&parsed),
         host_part: temper_engine_domain::room::HostPart {
             allowance: u64::MAX,
             ..temper_engine_domain::room::HostPart::EMPTY

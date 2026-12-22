@@ -12,6 +12,7 @@ use skein_lib::{Decimal, Writer};
 
 mod admission;
 pub use admission::{check_configured, engine_refusal, engine_terms, engine_words};
+pub mod bindings;
 mod settings;
 pub use settings::{
     LimitChange, ModelLimits, RUN_BYTES_SETTING, carried_charter, journal_run_bytes, next_start_refusal,

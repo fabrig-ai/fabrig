@@ -360,6 +360,7 @@ fn completed_root(
     let store = memory_store_for(&limits, &settings.jig.limits.store, &core.settings.models);
     let (forge, identities) = crate::forge::config(&settings, seeds.deployment);
     let config = root::Config {
+        charter_bindings: settings::charter_bindings(&settings.jig),
         host_part: settings.host_part,
         period_span: settings.period_span,
         core,
@@ -1002,6 +1003,7 @@ pub fn assignment_with_settings(
         task: 7,
         attempt: 2,
         conversation: 2,
+        identity: jig_protocol_charter::run_identity(&[7; 16], 7, 2),
         live: jig_domain_host::LiveAsk::NONE,
         run: Box::new(temper_engine_domain::RunCharter {
             carried_models: temper_engine_domain::CarriedModels::All,
@@ -1051,6 +1053,10 @@ pub fn decoded_identity(value: &Secret) -> temper_protocol_worker_wire::v1::Iden
         .unwrap()
 }
 
+pub fn assignment_limits(settings: &settings::Engine) -> temper_engine_domain::AssignmentLimits {
+    limits::assignment(&settings.jig.limits, &settings.limits, settings.agent_charter_bytes)
+}
+
 pub fn encoding(settings: &settings::Engine) -> crate::assignment::Encoding {
     let mut entries = skein_lib::List::with_capacity(u32::try_from(settings.jig.llm.endpoints.len()).unwrap());
     for endpoint in &settings.jig.llm.endpoints {
@@ -1066,18 +1072,6 @@ pub fn encoding(settings: &settings::Engine) -> crate::assignment::Encoding {
         limits: wire_limits(),
         endpoints: smith_protocol_channel::Endpoints::new(entries),
         context_routes: crate::assignment::ContextRoutes::configured(&settings.jig.llm.endpoints),
-        deployment: [7; 16],
-        reply_bytes: settings.jig.limits.core.call_answer_bytes,
-        message_bytes: skein_lib::usize_of(settings.jig.limits.core.tasks.message_bytes)
-            .min(usize::try_from(settings.jig.limits.hub.event_bytes).unwrap_or(usize::MAX)),
-        forge_reads: temper_engine_smith::ForgeReadBounds {
-            rows: settings.limits.forge.client.rows,
-            answer_bytes: settings.limits.forge.client.answer_bytes,
-        },
-        charter_bytes: crate::assignment::charter_bound(
-            settings.jig.limits.hub.charter_bytes,
-            settings.agent_charter_bytes,
-        ),
     }
 }
 pub fn answer(ending: jig_domain_host::Ending) -> jig_domain_host::LinkUp {
@@ -1146,7 +1140,7 @@ pub fn settle_root_with_party(
                     } else {
                         let mut decoded = delivery;
                         if let root::Delivery::Host(host) = decoded {
-                            decoded = match crate::tools::send_host(host, engine.workers.encoding().message_bytes) {
+                            decoded = match crate::tools::send_host(host, engine.env.limits.assignment.message_bytes) {
                                 Ok((channel, down)) => root::Delivery::Link { channel, down },
                                 Err(host) => root::Delivery::Host(host),
                             };
@@ -1225,7 +1219,7 @@ pub fn settle_root_with_party(
 }
 // A restored deployment key over the completed record fixture. Ordinary
 // cold-start fixtures stay empty for startup proofs.
-fn restored_key() -> crate::Service {
+pub(super) fn restored_key() -> crate::Service {
     use jig_domain_accounts::{Holder, Kind, Stored};
     use jig_protocol_store::{SecretOwner, Secrets};
     use temper_engine_domain::{Record, Write};
@@ -1268,8 +1262,13 @@ pub fn signed_worker() -> crate::Service {
     signed_worker_on(Token::new(7))
 }
 fn signed_worker_on(channel: Token) -> crate::Service {
-    use temper_engine_domain as root;
     let mut service = restored_key();
+    sign_in_worker(&mut service, channel);
+    service
+}
+
+pub(super) fn sign_in_worker(service: &mut crate::Service, channel: Token) {
+    use temper_engine_domain as root;
     service.engine.as_mut().expect("engine").step(root::Event::Party(root::PartyInput::SignedIn {
         until: None,
         held: None,
@@ -1280,7 +1279,7 @@ fn signed_worker_on(channel: Token) -> crate::Service {
             name: b"Owner".as_slice().into(),
         },
     }));
-    settle_root(&mut service, &mut skein_lib::Queue::with_capacity(32));
+    settle_root(service, &mut skein_lib::Queue::with_capacity(32));
     // These stories exercise running work with the old fixture's run ceiling.
     // Keep stock at startup, then change the setting through the service's party path.
     let settings = engine();
@@ -1314,7 +1313,7 @@ fn signed_worker_on(channel: Token) -> crate::Service {
             kinds: Box::default(),
         }
     }));
-    settle_root(&mut service, &mut skein_lib::Queue::with_capacity(32));
+    settle_root(service, &mut skein_lib::Queue::with_capacity(32));
     service.engine.as_mut().expect("engine").step(root::Event::Worker(root::WorkerInput::Link {
         channel,
         link: root::Link::Hello {
@@ -1345,20 +1344,24 @@ fn signed_worker_on(channel: Token) -> crate::Service {
             },
         },
     }));
-    settle_root(&mut service, &mut skein_lib::Queue::with_capacity(32));
+    settle_root(service, &mut skein_lib::Queue::with_capacity(32));
     service.engine.as_mut().expect("engine").step(root::Event::Worker(root::WorkerInput::Link {
         channel,
         link: root::Link::Up { up: host::LinkUp::Logins { logins: Box::new([]) }, parts: root::Parts::none() },
     }));
-    settle_root(&mut service, &mut skein_lib::Queue::with_capacity(32));
-    service
+    settle_root(service, &mut skein_lib::Queue::with_capacity(32));
 }
 pub fn claimed_chat() -> (crate::Service, temper_engine_domain::Assignment) {
     claimed_chat_on(Token::new(7))
 }
 pub fn claimed_chat_on(channel: Token) -> (crate::Service, temper_engine_domain::Assignment) {
-    use temper_engine_domain as root;
     let mut service = signed_worker_on(channel);
+    let run = claim_chat(&mut service);
+    (service, run)
+}
+
+pub(super) fn claim_chat(service: &mut crate::Service) -> temper_engine_domain::Assignment {
+    use temper_engine_domain as root;
     service.engine.as_mut().expect("engine").step(root::Event::Party(root::PartyInput::Act {
         act: Box::new({
             let intent = chat(1, b"question");
@@ -1377,8 +1380,7 @@ pub fn claimed_chat_on(channel: Token) -> (crate::Service, temper_engine_domain:
         models: Box::new([]),
         kinds: Box::new([]),
     }));
-    let run = settle_root(&mut service, &mut skein_lib::Queue::with_capacity(32)).expect("chat assigned");
-    (service, run)
+    settle_root(service, &mut skein_lib::Queue::with_capacity(32)).expect("chat assigned")
 }
 
 pub use temper_worker_service_fixtures::{AGENT_JSON, agent, worker_agent};

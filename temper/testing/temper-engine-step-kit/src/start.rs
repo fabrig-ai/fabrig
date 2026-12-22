@@ -14,6 +14,8 @@ pub fn limits() -> engine::Limits {
     let tasks = temper_limits_fixtures::root_resume::tasks();
     let people = temper_limits_fixtures::root_resume::people();
     let fleet = temper_limits_fixtures::root_resume::fleet();
+    let client = temper_limits_fixtures::root_resume::FORGE_LIMITS.client;
+    let jig = jig_protocol_config_fixtures::small();
     let journal = JournalLimits {
         commits: 3,
         held: DELIVERIES
@@ -29,11 +31,18 @@ pub fn limits() -> engine::Limits {
     };
     engine::Limits {
         streams: 1,
-        routes: jig_protocol_config_fixtures::small().routes,
+        routes: jig.routes,
         // The same configured core byte budgets as the engine world fixture.
-        policy_bytes: jig_protocol_config_fixtures::small().core.policy_bytes,
-        call_answer_bytes: jig_protocol_config_fixtures::small().core.call_answer_bytes,
+        policy_bytes: jig.core.policy_bytes,
+        call_answer_bytes: jig.core.call_answer_bytes,
         host_reply_bytes: None,
+        assignment: engine::AssignmentLimits {
+            charter_bytes: jig.hub.charter_bytes,
+            message_bytes: skein_lib::usize_of(tasks.message_bytes),
+            reply_bytes: jig.core.call_answer_bytes,
+            forge_rows: client.rows,
+            forge_answer_bytes: client.answer_bytes,
+        },
         rerun_processes: 4,
         settings: temper_limits_fixtures::root_resume::settings(),
         templates: 2,
@@ -48,7 +57,7 @@ pub fn limits() -> engine::Limits {
             records: Duration::from_secs(30 * 86_400),
             summaries: Duration::from_secs(365 * 86_400),
         },
-        waits: jig_protocol_config_fixtures::small().core.waits,
+        waits: jig.core.waits,
         journal,
         loads: loads::Limits {
             read_bytes: 65_536,
@@ -87,7 +96,7 @@ pub fn limits() -> engine::Limits {
         accounts: temper_limits_fixtures::root_resume::accounts(),
         notes: temper_limits_fixtures::root_resume::notes(),
         forge: temper_engine_domain_forge::Limits {
-            waits: jig_protocol_config_fixtures::small().core.waits,
+            waits: jig.core.waits,
             ..temper_limits_fixtures::root_resume::FORGE_LIMITS
         },
     }
@@ -254,7 +263,13 @@ macro_rules! start_fixture {
             }
 
             pub fn config_with_project_room(seed: u64, projects: u32) -> engine::Config {
+                use engine::charter_fit::{Bindings, ContextRoutes, EndpointSize};
+
                 engine::Config {
+                    charter_bindings: Bindings {
+                        endpoints: Box::new([EndpointSize { number: 1, dialect: 3, name_bytes: 8 }]),
+                        context_routes: ContextRoutes::NONE,
+                    },
                     host_part: engine::room::HostPart { allowance: u64::MAX, ..engine::room::HostPart::EMPTY },
                     kinds_stock: engine::landing_stock(&[], &skein_lib::Map::with_capacity(0), 1, 4),
                     period_span: Duration::from_secs(7 * 24 * 60 * 60),

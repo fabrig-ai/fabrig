@@ -6,6 +6,8 @@ use temper_engine_domain_forge as forge;
 /// the core's whole, as jig's applications hold it, and temper's own.
 #[derive(Debug)]
 pub struct Config {
+    /// Checked name sizes and display-reference routes for exact charter fitting.
+    pub charter_bindings: temper_engine_domain_room::bindings::Bindings,
     /// Measured charter costs, including without an agent.
     pub host_part: temper_engine_domain_room::HostPart,
     /// Deployment funding span.
