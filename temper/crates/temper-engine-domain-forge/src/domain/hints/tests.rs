@@ -1,5 +1,5 @@
 //! Which typed hints are inputs to a change, independently of when it wakes.
-use super::concerns;
+use super::{concerns, known_commit};
 use crate::tests::{domain, fixtures};
 use crate::{ChangeRow, Name, Subscriber, Topic, What};
 use skein_forge::api::{Change, Commit, Hint};
@@ -33,6 +33,35 @@ fn pull_and_commit_hints_need_a_head_not_complete_facts() {
         let row = change_with_head(last_head);
         let hint = Hint { repository: row.repository, change, key: None };
         assert_eq!(concerns(&d, &row, &hint), expected, "{:?} with head {last_head:?}", hint.change);
+    }
+}
+
+#[test]
+fn both_bases_a_decision_read_are_its_commit_inputs() {
+    // The base moved between the branch read and the pull read: each read saw a different base.
+    const BRANCH_READ_BASE: Commit = [97; 32];
+    const PULL_READ_BASE: Commit = [96; 32];
+    let mut d = domain();
+    let row = change_with_head(Some(fixtures::HEAD));
+    let pull = skein_forge::api::Pull {
+        number: PULL,
+        state: skein_forge::api::State::Open,
+        merged: None,
+        head: Box::from(b"temper/51".as_slice()),
+        commit: fixtures::HEAD,
+        base_commit: Some(PULL_READ_BASE),
+        merge_base: None,
+        base: Box::from(b"main".as_slice()),
+        mergeable: true,
+        reviewers: Box::new([]),
+        ci: skein_forge::api::Ci::None,
+        queued: None,
+        dequeued: None,
+        size: None,
+    };
+    crate::settle::observe(&mut d, &crate::tests::env(), &row, Some(&pull), BRANCH_READ_BASE);
+    for (commit, expected) in [(BRANCH_READ_BASE, true), (PULL_READ_BASE, true), (OTHER_HEAD, false)] {
+        assert_eq!(known_commit(&d, &row, commit), expected, "{commit:?}");
     }
 }
 

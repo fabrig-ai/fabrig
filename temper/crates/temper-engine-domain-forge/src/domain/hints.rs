@@ -80,8 +80,10 @@ pub(super) fn known_commit(d: &Domain, row: &ChangeRow, head: Commit) -> bool {
     if row.change.last_head == Some(head) {
         return true;
     }
+    // Both bases the decision read are its facts: the branch read's tip and, when the base moved
+    // between the reads, the newer one the pull read reported.
     if let Some(settle) = d.settling.get(&row.task)
-        && settle.read_base() == Some(head)
+        && (settle.read_base() == Some(head) || settle.pull_base() == Some(head))
     {
         return true;
     }

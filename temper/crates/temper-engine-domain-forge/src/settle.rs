@@ -10,6 +10,9 @@ type Commit = skein_forge::api::Commit;
 pub(crate) struct Settle {
     since: Option<Wall>,
     read_base: Option<Commit>,
+    /// The base the last fresh pull read reported, which can be newer than `read_base` when the base
+    /// moves between the branch read and the pull read.
+    pull_base: Option<Commit>,
     open: Option<(Wall, Wall)>,
     pub(crate) branch: crate::domain::BranchRead,
     pub(crate) branch_push: Option<Push>,
@@ -37,6 +40,7 @@ impl Settle {
     pub(crate) const NEW: Settle = Settle {
         since: None,
         read_base: None,
+        pull_base: None,
         open: None,
         branch: crate::domain::BranchRead::NEW,
         branch_push: None,
@@ -48,6 +52,11 @@ impl Settle {
     /// The branch tip used for the last decision's base CI and comparison.
     pub(crate) fn read_base(self) -> Option<Commit> {
         self.read_base
+    }
+
+    /// The base the last fresh pull read reported: a fact of the same decision.
+    pub(crate) fn pull_base(self) -> Option<Commit> {
+        self.pull_base
     }
 
     /// First reads open no window: only a prior base read detects a move.
@@ -111,13 +120,17 @@ pub(crate) fn observe(
         Some(pull) => pull.state == skein_forge::api::State::Open && pull.merged.is_none() && !pull.mergeable,
         None => false,
     };
-    let settle = d.settling.get(&row.task).copied().unwrap_or(Settle::NEW).fold(
+    let mut settle = d.settling.get(&row.task).copied().unwrap_or(Settle::NEW).fold(
         env.wall,
         row.change.since,
         env.limits.client.settle,
         moving,
         base_tip,
     );
+    settle.pull_base = match pull {
+        Some(pull) => pull.base_commit,
+        None => None,
+    };
     d.settling.insert(row.task, settle).expect("one settle row per change");
 }
 
