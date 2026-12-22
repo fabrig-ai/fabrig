@@ -262,7 +262,7 @@ fn the_stock_copy_chat_offers_steering_without_the_full_decided() {
     assignment.run.policy.tools = jig_domain_tasks::Tools(CHAT_FAMILIES);
     for (authority, propose) in [(CHAT_FAMILIES, true), (CHAT_FAMILIES & !families.propose.0, false)] {
         assignment.run.authority.tools = jig_domain_tasks::Tools(authority);
-        let charter = crate::charter(&assignment);
+        let charter = crate::tests::fixture_charter(&assignment);
         let tools = &charter.grants.host_tools;
         for name in [b"message".as_slice(), b"introduce", b"amend", b"release", b"measure", b"cancel", b"read_task"] {
             assert!(super::declaration_named(tools, name).is_some(), "missing {name:?}");

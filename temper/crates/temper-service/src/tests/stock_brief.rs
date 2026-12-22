@@ -45,7 +45,7 @@ impl Assignments {
         }
     }
 
-    fn assignment(&self, number: u32, open: bool, body: usize) -> temper_engine_domain::Assignment {
+    fn assignment(&self, number: u32, open: bool, body: usize) -> fixtures::BriefAssignment {
         let engine = super::initial_engine();
         let charter = engine.charters.iter().find(|charter| charter.number == number).unwrap();
         let mut policy =
@@ -96,7 +96,7 @@ impl Assignments {
         } else {
             jig_domain_tasks::Contract::Change { connector: 0, kind: 1, words: 1024, choices: Box::new([]) }
         };
-        assignment.sections = (0..64)
+        let sections = (0..64)
             .map(|index| temper_engine_domain::BriefSection {
                 kind: temper_engine_domain::BriefKind::Core(jig_domain_brief::Core::Attempts),
                 body: temper_engine_domain::BriefBody::Text(
@@ -105,17 +105,21 @@ impl Assignments {
                 ),
             })
             .collect();
-        assignment
+        (assignment, sections)
     }
 }
 
-fn assignment(number: u32, open: bool, body: usize) -> temper_engine_domain::Assignment {
+fn assignment(number: u32, open: bool, body: usize) -> fixtures::BriefAssignment {
     Assignments::new().assignment(number, open, body)
 }
 
-fn brief_charter(assignment: &temper_engine_domain::Assignment) -> run::Charter {
-    let charter = temper_engine_smith::charter(assignment);
-    if assignment.charter == 17 {
+fn raw_charter((assignment, sections): &fixtures::BriefAssignment) -> run::Charter {
+    temper_engine_smith::charter(assignment, sections.clone())
+}
+
+fn brief_charter(assignment: &fixtures::BriefAssignment) -> run::Charter {
+    let charter = raw_charter(assignment);
+    if assignment.0.charter == 17 {
         assert_eq!(charter.mode, run::Mode::Finite);
         assert!(charter.conversation);
     }
@@ -147,7 +151,7 @@ fn red_is_offered_only_to_stock_delegators_with_room_for_their_briefs() {
     let limits = configured().service.limits.domain.run;
     for charter in &engine(&generated()).charters {
         let number = charter.number;
-        let charter = temper_engine_smith::charter(&assignment(number, false, 0));
+        let charter = raw_charter(&assignment(number, false, 0));
         assert!(run::brief_room(&charter, None, &limits).unwrap() >= 2_048, "charter {number}");
         if number == 5 {
             let room = run::brief_room(&charter, Some(&workspace(true)), &limits).unwrap();
@@ -167,7 +171,7 @@ fn finding_is_offered_only_to_stock_delegators_with_room_for_their_briefs() {
     let limits = configured().service.limits.domain.run;
     let mut declarations = skein_lib::List::uncapped();
     for number in engine(&generated()).charters.iter().map(|charter| charter.number) {
-        let charter = temper_engine_smith::charter(&assignment(number, false, 0));
+        let charter = raw_charter(&assignment(number, false, 0));
         let room = run::brief_room(&charter, None, &limits).expect("stock host part fits");
         eprintln!(
             "finding host part: charter {number}: non-brief={}, room={room}, bound={}",
@@ -227,7 +231,7 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
             run::brief_bytes(&charter.brief).unwrap(),
             i64::from(room).checked_sub(i64::try_from(run::brief_bytes(&charter.brief).unwrap()).unwrap()).unwrap()
         );
-        let original = temper_engine_smith::charter(&assignment);
+        let original = raw_charter(&assignment);
         let receiving = run::charter_room(workspace.as_ref(), &limits).unwrap();
         eprintln!(
             "receiving row: charter {number} open={open}: owned={} room={receiving}",
@@ -303,7 +307,7 @@ fn the_stock_brief_with_a_whole_spec_fits_both_receiving_bounds() {
     let brief = crate::limits::stock().root.brief;
     assert!(brief.parts >= TASK_PARTS);
     let assignments = Assignments::new();
-    let largest = temper_engine_smith::charter(&assignments.assignment(5, false, 0));
+    let largest = raw_charter(&assignments.assignment(5, false, 0));
     let room = run::brief_room(&largest, Some(&workspace(true)), &limits).unwrap();
     assert_eq!(room, CHARTER_5_HOST_ROOM, "charter 5's maximal non-brief host part leaves this room");
 
@@ -329,8 +333,8 @@ fn the_stock_brief_with_a_whole_spec_fits_both_receiving_bounds() {
     ] {
         let mut assignment = assignments.assignment(number, open, 0);
         // Fixed declarations do not depend on the brief's text.
-        let whole = temper_engine_smith::charter(&assignment);
-        assignment.sections = sections.clone();
+        let whole = raw_charter(&assignment);
+        assignment.1 = sections.clone();
         let mut charter = brief_charter(&assignment);
         assert_eq!(charter.brief.sections.len(), 64);
         assert_eq!(
@@ -377,10 +381,10 @@ fn the_stock_brief_with_a_whole_spec_fits_both_receiving_bounds() {
 fn charter_five_with_a_workspace_keeps_a_whole_spec() {
     let limits = configured().service.limits.domain.run;
     let mut assignment = assignment(5, false, 0);
-    assignment.sections = task_section(REFERENCE_SPEC_BYTES);
-    let charter = temper_engine_smith::charter(&assignment);
+    assignment.1 = task_section(REFERENCE_SPEC_BYTES);
+    let charter = raw_charter(&assignment);
     let mounted = workspace(true);
-    let mut fitted = temper_engine_smith::charter(&assignment);
+    let mut fitted = raw_charter(&assignment);
     temper_protocol_brief::fit_brief(&mut fitted, Some(&mounted), &limits);
     assert!(fitted == charter, "charter 5 cut a {REFERENCE_SPEC_BYTES}-byte spec");
     assert!(fitted.owned_bytes().unwrap() <= run::charter_room(Some(&mounted), &limits).unwrap());
@@ -401,9 +405,9 @@ fn reference_spec_receiving_rows(assignments: &Assignments) {
     let configuration = fixtures::stock_configuration(63_740, 48_000).expect("reference agent");
     let limits = configuration.service.limits.domain.run;
     let mut assignment = assignments.assignment(2, false, 0);
-    assignment.run.policy = crate::tests::reference_settings::charter(&assignments.defaults, 2).policy;
-    assignment.sections = task_section(0);
-    let empty = temper_engine_smith::charter(&assignment);
+    assignment.0.run.policy = crate::tests::reference_settings::charter(&assignments.defaults, 2).policy;
+    assignment.1 = task_section(0);
+    let empty = raw_charter(&assignment);
     let mounted = workspace(true);
     let owned_room = run::charter_room(Some(&mounted), &limits).unwrap();
     let rendered_room = u64::from(run::brief_room(&empty, Some(&mounted), &limits).unwrap());
@@ -416,9 +420,9 @@ fn reference_spec_receiving_rows(assignments: &Assignments) {
     assert!(room >= REFERENCE_SPEC_BYTES, "the reference coding charter must hold a whole spec");
     let past_room = room.checked_add(1).unwrap();
     for (size, whole) in [(REFERENCE_SPEC_BYTES, true), (room, true), (past_room, false), (131_072, false)] {
-        let mut charter = temper_engine_smith::charter(&assignment);
+        let mut charter = raw_charter(&assignment);
         charter.brief.sections[0].text = vec![b's'; size].into();
-        let mut original = temper_engine_smith::charter(&assignment);
+        let mut original = raw_charter(&assignment);
         original.brief.sections[0].text = vec![b's'; size].into();
         temper_protocol_brief::fit_brief(&mut charter, Some(&mounted), &limits);
         assert!(charter.owned_bytes().unwrap() <= owned_room);
@@ -607,7 +611,7 @@ fn measure_turn(number: u32) {
     let meter = Meter::new();
     meter.start();
     let mut domain = smith_domain::Domain::new(&limits, config.service.domain, config.service.rg.is_some(), 7);
-    let mut charter = temper_engine_smith::charter(&assignment);
+    let mut charter = raw_charter(&assignment);
     let workspace = workspace(number != 4);
     temper_protocol_brief::fit_brief(&mut charter, Some(&workspace), &limits.run);
     let mut events = Queue::uncapped();

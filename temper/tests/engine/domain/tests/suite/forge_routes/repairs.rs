@@ -1,6 +1,7 @@
 //! A goal's repair names a red landing and keeps it across restart; a red landing on another branch is refused.
 use super::*;
 use temper_engine_domain_forge_change::State;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::tier_runs::{
     self, LANDING_TICKS, RUN_TICKS, Tier, change, change_state, merge, restart_cut, until,
 };
@@ -12,7 +13,7 @@ const GOAL_BUDGET: u64 = 400; // The tiers fixture funds four producers while th
 // Four changes reserve their results while the goal retains branch and CI news.
 const GOAL_INBOX_MESSAGES: u32 = 32;
 
-fn red_range() -> (World, engine::Assignment, [u64; 3]) {
+fn red_range() -> (World, ObservedRun, [u64; 3]) {
     let (world, goal, landings) = red_landings(
         &[
             (93, b"docs", b"only documentation"),
@@ -24,7 +25,7 @@ fn red_range() -> (World, engine::Assignment, [u64; 3]) {
     (world, goal, landings.try_into().expect("three range landings"))
 }
 
-fn red_landings(edits: &[(u64, &[u8], &[u8])], red: usize) -> (World, engine::Assignment, Vec<u64>) {
+fn red_landings(edits: &[(u64, &[u8], &[u8])], red: usize) -> (World, ObservedRun, Vec<u64>) {
     use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
     let mut world = tier_runs::world(false, Tier::default());
     world.env.limits.tasks.inbox_messages = GOAL_INBOX_MESSAGES;

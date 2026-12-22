@@ -17,7 +17,9 @@ use smith_domain_session::llm::Block;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use temper_client_domain::{self as client, Event as RootEvent, Request};
 use temper_engine_domain as engine;
-use temper_engine_domain_world::{direct::Driver, forge_stand::ForgeStand, store::Store, walking};
+use temper_engine_domain_world::{
+    direct::Driver, forge_stand::ForgeStand, observed_run::ObservedRun, store::Store, walking,
+};
 
 pub mod ways;
 
@@ -92,8 +94,8 @@ pub struct Joint {
     pub runs_answered: u32,
     /// Delivered me documents, including the initial watch answer.
     pub me_deliveries: usize,
-    /// Worker assignments retained for assertions about requester notifications.
-    pub assignments: Vec<engine::Assignment>,
+    /// Worker assignments retained with the charter delivered for each attempt.
+    pub assignments: Vec<ObservedRun>,
     trial_config: Option<engine::Config>,
     restart_with_same_settings: bool,
     reply_script: Option<ReplyScript>,
@@ -2604,7 +2606,6 @@ impl Joint {
         );
     }
     fn assigned_reply(&mut self, assignment: &engine::Assignment) {
-        self.assignments.push(assignment.clone());
         let read = assignment.messages.last().map(|word| word.number);
         match self.reply_script.take() {
             Some(ReplyScript::AtOnce(words)) => {
@@ -2700,7 +2701,8 @@ impl Joint {
                     engine::Parts::none(),
                 );
             }
-            if let engine::Delivery::Assigned { assignment, .. } = &delivery {
+            if let engine::Delivery::Assigned { assignment, fitted, .. } = &delivery {
+                self.assignments.push(ObservedRun::from_delivery(assignment, fitted));
                 self.assigned_reply(assignment);
             }
             self.packet(engine::Request::Party(engine::PartyRequest::Deliver(delivery)));

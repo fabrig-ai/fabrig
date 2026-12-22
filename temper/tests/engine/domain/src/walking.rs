@@ -22,6 +22,9 @@ use temper_engine_domain::{Delivery, JournalLimits, Record, loads};
 // Deliveries for the walking world's fleet burst and continuation.
 const WALKING_DELIVERIES: u32 = 26;
 
+/// Wire name of the walking fixture's one endpoint.
+pub const ENDPOINT_NAME: &[u8] = b"scripted";
+
 /// This world's funding span.
 pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
@@ -333,7 +336,11 @@ pub fn config(seed: u64) -> engine::Config {
     };
     engine::Config {
         charter_bindings: Bindings {
-            endpoints: Box::new([EndpointSize { number: 1, dialect: 3, name_bytes: 8 }]),
+            endpoints: Box::new([EndpointSize {
+                number: 1,
+                dialect: 3,
+                name_bytes: u32::try_from(ENDPOINT_NAME.len()).expect("fixture endpoint name"),
+            }]),
             context_routes: ContextRoutes::NONE,
         },
         host_part: temper_engine_domain::room::HostPart {
@@ -1164,9 +1171,11 @@ impl World {
                 assert_eq!(to, ReplyTo::new(Token::new(103)));
                 self.referee.cancelled(&self.store.rows, task).expect("cancel reply follows durable close");
             }
-            Delivery::Assigned { channel, assignment } => {
+            Delivery::Assigned { channel, assignment, fitted } => {
                 self.check_assignment(channel, &assignment);
-                self.referee.assigned(&self.store.rows, &assignment).expect("committed claim and real brief");
+                self.referee
+                    .assigned(&self.store.rows, &assignment, &fitted.charter)
+                    .expect("committed claim and real brief");
                 self.assignment = Some(*assignment);
                 self.turn(1);
             }
@@ -1400,7 +1409,7 @@ fn provider_setting() -> jig_domain_core::settings::ProviderSetting {
         provider: Provider {
             number: 1,
             name: b"Scripted".as_slice().into(),
-            endpoint: Some(b"scripted".as_slice().into()),
+            endpoint: Some(ENDPOINT_NAME.into()),
             direct: None,
             list: None,
             signed_in_plan: false,
@@ -1411,7 +1420,7 @@ fn provider_setting() -> jig_domain_core::settings::ProviderSetting {
         },
         endpoints: Box::new([Endpoint {
             number: 1,
-            name: b"scripted".as_slice().into(),
+            name: ENDPOINT_NAME.into(),
             provider: b"Scripted".as_slice().into(),
             dialect: 3,
             program: None,

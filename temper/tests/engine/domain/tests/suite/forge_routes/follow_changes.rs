@@ -11,6 +11,7 @@ use super::*;
 use forge_top::{FollowRow, FollowState, settings as s};
 use jig_domain_core::settings as cs;
 use temper_client_protocol_wire::v1::Record as CodecRecord;
+use temper_engine_domain_world::observed_run::ObservedRun;
 const NO_STARTED_FROM: &[u64] = &[];
 const SOURCE: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 3 };
 const TARGET: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 4 };
@@ -526,7 +527,7 @@ fn ended_task(world: &World, task: u64) -> &tasks::TaskRecord {
     };
     row
 }
-pub(crate) fn next_delegate(world: &mut World, change: u64, previous: u64) -> engine::Assignment {
+pub(crate) fn next_delegate(world: &mut World, change: u64, previous: u64) -> ObservedRun {
     for _ in 0..temper_engine_domain_world::tier_runs::RUN_TICKS {
         world.tick();
         // A way can review the head before its follow check asks for a repair.

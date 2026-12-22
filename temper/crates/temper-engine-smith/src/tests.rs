@@ -13,7 +13,7 @@ use temper_engine_domain as engine;
 
 const CALL_TASK: u64 = 23;
 
-use crate::{ChangeResource, Problem, answer, call, result, start, tools, turn};
+use crate::{ChangeResource, Problem, answer, call, result, tools, turn};
 
 fn decoded(tool: &[u8], json: &[u8]) -> Result<crate::Decoded, Problem> {
     let input = run::HostInput::attested(json.into()).expect("bounded object exterior");
@@ -29,7 +29,6 @@ fn decided(tool: &[u8], json: &[u8]) -> Result<engine::Call, Problem> {
 
 pub(super) fn assignment() -> engine::Assignment {
     engine::Assignment {
-        model_routes: engine::charter_fit::ModelRoutes::empty(),
         requester: tasks::Party::Person(1),
         confined: false,
         in_work: false,
@@ -99,10 +98,6 @@ pub(super) fn assignment() -> engine::Assignment {
             },
             budget: 40,
         }),
-        sections: Box::new([engine::BriefSection {
-            kind: engine::BriefKind::Core(brief::Core::Task),
-            body: engine::BriefBody::Text(b"Say hello".as_slice().into()),
-        }]),
         messages: Box::new([]),
         saved: Box::new([]),
         workspace: engine::ForgeWorkspace::default(),
@@ -120,12 +115,22 @@ pub(super) fn assignment() -> engine::Assignment {
     }
 }
 
+pub(crate) fn fixture_charter(assignment: &engine::Assignment) -> run::Charter {
+    crate::charter(
+        assignment,
+        Box::new([engine::BriefSection {
+            kind: engine::BriefKind::Core(brief::Core::Task),
+            body: engine::BriefBody::Text(b"Say hello".as_slice().into()),
+        }]),
+    )
+}
+
 #[test]
 fn charters_carry_the_engines_host_tools_contract() {
     let assignment = assignment();
-    assert_eq!(crate::charter(&assignment).grants.contract, crate::wire::VERSION);
-    let smith::Event::Start(started) = start(
-        &assignment,
+    assert_eq!(fixture_charter(&assignment).grants.contract, crate::wire::VERSION);
+    let smith::Event::Start(started) = crate::start(
+        (&assignment, fixture_charter(&assignment)),
         None,
         None,
         ReplyTo::new(Token::new(50)),
@@ -142,8 +147,8 @@ fn charters_carry_the_engines_host_tools_contract() {
 fn root_charter_becomes_a_smith_start_with_ordered_brief_and_exact_budget() {
     let window = smith::Window { turns: 1, bytes: 100_000 };
     let smith::Event::Start(smith::Start { activation, charter, grants, transcript, window: started_window, .. }) =
-        start(
-            &assignment(),
+        crate::start(
+            (&assignment(), fixture_charter(&assignment())),
             None,
             None,
             ReplyTo::new(Token::new(50)),
@@ -357,7 +362,7 @@ fn a_charters_mode_is_its_tasks_ending() {
         let mut assignment = assignment();
         assignment.run.ended_by = ended_by;
         assignment.run.contract = tasks::Contract::Change { connector: 1, kind: 1, words: 128, choices: Box::new([]) };
-        let charter = crate::charter(&assignment);
+        let charter = fixture_charter(&assignment);
         assert_eq!(charter.mode, mode);
         assert!(charter.grants.wait);
         assert_eq!(charter.grants.deliver, deliver);
@@ -368,7 +373,7 @@ fn a_charters_mode_is_its_tasks_ending() {
 fn a_report_run_cannot_modify_without_delivery() {
     let mut assignment = assignment();
     assignment.run.policy.modify = true;
-    let charter = crate::charter(&assignment);
+    let charter = fixture_charter(&assignment);
     assert_eq!(charter.mode, run::Mode::Finite);
     assert!(charter.grants.deliver.is_none());
     assert!(!charter.grants.tools.modify);
@@ -401,7 +406,7 @@ fn delivering_assignment() -> engine::Assignment {
 
 #[test]
 fn a_report_run_delivers_its_repository_with_checks_and_keeps_its_report_outcome() {
-    let charter = crate::charter(&delivering_assignment());
+    let charter = fixture_charter(&delivering_assignment());
     assert_eq!(charter.mode, run::Mode::Finite);
     let deliver = charter.grants.deliver.expect("the workspace delivers");
     assert!(deliver.checks_must_pass);
@@ -427,11 +432,11 @@ fn copy_assignment() -> engine::Assignment {
 
 #[test]
 fn only_a_copy_delivery_adds_optional_way_and_wake() {
-    let copy = crate::charter(&copy_assignment());
-    let goal = crate::charter(&delivering_assignment());
+    let copy = fixture_charter(&copy_assignment());
+    let goal = fixture_charter(&delivering_assignment());
     let mut change = delivering_assignment();
     change.run.contract = tasks::Contract::Change { connector: 1, kind: 1, words: 128, choices: Box::new([]) };
-    let change = crate::charter(&change);
+    let change = fixture_charter(&change);
     let fields = copy.grants.deliver.unwrap().fields;
     let title_and_body = goal.grants.deliver.unwrap().fields;
     assert_eq!(&fields[..2], &*title_and_body);
@@ -479,8 +484,8 @@ fn a_run_starts_with_its_models_default_speed() {
         output_price: 60,
     }]);
     model.speed = Some(b"ultrafast".as_slice().into());
-    let smith::Event::Start(started) = start(
-        &assignment,
+    let smith::Event::Start(started) = crate::start(
+        (&assignment, fixture_charter(&assignment)),
         None,
         None,
         ReplyTo::new(Token::new(50)),
@@ -505,7 +510,7 @@ fn a_delivering_run_charter_names_no_check_bound() {
             assignment.workspace.repositories[0].start =
                 engine::ForgeStart::Merge { branch: b"temper/23/r23".as_slice().into(), base: [7; 32] };
         }
-        let charter = crate::charter(&assignment);
+        let charter = fixture_charter(&assignment);
         assert!(charter.grants.deliver.is_some());
         assert_eq!(charter.check_timeout, None);
     }
@@ -515,7 +520,7 @@ fn a_delivering_run_charter_names_no_check_bound() {
 fn an_open_run_cannot_deliver_its_repository() {
     let mut assignment = delivering_assignment();
     assignment.run.ended_by = tasks::EndedBy::Requester;
-    let charter = crate::charter(&assignment);
+    let charter = fixture_charter(&assignment);
     assert_eq!(charter.mode, run::Mode::Open);
     assert!(charter.grants.deliver.is_none());
     assert!(!charter.grants.tools.modify);
@@ -528,7 +533,7 @@ fn an_open_run_cannot_modify_even_when_policy_requests_it() {
     assignment.run.contract = tasks::Contract::Change { connector: 1, kind: 1, words: 128, choices: Box::new([]) };
     assignment.run.policy.modify = true;
     assignment.run.policy.shell = true;
-    let charter = crate::charter(&assignment);
+    let charter = fixture_charter(&assignment);
     assert_eq!(charter.mode, run::Mode::Open);
     assert!(charter.grants.deliver.is_none());
     assert!(!charter.grants.tools.modify);
@@ -541,7 +546,7 @@ fn a_finite_change_run_keeps_its_modify_policy() {
         let mut assignment = assignment();
         assignment.run.contract = tasks::Contract::Change { connector: 1, kind: 1, words: 128, choices: Box::new([]) };
         assignment.run.policy.modify = modify;
-        let charter = crate::charter(&assignment);
+        let charter = fixture_charter(&assignment);
         assert_eq!(charter.mode, run::Mode::Finite);
         assert!(charter.grants.deliver.is_some());
         assert_eq!(charter.grants.tools.modify, modify);
@@ -566,8 +571,8 @@ fn a_starting_run_hears_its_met_dependency_by_name() {
         passed: None,
     }]);
     let window = smith::Window { turns: 1, bytes: 100_000 };
-    let smith::Event::Start(smith::Start { messages, .. }) = start(
-        &assignment,
+    let smith::Event::Start(smith::Start { messages, .. }) = crate::start(
+        (&assignment, fixture_charter(&assignment)),
         None,
         None,
         ReplyTo::new(Token::new(50)),
@@ -610,8 +615,8 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
             passed: None,
         },
     ]);
-    let smith::Event::Start(smith::Start { messages, .. }) = start(
-        &assignment,
+    let smith::Event::Start(smith::Start { messages, .. }) = crate::start(
+        (&assignment, fixture_charter(&assignment)),
         None,
         None,
         ReplyTo::new(Token::new(50)),
@@ -645,14 +650,14 @@ fn selected_llm_bindings_reach_smith() {
         jig_domain_authority::AccountBinding { provider: 1, account: 11, source: 17 },
         jig_domain_authority::AccountBinding { provider: 2, account: 19, source: 23 },
     ]);
-    let charter = crate::charter(&assignment);
+    let charter = fixture_charter(&assignment);
     assert_eq!(charter.llm.account, Some(17));
     assert_eq!(charter.llm.effort.as_deref(), Some(b"high".as_slice()));
     assert_eq!(charter.models[0].account, Some(23));
     assert_eq!(charter.models[0].model, alternative.name);
     assert_eq!(charter.models[0].effort, alternative.effort);
     assignment.run.sources = Box::new([None, None]);
-    let charter = crate::charter(&assignment);
+    let charter = fixture_charter(&assignment);
     assert_eq!(charter.llm.account, None);
     assert_eq!(charter.models[0].account, None);
 }
@@ -1568,7 +1573,7 @@ fn a_charter_resumes_when_its_policy_does_and_turns_are_kept() {
     {
         assignment.run.policy.resume = resume;
         assignment.transcript = if turns { Box::new([b"turn".as_slice().into()]) } else { Box::new([]) };
-        assert_eq!(crate::charter(&assignment).resume, expected, "resume={resume}, turns={turns}");
+        assert_eq!(fixture_charter(&assignment).resume, expected, "resume={resume}, turns={turns}");
     }
 }
 

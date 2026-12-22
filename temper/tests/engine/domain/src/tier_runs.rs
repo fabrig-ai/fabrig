@@ -1,5 +1,6 @@
 //! Engine story fixtures for after-landing runs.
 use crate::forge_routes::{Gate, StoryLimits, World};
+use crate::observed_run::ObservedRun;
 use crate::tier_runs;
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::api as raw;
@@ -251,7 +252,7 @@ fn news_world_with(
 }
 
 /// A tracked goal, following the variant the world offers: into main or on its own branch.
-pub fn goal(world: &mut World, key: u8) -> engine::Assignment {
+pub fn goal(world: &mut World, key: u8) -> ObservedRun {
     let mut call = crate::starting::goal_call(
         b"goal",
         1,

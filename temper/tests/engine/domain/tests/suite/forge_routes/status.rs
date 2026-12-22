@@ -7,6 +7,7 @@ use skein_lib::{List, Wall};
 use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_domain_forge_change::Delegate;
 use temper_engine_domain_world::kinds;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const PROJECT: u32 = 1;
@@ -171,7 +172,7 @@ fn ready_with(allowed: bool, funded: bool) -> World {
     land_and_look(&mut world, &requester);
     world
 }
-fn opened_chat(allowed: bool, funded: bool) -> (World, engine::Assignment) {
+fn opened_chat(allowed: bool, funded: bool) -> (World, ObservedRun) {
     opened_chat_in(status_world(allowed, funded))
 }
 fn host_status_world(world: &mut World) {
@@ -186,13 +187,13 @@ fn host_status_world(world: &mut World) {
     world.send(hello_event);
     looked(world, 170);
 }
-fn opened_chat_in(world: World) -> (World, engine::Assignment) {
+fn opened_chat_in(world: World) -> (World, ObservedRun) {
     opened_requester(world, true)
 }
-fn opened_requester(world: World, track_goal: bool) -> (World, engine::Assignment) {
+fn opened_requester(world: World, track_goal: bool) -> (World, ObservedRun) {
     open_requester(world, track_goal, true)
 }
-fn open_requester(world: World, track_goal: bool, agent_on: bool) -> (World, engine::Assignment) {
+fn open_requester(world: World, track_goal: bool, agent_on: bool) -> (World, ObservedRun) {
     use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
     let kind = if track_goal { ChangeOwner::Goal } else { ChangeOwner::Untracked };
     let bound = world.env.limits.tasks.result_bytes;
@@ -294,7 +295,7 @@ fn land_started(world: &mut World, change: u64, number: u64, landed: u64) -> u64
     );
     change
 }
-fn run(world: &World) -> engine::Assignment {
+fn run(world: &World) -> ObservedRun {
     world
         .assigned
         .iter()
@@ -493,13 +494,13 @@ fn stock_change_delegates(restart: bool) {
     world.close();
 }
 
-fn roles_world() -> (World, engine::Assignment) {
+fn roles_world() -> (World, ObservedRun) {
     roles_world_with_spec(None)
 }
-fn roles_world_with_spec(spec_bytes: Option<u32>) -> (World, engine::Assignment) {
+fn roles_world_with_spec(spec_bytes: Option<u32>) -> (World, ObservedRun) {
     roles_world_after_open(opened_chat_in(status_world_with_spec(true, true, spec_bytes)))
 }
-fn roles_world_after_open((mut world, requester): (World, engine::Assignment)) -> (World, engine::Assignment) {
+fn roles_world_after_open((mut world, requester): (World, ObservedRun)) -> (World, ObservedRun) {
     settle(&mut world);
     drain_api(&mut world);
     let mut header = world.store.header();
@@ -546,7 +547,7 @@ fn standing_role(world: &mut World, key: u8) -> u64 {
     assignment.task
 }
 
-fn start_standing_role(world: &mut World, key: u8) -> engine::Assignment {
+fn start_standing_role(world: &mut World, key: u8) -> ObservedRun {
     let intent = world.chat(PROJECT, b"Watch the tests");
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -1086,7 +1087,7 @@ fn the_run_offers_only_see_and_keeps_no_grants_or_workspace() {
     assert_eq!(task.authority.delegation.tasks, 0);
     assert_eq!(task.authority.delegation.depth, 0);
     assert!(agent.workspace.repositories.is_empty());
-    let charter = temper_engine_smith::charter(&agent);
+    let charter = agent.charter();
     assert_eq!(charter.grants.host_tools.iter().map(|tool| tool.name.as_ref()).collect::<Vec<_>>(), [b"see"]);
     let (error, text) = status_host_call(&mut world, &agent, 1, b"see", br#"{"address":"settings"}"#, false);
     assert!(error && text.starts_with("see: no address settings"), "{text}");

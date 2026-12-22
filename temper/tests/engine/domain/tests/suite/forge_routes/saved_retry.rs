@@ -1,6 +1,7 @@
 //! A real checkout saves a repair, then the root assigns its retry from that tree.
 use super::*;
 use skein_lib::{Env, Queue, Wall};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_fake_checkout::{
     Checkout,
     git::{Created, Fault, Pushed, Remote, Tree, Want},
@@ -393,7 +394,7 @@ pub(super) fn finish_change(world: &mut World, run: &engine::Assignment, words: 
     world.send(event);
 }
 
-pub(super) fn saved_repair_retry() -> (World, Workspace, engine::Assignment, Box<[u8]>) {
+pub(super) fn saved_repair_retry() -> (World, Workspace, ObservedRun, Box<[u8]>) {
     let (mut world, _, producer, branch) = change_world(true, 1000, None);
     world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"needs repair", 1)

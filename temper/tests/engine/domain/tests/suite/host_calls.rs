@@ -445,7 +445,7 @@ fn reference_work(
     let goal = world.assigned.last().expect("coordinator assigned").clone();
     assert_eq!(goal.task, task);
     assert_eq!(goal.charter, 5);
-    (world, goal)
+    (world, goal.assignment)
 }
 
 fn person_choice_method(mut world: PersonWorld) -> PersonWorld {

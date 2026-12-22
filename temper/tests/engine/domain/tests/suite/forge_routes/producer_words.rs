@@ -4,6 +4,7 @@ use super::questions::{
 };
 use super::*;
 use temper_engine_domain_forge_change::{Delegate, Stands, Waiting};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const TICKS: u32 = 200;
 const CALL: u64 = 100;
@@ -18,7 +19,7 @@ fn send(world: &mut World, requester: &engine::Assignment, change: u64) {
     );
 }
 
-fn next_attempt(world: &mut World, producer: &engine::Assignment) -> engine::Assignment {
+fn next_attempt(world: &mut World, producer: &engine::Assignment) -> ObservedRun {
     for _ in 0..TICKS {
         world.tick();
         if let Some(run) = world.assigned.iter().find(|run| run.task == producer.task && run.attempt > producer.attempt)

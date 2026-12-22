@@ -5,6 +5,7 @@ pub(super) mod person;
 use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::{Blocked, Route, Stands, State};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const NO_STARTED_FROM: &[u64] = &[];
 const TICKS: u32 = 200;
@@ -20,11 +21,11 @@ const CALL: u64 = 93;
 const BUDGET: u64 = 200;
 // Keep ordinary relay stories within the stall; the stall story advances the clock.
 
-pub(super) fn plan_world(bound: Option<u32>) -> (World, engine::Assignment) {
+pub(super) fn plan_world(bound: Option<u32>) -> (World, ObservedRun) {
     plan_world_with(bound, false)
 }
 
-fn plan_world_with(bound: Option<u32>, across: bool) -> (World, engine::Assignment) {
+fn plan_world_with(bound: Option<u32>, across: bool) -> (World, ObservedRun) {
     plan_world_with_limits(bound, &StoryLimits { across, ..StoryLimits::default() }, false)
 }
 
@@ -32,7 +33,7 @@ pub(super) fn plan_world_with_limits(
     bound: Option<u32>,
     limits: &StoryLimits,
     silent_ci: bool,
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     plan_world_with_gate(bound, Gate::default(), limits, silent_ci)
 }
 
@@ -41,7 +42,7 @@ pub(super) fn plan_world_with_gate(
     gate: Gate,
     timing: &StoryLimits,
     silent_ci: bool,
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     plan_world_with_pull_room(bound, gate, timing, silent_ci, None)
 }
 
@@ -51,7 +52,7 @@ fn plan_world_with_pull_room(
     timing: &StoryLimits,
     silent_ci: bool,
     pull_room: Option<u32>,
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     start_plan_world(plan_world_fixture(bound, gate, timing, silent_ci, pull_room), timing.turn)
 }
 
@@ -85,7 +86,7 @@ pub(super) fn plan_world_fixture(
     world.with_forge_client(client)
 }
 
-pub(super) fn start_plan_world(world: World, turn: bool) -> (World, engine::Assignment) {
+pub(super) fn start_plan_world(world: World, turn: bool) -> (World, ObservedRun) {
     use temper_engine_domain_world::forge_routes::{
         ChangeOwner, change_method, change_owner_delegate, start_change_owner,
     };
@@ -189,7 +190,7 @@ pub(super) fn make_raw_change(world: &mut World, owner: &engine::Assignment, num
     made[0].task
 }
 
-pub(crate) fn next_producer(world: &mut World, change: u64) -> engine::Assignment {
+pub(crate) fn next_producer(world: &mut World, change: u64) -> ObservedRun {
     for _ in 0..TICKS {
         if let Some(run) = world.assigned.iter().rev().find(|run| {
             test_access::core(world.root.test_engine())
@@ -224,7 +225,7 @@ pub(super) fn replies(world: &World, target: u64, from: u64) -> Vec<&tasks::Word
     live_task(world, target).inbox.iter().filter(|word| word.from == tasks::Party::Task(from)).collect()
 }
 
-pub(super) fn up_world(bound: Option<u32>) -> (World, engine::Assignment, u64, engine::Assignment) {
+pub(super) fn up_world(bound: Option<u32>) -> (World, ObservedRun, u64, ObservedRun) {
     let (mut world, requester) = plan_world(bound);
     let change = make_change(&mut world, &requester, CALL);
     let producer = next_producer(&mut world, change);
@@ -423,7 +424,7 @@ fn a_resolution_with_a_non_text_file_encodes_before_and_after_a_question() {
     assert!(
         matches!(row(&world, change).delegate, Some((task, temper_engine_domain_forge_change::Delegate::Resolve { .. })) if task == resolution.task)
     );
-    encode_resolution_assignment(&resolution);
+    encode_resolution_assignment(&resolution, world.env.limits.assignment);
     let question = ask(&mut world, &resolution, change);
     park_after_turn(&mut world, &resolution, None, 0);
     answer(&mut world, &requester, change, CALL + 1);
@@ -431,26 +432,14 @@ fn a_resolution_with_a_non_text_file_encodes_before_and_after_a_question() {
     assert_eq!(resumed.task, resolution.task);
     assert!(resumed.attempt > resolution.attempt);
     assert!(resumed.messages.iter().any(|word| word.kind == tasks::MessageKind::Answer { question }));
-    encode_resolution_assignment(&resumed);
-    let pull = resumed
-        .sections
-        .iter()
-        .find_map(|section| {
-            if section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Pull)
-                && let engine::BriefBody::Text(words) = &section.body
-            {
-                Some(words.as_ref())
-            } else {
-                None
-            }
-        })
-        .expect("resumed pull section");
+    encode_resolution_assignment(&resumed, world.env.limits.assignment);
+    let pull = resumed.section(b"Pull request").expect("resumed pull section");
     assert!(contains(pull, b"File: store/log-1\n[not carried, not text: absent before, blob addec90a42e64feca765d123e18e4603ed982925 after; read it from the repository]\n"), "{}", String::from_utf8_lossy(pull));
     assert!(!contains(pull, b"\xff\xfe\x00\x01"));
     world.close();
 }
 
-fn encode_resolution_assignment(run: &engine::Assignment) {
+fn encode_resolution_assignment(run: &ObservedRun, limits: engine::AssignmentLimits) {
     use temper_engine_service_vocabulary::{assignment, forges::Forges, settings, values::Values};
     let mut forges = Forges::with_capacity(1);
     assert!(forges.insert(settings::Forge {
@@ -470,29 +459,27 @@ fn encode_resolution_assignment(run: &engine::Assignment) {
     let mut entries = skein_lib::List::with_capacity(1);
     entries
         .push(smith_protocol_channel::Endpoint {
-            name: Box::new([]),
-            number: run.run.policy.model.endpoint,
-            dialect: run.run.policy.model.dialect,
+            name: temper_engine_domain_world::walking::ENDPOINT_NAME.into(),
+            number: run.charter().llm.endpoint.0,
+            dialect: run.charter().llm.dialect,
         })
         .expect("one endpoint");
-    let limits = engine::AssignmentLimits {
-        charter_bytes: 65_536,
-        message_bytes: usize::MAX,
-        reply_bytes: 1_048_576,
-        forge_rows: temper_engine_smith::ForgeReadBounds::STOCK.rows,
-        forge_answer_bytes: temper_engine_smith::ForgeReadBounds::STOCK.answer_bytes,
-    };
     let encoding = assignment::Encoding {
         context_routes: assignment::ContextRoutes::configured(&[]),
         limits: temper_protocol_worker_wire::v1::CEILINGS,
         endpoints: smith_protocol_channel::Endpoints::new(entries),
     };
-    let input = engine::Assignment {
-        identity: jig_protocol_charter::run_identity(&[0; 16], run.task, run.conversation),
-        ..run.clone()
-    };
-    assignment::down(input, &forges, &encoding, limits, &Values::new(0, 0), CHANNEL, Time::ZERO)
-        .expect("production resolution assignment encodes");
+    let input = run.clone();
+    assignment::down(
+        (input.assignment, input.fitted),
+        &forges,
+        &encoding,
+        limits,
+        &Values::new(0, 0),
+        CHANNEL,
+        Time::ZERO,
+    )
+    .expect("production resolution assignment encodes");
 }
 
 /// An unchecked push is the next brief's head.
@@ -555,19 +542,7 @@ fn a_resolution_that_saves_and_asks_reads_its_next_pull_brief_at_the_saved_head(
     assert_eq!(resumed.task, resolution.task, "the same resolution continues");
     assert!(resumed.attempt > resolution.attempt);
     assert!(resumed.messages.iter().any(|word| word.kind == tasks::MessageKind::Answer { question }));
-    let pull = resumed
-        .sections
-        .iter()
-        .find_map(|section| {
-            if section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Pull)
-                && let engine::BriefBody::Text(words) = &section.body
-            {
-                Some(words.as_ref())
-            } else {
-                None
-            }
-        })
-        .expect("resumed resolution reads its pull section");
+    let pull = resumed.section(b"Pull request").expect("resumed resolution reads its pull section");
     let head = forge_top::commit_text(&translate::commit(saved));
     assert!(contains(pull, &head), "{}", String::from_utf8_lossy(pull));
     assert!(contains(pull, b"resolved work in progress"));
@@ -647,19 +622,7 @@ fn a_resolution_whose_save_is_not_reported_rebriefs_at_the_reread_head() {
     assert_eq!(resumed.task, resolution.task, "the same resolution continues");
     assert!(resumed.attempt > resolution.attempt);
     assert!(resumed.messages.iter().any(|word| word.kind == tasks::MessageKind::Answer { question }));
-    let pull = resumed
-        .sections
-        .iter()
-        .find_map(|section| {
-            if section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Pull)
-                && let engine::BriefBody::Text(words) = &section.body
-            {
-                Some(words.as_ref())
-            } else {
-                None
-            }
-        })
-        .expect("resumed resolution reads its pull section");
+    let pull = resumed.section(b"Pull request").expect("resumed resolution reads its pull section");
     let head = forge_top::commit_text(&translate::commit(saved));
     assert!(contains(pull, &head), "{}", String::from_utf8_lossy(pull));
     assert!(contains(pull, b"resolved work in progress"));
@@ -947,11 +910,11 @@ fn a_producers_finish_waits_for_its_requesters_answer() {
 
 pub(crate) struct AddedDependency {
     pub(crate) world: World,
-    pub(crate) requester: engine::Assignment,
+    pub(crate) requester: ObservedRun,
     pub(crate) dependency: u64,
     pub(crate) change: u64,
-    upstream: engine::Assignment,
-    pub(crate) producer: engine::Assignment,
+    upstream: ObservedRun,
+    pub(crate) producer: ObservedRun,
     pub(crate) question: u64,
     pub(crate) relay_number: u64,
 }
@@ -1027,7 +990,7 @@ pub(crate) fn land_sibling_and_resume(story: &mut AddedDependency) {
     both_land(&mut story.world, story.change, story.dependency);
 }
 
-pub(crate) fn resume_after_sibling_lands(story: &mut AddedDependency) -> engine::Assignment {
+pub(crate) fn resume_after_sibling_lands(story: &mut AddedDependency) -> ObservedRun {
     let since = held_since(story);
     let AddedDependency { world, dependency, change, requester, upstream, producer, question, relay_number } = story;
     let branch = row(world, *dependency).branch.clone();
@@ -1142,12 +1105,7 @@ fn assert_pending_dependency(world: &World, change: u64, dependency: u64) {
     assert_eq!(world.merges, 0);
 }
 
-fn resumed_producer(
-    world: &mut World,
-    change: u64,
-    producer: &engine::Assignment,
-    question: u64,
-) -> engine::Assignment {
+fn resumed_producer(world: &mut World, change: u64, producer: &engine::Assignment, question: u64) -> ObservedRun {
     wait_for_answered_producer(world, change, producer, question, None)
 }
 
@@ -1157,7 +1115,7 @@ fn wait_for_answered_producer(
     producer: &engine::Assignment,
     question: u64,
     sibling: Option<u64>,
-) -> engine::Assignment {
+) -> ObservedRun {
     let mut setup = std::collections::BTreeSet::new();
     for _ in 0..TICKS {
         world.tick();
@@ -1218,11 +1176,11 @@ fn both_land(world: &mut World, change: u64, dependency: u64) {
 
 struct EarlyQuestion {
     world: World,
-    requester: engine::Assignment,
+    requester: ObservedRun,
     dependency: u64,
     change: u64,
-    upstream: engine::Assignment,
-    producer: engine::Assignment,
+    upstream: ObservedRun,
+    producer: ObservedRun,
     head: u64,
     question: u64,
 }

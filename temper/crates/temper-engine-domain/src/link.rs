@@ -215,7 +215,7 @@ pub(crate) fn delivery(
 ) -> crate::Delivery {
     match down {
         port::Down::Assign(value) => {
-            let assignment = assignment(domain, *value);
+            let (assignment, fitted) = assignment(domain, *value);
             if let Some(run) = domain.claimed_runs.get_mut(&assignment.task)
                 && run.attempt == assignment.attempt
             {
@@ -232,7 +232,7 @@ pub(crate) fn delivery(
                 &assignment.workspace,
                 assignment.run.policy.resume,
             );
-            crate::Delivery::Assigned { channel, assignment: Box::new(assignment) }
+            crate::Delivery::Assigned { channel, assignment: Box::new(assignment), fitted }
         }
         port::Down::AssignJob(job) => {
             // A busy offer leaves the workspace for the next host of the same attempt.
@@ -361,12 +361,14 @@ pub(crate) fn left(
     job
 }
 
-pub(crate) fn assignment(domain: &mut Domain, assignment: core::Assignment) -> crate::Assignment {
+pub(crate) fn assignment(
+    domain: &mut Domain,
+    assignment: core::Assignment,
+) -> (crate::Assignment, Box<crate::FittedCharter>) {
     let parts = domain.assignment_parts.remove(&assignment.task).expect("prepared temper assignment parts");
     let identity =
         jig_protocol_charter::run_identity(&domain.deployment().id, assignment.task, assignment.conversation);
-    let model_routes = domain.charter_bindings().context_routes.select(&assignment.run, &assignment.grants);
-    worker_link::assignment(assignment, parts, identity, model_routes)
+    worker_link::assignment(assignment, parts, identity)
 }
 
 #[cfg(test)]

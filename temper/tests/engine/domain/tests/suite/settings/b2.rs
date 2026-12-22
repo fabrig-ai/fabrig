@@ -3,6 +3,7 @@ use super::*;
 use jig_domain_tasks as tasks;
 use smith_domain_run::charter::Tools;
 use temper_engine_domain_forge as forge;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{fixtures, forge_stand::ForgeStand, protocol};
 
 const K: u64 = 13_512; // Sol: C = ceil((1,048,576 × 2,000 + 128,000 × 10,000) / 1,000,000), K = 4C.
@@ -133,26 +134,26 @@ fn limits() -> engine::Limits {
     limits
 }
 
-fn assigned(driver: &Driver, task: u64) -> Option<engine::Assignment> {
+fn assigned(driver: &Driver, task: u64) -> Option<ObservedRun> {
     for delivery in driver.delivered.iter().rev() {
-        if let Delivery::Assigned { assignment, .. } = delivery
+        if let Delivery::Assigned { assignment, fitted, .. } = delivery
             && assignment.task == task
         {
-            return Some(assignment.as_ref().clone());
+            return Some(ObservedRun::from_delivery(assignment, fitted));
         }
     }
     None
 }
 
-fn child_run(driver: &mut Driver, parent: u64) -> engine::Assignment {
+fn child_run(driver: &mut Driver, parent: u64) -> ObservedRun {
     for _ in 0..30 {
         for delivery in driver.delivered.iter().rev() {
-            if let Delivery::Assigned { assignment, .. } = delivery
+            if let Delivery::Assigned { assignment, fitted, .. } = delivery
                 && let Some(task) = driver.task(assignment.task)
                 && task.requester == tasks::Party::Task(parent)
                 && task.ended_at.is_none()
             {
-                return assignment.as_ref().clone();
+                return ObservedRun::from_delivery(assignment, fitted);
             }
         }
         // The finite forge rate window and evidence polls use simulated time.
@@ -213,7 +214,7 @@ fn inbox(driver: &Driver, target: u64, from: u64, kind: &tasks::MessageKind, wor
     false
 }
 
-fn chat() -> (Driver, engine::Assignment) {
+fn chat() -> (Driver, ObservedRun) {
     chat_in([configuration(), configuration()])
 }
 
@@ -251,7 +252,7 @@ fn method(config: &engine::Config) -> Vec<MethodFile> {
     files
 }
 
-fn chat_in(config: [engine::Config; 2]) -> (Driver, engine::Assignment) {
+fn chat_in(config: [engine::Config; 2]) -> (Driver, ObservedRun) {
     let mut limits = limits();
     limits.tasks.charters = u32::try_from(config[0].core.defaults.charters.len()).expect("fixture charters fit");
     limits.tasks.executor_kinds = u32::try_from(config[0].core.defaults.rules.ceiling.delegation.kinds.len())
@@ -527,11 +528,11 @@ fn restart_after_delegate(
     assert_eq!(driver.store.header().commits, commit, "the restart changes only its copy");
 }
 
-fn change_delegate_tools(run: &engine::Assignment, message: bool) -> Tools {
+fn change_delegate_tools(run: &ObservedRun, message: bool) -> Tools {
     let families = core::ToolFamilies::JIG;
     assert_eq!(run.run.authority.tools.0 & families.settings, 0);
     assert_eq!(run.run.authority.tools.0 & families.message.0 != 0, message);
-    let charter = temper_engine_smith::charter(run);
+    let charter = run.charter();
     let mut names: Vec<_> = charter.grants.host_tools.iter().map(|tool| tool.name.as_ref()).collect();
     names.sort_unstable();
     let mut expected = Vec::new();
@@ -569,7 +570,7 @@ fn asking_declarations() {
             panic!("asking run admitted")
         };
         let run = assigned(&driver, made[0].task).expect("asking run");
-        let smith = temper_engine_smith::charter(&run);
+        let smith = run.charter();
         let names: Vec<_> = smith.grants.host_tools.iter().map(|tool| tool.name.as_ref()).collect();
         assert_eq!(
             names,
@@ -624,12 +625,12 @@ pub(super) fn changes_without_settings_or_message() {
     let (mut driver, chat) = chat_in(config);
     assert_ne!(chat.run.authority.tools.0 & core::ToolFamilies::JIG.settings, 0);
     assert!(
-        temper_engine_smith::charter(&chat).grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"finding"),
+        chat.charter().grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"finding"),
         "director tool families: policy {:?}, authority {:?}",
         chat.run.policy.tools,
         chat.run.authority.tools
     );
-    for tool in &temper_engine_smith::charter(&chat).grants.host_tools {
+    for tool in &chat.charter().grants.host_tools {
         assert!(tool.name.as_ref() != b"settings" && tool.name.as_ref() != b"propose_settings");
     }
     let mut settings = delegate(&driver, chat.task, b"Read settings", 0, K);
@@ -643,9 +644,7 @@ pub(super) fn changes_without_settings_or_message() {
     let settings = assigned(&driver, made[0].task).expect("settings run");
     assert_eq!(settings.charter, SETTINGS_CHARTER);
     for name in [b"settings".as_slice(), b"propose_settings"] {
-        assert!(
-            temper_engine_smith::charter(&settings).grants.host_tools.iter().any(|tool| tool.name.as_ref() == name)
-        );
+        assert!(settings.charter().grants.host_tools.iter().any(|tool| tool.name.as_ref() == name));
     }
     finish(
         &mut driver,
@@ -662,13 +661,7 @@ pub(super) fn changes_without_settings_or_message() {
     };
     let coordinator = assigned(&driver, made[0].task).expect("coordinator run");
     assert_ne!(coordinator.run.authority.tools.0 & core::ToolFamilies::JIG.message.0, 0);
-    assert!(
-        temper_engine_smith::charter(&coordinator)
-            .grants
-            .host_tools
-            .iter()
-            .any(|tool| tool.name.as_ref() == b"finding")
-    );
+    assert!(coordinator.charter().grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"finding"));
     repair_change(&mut driver, &coordinator, 43, &restart);
 }
 
@@ -799,7 +792,7 @@ pub(super) fn reviewer() {
     assert_eq!(review.run.authority.tools, tasks::Tools(jig_domain_core::ToolFamilies::JIG.read.0));
     assert!(review.run.authority.delegation.kinds.is_empty());
     assert_eq!(review.run.authority.delegation.tasks, 0);
-    let smith = temper_engine_smith::charter(&review);
+    let smith = review.charter();
     assert!(smith.grants.tools.inspect);
     assert!(!smith.grants.tools.modify);
     assert!(!smith.grants.tools.shell);

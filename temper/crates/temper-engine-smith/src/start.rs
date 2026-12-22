@@ -13,7 +13,7 @@ use temper_engine_domain as engine;
 /// Jig owns the charter policy.
 #[must_use]
 pub fn start(
-    assignment: &engine::Assignment,
+    (assignment, mut charter): (&engine::Assignment, run::Charter),
     workspace: Option<run::Workspace>,
     transcript: Option<smith::Transcript>,
     reply_to: ReplyTo,
@@ -21,7 +21,7 @@ pub fn start(
     window: smith::Window,
     limits: &run::Limits,
 ) -> smith::Event {
-    let mut charter = engine::charter::with_history(assignment, transcript.is_some());
+    charter.resume = assignment.run.policy.resume && transcript.is_some();
     temper_protocol_brief::fit_brief(&mut charter, workspace.as_ref(), limits);
     let mut messages = List::with_capacity(assignment.messages.len().try_into().expect("bounded start messages"));
     let bound = skein_lib::usize_of(limits.message_bytes.saturating_sub(2)); // Smith adds `: `.
@@ -70,6 +70,6 @@ pub fn start(
 
 /// The charter before channel text normalization or fitting.
 #[must_use]
-pub fn charter(assignment: &engine::Assignment) -> run::Charter {
-    engine::charter::with_history(assignment, !assignment.transcript.is_empty())
+pub fn charter(assignment: &engine::Assignment, sections: Box<[engine::BriefSection]>) -> run::Charter {
+    engine::charter::with_history(assignment, sections, !assignment.transcript.is_empty())
 }

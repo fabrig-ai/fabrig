@@ -5,6 +5,7 @@ use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_closer as closer;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 #[path = "closer_questions.rs"]
 mod questions;
@@ -13,7 +14,7 @@ const STEPS: u32 = 1000;
 const CHANNEL: Token = Token::new(7);
 const GOAL_WORDS: &[u8] = b"TITLE\n\nBuild PATH.\nDraft: PATH";
 
-pub(super) fn goal_world(close: bool, branch: bool) -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn goal_world(close: bool, branch: bool) -> (World, ObservedRun, Box<[u8]>) {
     goal_world_in(close, branch, None, false)
 }
 fn goal_world_in(
@@ -21,7 +22,7 @@ fn goal_world_in(
     branch: bool,
     tier: Option<temper_engine_domain_world::tier_runs::Tier>,
     main_ci: bool,
-) -> (World, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, Box<[u8]>) {
     goal_world_with_ci(close, branch, tier, main_ci, true, STEPS, None)
 }
 #[expect(
@@ -36,7 +37,7 @@ fn goal_world_with_ci(
     silent_ci: bool,
     passes: u32,
     commits: Option<u32>,
-) -> (World, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, Box<[u8]>) {
     goal_world_with_updates(
         CloseKind::fixture(close),
         branch,
@@ -79,7 +80,7 @@ fn goal_world_with_updates(
     up_to_date: bool,
     stall: Option<Duration>,
     attempts: u8,
-) -> (World, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, Box<[u8]>) {
     let mut world = prepared_world(close, tier, main_ci, silent_ci, passes, commits, up_to_date, stall, attempts);
     let (goal, branch) = start_goal_in(&mut world, 92, branch, GOAL_WORDS);
     (world, goal, branch)
@@ -227,7 +228,7 @@ fn prepared_world_with_method(
     world
 }
 
-pub(super) fn start_goal_in(world: &mut World, key: u8, branch: bool, words: &[u8]) -> (engine::Assignment, Box<[u8]>) {
+pub(super) fn start_goal_in(world: &mut World, key: u8, branch: bool, words: &[u8]) -> (ObservedRun, Box<[u8]>) {
     assert!(branch, "the closer's goal holds its branch");
     let goal = goal_branch::assign_goal(world, key, goal_branch::goal_request(words));
     world.until(Until::Ready);
@@ -235,18 +236,18 @@ pub(super) fn start_goal_in(world: &mut World, key: u8, branch: bool, words: &[u
     (goal, branch)
 }
 
-pub(super) fn goal_world_with_findings(close: bool) -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn goal_world_with_findings(close: bool) -> (World, ObservedRun, Box<[u8]>) {
     goal_world_with_finding_tier(close, None)
 }
 
 pub(super) fn goal_world_with_finding_tier(
     close: bool,
     tier: Option<temper_engine_domain_world::tier_runs::Tier>,
-) -> (World, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, Box<[u8]>) {
     finding_world(close, tier, false, method_with_findings)
 }
 
-pub(super) fn goal_world_with_checked_findings() -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn goal_world_with_checked_findings() -> (World, ObservedRun, Box<[u8]>) {
     finding_world(false, None, true, |world| {
         let mut world = method_with_findings(world);
         super::goal_landing::project_plan(&mut world);
@@ -259,7 +260,7 @@ fn finding_world(
     tier: Option<temper_engine_domain_world::tier_runs::Tier>,
     silent_ci: bool,
     method: fn(World) -> World,
-) -> (World, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, Box<[u8]>) {
     let mut world = prepared_world_with_method(
         CloseKind::fixture(close),
         tier,
@@ -287,7 +288,7 @@ fn method_with_findings(mut world: World) -> World {
 pub(super) fn goal_world_for_words(
     words: &[u8],
     tier: temper_engine_domain_world::tier_runs::Tier,
-) -> (World, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, Box<[u8]>) {
     let mut world = prepared_world(CloseKind::Undeclared, Some(tier), false, true, STEPS, None, false, None, 1);
     let (goal, branch) = start_goal_in(&mut world, 92, true, words);
     (world, goal, branch)
@@ -307,7 +308,7 @@ pub(super) fn start_landing(world: &mut World, goal: &engine::Assignment) -> u64
 }
 
 /// Continue a story in which the goal acts while its closer awaits a landing.
-pub(super) fn wake_goal(world: &mut World, goal: u64, key: u8) -> engine::Assignment {
+pub(super) fn wake_goal(world: &mut World, goal: u64, key: u8) -> ObservedRun {
     let answer = super::milestones::ask(
         world,
         key,
@@ -332,12 +333,12 @@ pub(super) fn wake_goal(world: &mut World, goal: u64, key: u8) -> engine::Assign
     panic!("the parked goal did not wake for words");
 }
 
-pub(super) fn current_goal(world: &World, goal: u64) -> Option<engine::Assignment> {
+pub(super) fn current_goal(world: &World, goal: u64) -> Option<ObservedRun> {
     let tasks::Phase::Active(tasks::Active::Running { attempt }) = live_task(world, goal).phase else { return None };
     world.assigned.iter().rev().find(|assigned| assigned.task == goal && assigned.attempt == attempt).cloned()
 }
 
-pub(super) fn controlling_goal(world: &mut World, goal: &engine::Assignment) -> engine::Assignment {
+pub(super) fn controlling_goal(world: &mut World, goal: &engine::Assignment) -> ObservedRun {
     world.until(Until::Ready);
     current_goal(world, goal.task).unwrap_or_else(|| wake_goal(world, goal.task, 230))
 }
@@ -446,7 +447,7 @@ pub(super) fn wait_landing(world: &mut World, closer: u64) -> u64 {
     )
 }
 
-pub(super) fn producer_for(world: &mut World, task: u64) -> engine::Assignment {
+pub(super) fn producer_for(world: &mut World, task: u64) -> ObservedRun {
     for _ in 0..STEPS {
         let child = row(world, task).delegate.map(|(child, _)| child);
         if let Some(run) = world.assigned.iter().find(|run| Some(run.task) == child) {
@@ -768,12 +769,12 @@ fn a_closers_landing_held_escalates_to_the_goal() {
     world.close();
 }
 
-fn pending_landing() -> (World, engine::Assignment, Box<[u8]>, u64, u64) {
+fn pending_landing() -> (World, ObservedRun, Box<[u8]>, u64, u64) {
     // Hold/release stories judge each ended landing, rather than automatic attempts.
     pending_landing_with_attempts(1)
 }
 
-fn pending_landing_with_attempts(attempts: u8) -> (World, engine::Assignment, Box<[u8]>, u64, u64) {
+fn pending_landing_with_attempts(attempts: u8) -> (World, ObservedRun, Box<[u8]>, u64, u64) {
     let (mut world, goal, branch) =
         goal_world_with_updates(CloseKind::Undeclared, true, None, true, true, STEPS, None, false, None, attempts);
     add_change(&mut world, &goal, &branch, 93, b"First", b"done");
@@ -1055,7 +1056,7 @@ fn a_closer_survives_restart() {
     world.close();
 }
 
-pub(super) fn new_work(world: &mut World, goal: &engine::Assignment, call: u64) -> (u64, engine::Assignment) {
+pub(super) fn new_work(world: &mut World, goal: &engine::Assignment, call: u64) -> (u64, ObservedRun) {
     let change = engine::ChangeCall::words(b"New work".as_slice().into(), None);
     let answer = goal_control(world, goal, call, engine::Tool::Change { changes: Box::new([change]) });
     let engine::CallAnswer::Delegated(made) = answer else {
@@ -1182,7 +1183,7 @@ fn a_red_after_the_closers_landing_is_news_for_the_goal() {
     world.close();
 }
 
-fn reading_containment() -> (World, engine::Assignment, u64) {
+fn reading_containment() -> (World, ObservedRun, u64) {
     let (mut world, goal, branch) = goal_world(false, true);
     add_change(&mut world, &goal, &branch, 93, b"First", b"done");
     world.hold_ancestry_answers = true;

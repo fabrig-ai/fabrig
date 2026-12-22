@@ -3,6 +3,7 @@ use super::*;
 use engine::{ChangeCall, RoleWork, Tool, WorkApproval, WorkFreshness};
 use jig_domain_core::test_access;
 use temper_engine_domain::ways::RECIPE_CHANGE;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 #[path = "use_tools/branch_base.rs"]
 mod branch_base;
@@ -61,7 +62,7 @@ pub(crate) fn worker(world: &mut World) {
     world.send(event);
 }
 
-pub(crate) fn assigned(world: &mut World, task: u64) -> engine::Assignment {
+pub(crate) fn assigned(world: &mut World, task: u64) -> ObservedRun {
     for _ in 0..BOUND {
         if let Some(run) = world.assigned.iter().find(|run| run.task == task) {
             return run.clone();
@@ -167,11 +168,11 @@ pub(crate) fn refused_tool(world: &mut World, run: &engine::Assignment, number: 
     panic!("call {number} did not refuse; replies {:?}", world.answers);
 }
 
-fn nested() -> (World, engine::Assignment) {
+fn nested() -> (World, ObservedRun) {
     nested_with(NESTED, None)
 }
 
-fn nested_with(way: &[u8], deadline: Option<Wall>) -> (World, engine::Assignment) {
+fn nested_with(way: &[u8], deadline: Option<Wall>) -> (World, ObservedRun) {
     let mut world = nested_world(unadopted(), way);
     worker(&mut world);
     let parent = start_outer(&mut world, deadline);
@@ -200,7 +201,7 @@ fn start_outer(world: &mut World, deadline: Option<Wall>) -> u64 {
     parent
 }
 
-fn milestone_goal() -> (World, u64, engine::Assignment) {
+fn milestone_goal() -> (World, u64, ObservedRun) {
     let mut world = world();
     worker(&mut world);
     let mut request = call(Some(GATHER));
@@ -214,7 +215,7 @@ fn milestone_goal() -> (World, u64, engine::Assignment) {
     (world, milestone, run)
 }
 
-pub(in crate::forge_routes) fn milestone_goal_with_relay() -> (World, u64, engine::Assignment, u64) {
+pub(in crate::forge_routes) fn milestone_goal_with_relay() -> (World, u64, ObservedRun, u64) {
     let (mut world, milestone, goal) = milestone_goal();
     let change = delegated(&mut world, &goal, 91, one_change(change(None)));
     (world, milestone, goal, change)
@@ -332,7 +333,7 @@ fn finish_nested_goal(world: &mut World, goal: &engine::Assignment) -> u64 {
     )
 }
 
-pub(in crate::forge_routes) fn plain_chat(world: &mut World, key: u8, words: &[u8]) -> engine::Assignment {
+pub(in crate::forge_routes) fn plain_chat(world: &mut World, key: u8, words: &[u8]) -> ObservedRun {
     use jig_domain_contract::ops::{Batch, Op};
 
     let chat = world.chat(PROJECT, words);
@@ -345,11 +346,11 @@ pub(in crate::forge_routes) fn plain_chat(world: &mut World, key: u8, words: &[u
     assigned_chat(world, key, ask)
 }
 
-pub(in crate::forge_routes) fn role(world: &mut World) -> engine::Assignment {
+pub(in crate::forge_routes) fn role(world: &mut World) -> ObservedRun {
     role_with(world, 151, 190_000, b"Watch the project")
 }
 
-fn role_with(world: &mut World, key: u8, budget: u64, words: &[u8]) -> engine::Assignment {
+fn role_with(world: &mut World, key: u8, budget: u64, words: &[u8]) -> ObservedRun {
     let charter = test_access::core(world.root.test_engine()).charter_named(b"standing-role").expect("stock role");
     assigned_chat(world, key, world.standing(PROJECT, charter, budget, words))
 }

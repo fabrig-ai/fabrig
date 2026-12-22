@@ -3,6 +3,7 @@ use super::goal_branch::{branch_tip, forge_hold};
 use super::questions::{replies, row};
 use super::*;
 use temper_engine_domain_forge_change::{Route, Stands};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const WORKER_SLOTS: u32 = 3; // The goal and its producers may run together.
@@ -30,12 +31,12 @@ const RELEASE_QUESTION_INBOX_MESSAGES: u32 = 9;
 
 pub(super) struct Story {
     pub(super) world: World,
-    pub(super) goal: engine::Assignment,
+    pub(super) goal: ObservedRun,
     pub(super) a: u64,
     pub(super) b: u64,
     pub(super) branch: Box<[u8]>,
     pub(super) main: u64,
-    pub(super) producer: engine::Assignment,
+    pub(super) producer: ObservedRun,
 }
 
 fn start(bound: Option<u32>) -> Story {
@@ -179,7 +180,7 @@ fn start_with(
     Story { world, goal, a, b, branch, main, producer }
 }
 
-pub(super) fn next_producer(world: &mut World, change: u64) -> engine::Assignment {
+pub(super) fn next_producer(world: &mut World, change: u64) -> ObservedRun {
     for _ in 0..STEPS {
         world.tick();
         if let Some(Record::Forge { row }) = world.store.rows.get(&Key::Forge(forge_top::Key::ChangeHot(change)))
@@ -246,7 +247,7 @@ pub(super) fn resumed(
     change: u64,
     question: u64,
     answer: &[u8],
-) -> engine::Assignment {
+) -> ObservedRun {
     for _ in 0..STEPS {
         world.tick();
         if let Some(run) =
@@ -642,13 +643,8 @@ pub(super) fn answer_target(world: &mut World, goal: &engine::Assignment, task: 
     number
 }
 
-fn waiting_text(run: &engine::Assignment) -> Option<&[u8]> {
-    run.sections.iter().find_map(|section| match &section.body {
-        engine::BriefBody::Text(text) if section.kind == engine::BriefKind::Core(jig_domain_brief::Core::Waiting) => {
-            Some(text.as_ref())
-        }
-        _ => None,
-    })
+fn waiting_text(run: &ObservedRun) -> Option<&[u8]> {
+    run.section(b"Waiting")
 }
 
 fn waiting_question_heading(asker: u64, number: u64) -> String {
@@ -657,12 +653,12 @@ fn waiting_question_heading(asker: u64, number: u64) -> String {
     )
 }
 
-fn assert_waiting_question(run: &engine::Assignment, asker: u64, number: u64, words: &[u8]) {
+fn assert_waiting_question(run: &ObservedRun, asker: u64, number: u64, words: &[u8]) {
     let heading = waiting_question_heading(asker, number);
     assert_eq!(waiting_text(run), Some([heading.as_bytes(), words, b"\n"].concat().as_slice()));
 }
 
-fn assert_waiting_met_deferral(run: &engine::Assignment, asker: u64, number: u64, watched: u64) {
+fn assert_waiting_met_deferral(run: &ObservedRun, asker: u64, number: u64, watched: u64) {
     let heading = waiting_question_heading(asker, number);
     let deferral = format!("Deferred until task {watched} ends, because {DEFER_REASON}. It is met.\n");
     let expected = [heading.as_bytes(), deferral.as_bytes(), QUESTION, b"\n"].concat();
@@ -672,9 +668,9 @@ fn assert_waiting_met_deferral(run: &engine::Assignment, asker: u64, number: u64
 struct StockQuestion {
     world: World,
     change: u64,
-    producer: engine::Assignment,
+    producer: ObservedRun,
     question: u64,
-    first: engine::Assignment,
+    first: ObservedRun,
     up: u64,
 }
 
@@ -832,7 +828,7 @@ fn assert_deferred_goal_idle(world: &World, run: &engine::Assignment, question: 
     assert_eq!((holding.reminder, holding.reminded), (None, false));
 }
 
-fn next_goal_run(world: &mut World, previous: &engine::Assignment) -> engine::Assignment {
+fn next_goal_run(world: &mut World, previous: &engine::Assignment) -> ObservedRun {
     for _ in 0..STEPS {
         world.tick();
         if let Some(run) =

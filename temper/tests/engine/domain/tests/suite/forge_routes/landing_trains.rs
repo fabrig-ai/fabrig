@@ -1,16 +1,17 @@
 //! Goal trains through the root and worker requests.
 use super::super::{goal_branch, goal_closer, goal_landing};
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
-fn goal_world() -> (World, engine::Assignment, Box<[u8]>) {
+fn goal_world() -> (World, ObservedRun, Box<[u8]>) {
     goal_world_with(&StoryLimits { turn: true, ..StoryLimits::default() })
 }
 
-fn goal_world_with(limits: &StoryLimits) -> (World, engine::Assignment, Box<[u8]>) {
+fn goal_world_with(limits: &StoryLimits) -> (World, ObservedRun, Box<[u8]>) {
     goal_world_with_gate(limits, Gate::default())
 }
 
-fn goal_world_with_gate(limits: &StoryLimits, gate: Gate) -> (World, engine::Assignment, Box<[u8]>) {
+fn goal_world_with_gate(limits: &StoryLimits, gate: Gate) -> (World, ObservedRun, Box<[u8]>) {
     goal_world_with_files(limits, gate, &[])
 }
 
@@ -18,7 +19,7 @@ fn goal_world_with_files(
     limits: &StoryLimits,
     gate: Gate,
     files: &[(&[u8], &[u8])],
-) -> (World, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, Box<[u8]>) {
     let mut world =
         World::configured_limits(true, true, false, 1000, gate, None, goal_branch::with_goals(limits.clone()))
             .with_sign_in_lifetime(Duration::from_secs(3600));
@@ -144,7 +145,7 @@ fn a_delivered_review_repair_is_reviewed_again_after_a_goal_train_advances_its_b
     panic!("goal train's new head must receive a fresh review: {:?}", goal_landing::row(&world, whole));
 }
 
-fn main_producer(world: &mut World, goal: &engine::Assignment, call: u64, file: &[u8]) -> (u64, engine::Assignment) {
+fn main_producer(world: &mut World, goal: &engine::Assignment, call: u64, file: &[u8]) -> (u64, ObservedRun) {
     let assigned = world.assigned.len();
     let answer = goal_landing::mine(world, goal, call, br#"{"words":"Independent main change"}"#);
     let Some(engine::CallAnswer::Delegated(made)) = answer else {

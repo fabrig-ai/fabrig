@@ -231,7 +231,7 @@ fn worker(world: &mut World, stock: &core::settings::Defaults) {
 fn assignment(world: &mut World, task: u64, after: u64) -> engine::Assignment {
     for _ in 0..STEPS {
         if let Some(run) = world.assigned.iter().rev().find(|run| run.task == task && run.attempt > after) {
-            return run.clone();
+            return run.assignment.clone();
         }
         world.tick();
     }

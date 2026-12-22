@@ -3,11 +3,12 @@ use super::goal_branch::{branch_tip, running_goal_in};
 use super::goal_landing::{ended, finish_run, land_into_goal, row, status};
 use super::*;
 use temper_engine_domain_forge_change::{Cause, Delegate, State};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const STEPS: u32 = 1000;
 const CHANNEL: Token = Token::new(7);
 
-fn goal_world(merge_job: bool) -> (World, engine::Assignment, Box<[u8]>) {
+fn goal_world(merge_job: bool) -> (World, ObservedRun, Box<[u8]>) {
     let world = World::configured_limits(
         true,
         true,
@@ -222,12 +223,7 @@ fn fresh_resolution(world: &mut World, task: u64, old: u64, fresh: u64, base: u6
     );
     let hex = forge_top::commit_text(&translate::commit(fresh));
     let pin = format!("Resolve the conflict from change head {}", String::from_utf8(hex.to_vec()).expect("head text"));
-    assert!(
-        resolver
-            .sections
-            .iter()
-            .any(|section| matches!(&section.body, engine::BriefBody::Text(words) if contains(words, pin.as_bytes())))
-    );
+    assert!(resolver.charter().brief.sections.iter().any(|section| contains(&section.text, pin.as_bytes())));
     world.restart_same();
     world.advance_ticks(100);
     assert_eq!(row(world, task).delegate, Some((child, delegate)));

@@ -245,7 +245,7 @@ fn a_run_binds_its_checkout_addresses_to_the_live_forges_without_changing_items_
         run.run.policy.resume = false;
         run.workspace = input.clone();
         let Event::Down { down: LinkDown::Assign { assignment }, parts, .. } = crate::assignment::down(
-            run,
+            fixtures::fitted_assignment(run, &settings),
             &forges,
             &encoding,
             fixtures::assignment_limits(&settings),
@@ -674,7 +674,7 @@ fn documents_assignment_reaches_the_worker_with_every_member() {
             run.workspace.repositories = Box::new([]);
         }
         let Event::Down { down: LinkDown::Assign { assignment }, parts, .. } = crate::assignment::down(
-            run,
+            fixtures::fitted_assignment(run, &settings),
             &forges,
             &encoding,
             fixtures::assignment_limits(&settings),

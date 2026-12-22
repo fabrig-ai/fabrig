@@ -2,12 +2,10 @@
 //! checked against durable fake-store rows, never the root's private state.
 
 use crate::walking::Story;
-use jig_domain_brief as brief;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use std::collections::{BTreeMap, BTreeSet};
 use temper_engine_domain::{Assignment, Key, Record, Write};
-use temper_engine_domain::{BriefBody as Body, BriefKind as Kind};
 
 /// The person's question, supplied independently of the root's brief route.
 pub const QUESTION: &[u8] = b"say hello";
@@ -209,7 +207,12 @@ impl WalkingReferee {
     ///
     /// # Errors
     /// Names an early/duplicate assignment, wrong claim, brief or account grant.
-    pub fn assigned(&mut self, rows: &BTreeMap<Key, Record>, assignment: &Assignment) -> Result<(), &'static str> {
+    pub fn assigned(
+        &mut self,
+        rows: &BTreeMap<Key, Record>,
+        assignment: &Assignment,
+        charter: &smith_domain_run::Charter,
+    ) -> Result<(), &'static str> {
         if self.task != Some(assignment.task) {
             return Err("assignment names another person's task");
         }
@@ -228,15 +231,13 @@ impl WalkingReferee {
         if assignment.charter != 1 || !granted {
             return Err("assignment lost configured charter or real account grant");
         }
-        let Some(section) = assignment.sections.first() else {
+        let Some(section) = charter.brief.sections.first() else {
             return Err("missing required task section");
         };
-        if section.kind != Kind::Core(brief::Core::Task) {
+        if section.title.as_ref() != b"Task" {
             return Err("task section is not first");
         }
-        let Body::Text(bytes) = &section.body else {
-            return Err("required task section was unread");
-        };
+        let bytes = &section.text;
         if !bytes.windows(QUESTION.len()).any(|part| part == QUESTION) {
             return Err("brief omitted the person's task words");
         }

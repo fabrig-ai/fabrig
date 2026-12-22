@@ -137,7 +137,7 @@ fn chats_with_documents() -> (World, engine::Assignment, [Key; 2], [Key; 2]) {
     );
     let erased = document(&mut world.driver, &drafter, 71);
     let kept = document(&mut world.driver, &ask, 72);
-    (world, drafter, erased, kept)
+    (world, drafter.assignment, erased, kept)
 }
 
 const ERASED_ONE: &[u8] = b"drafter notes: erased 1 scope, 1 note";

@@ -6,6 +6,7 @@ use skein_fake_llm_domain::api::{Part, Query, Role, Script};
 use skein_lib::{ReplyTo, Token};
 use smith_agent_world::World as Agent;
 use temper_engine_domain::{self as engine, Delivery, Record};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{direct::Driver, fixtures, store::Store, walking};
 use temper_system_world::{composed::call, world};
 
@@ -45,7 +46,7 @@ fn ask(root: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
     root.settle();
 }
 
-fn assigned(root: &Driver, task: u64) -> engine::Assignment {
+fn assigned(root: &Driver, task: u64) -> ObservedRun {
     world::assignments(root).into_iter().rev().find(|run| run.task == task).expect("task assigned")
 }
 
@@ -80,7 +81,7 @@ fn released() -> Released {
     root.settle();
     let create = root.chat_ask(1, CUE);
     ask(&mut root, 40, create);
-    let director = root.last_assignment();
+    let director = root.last_run();
     fixtures::tool_call(
         &mut root,
         &director,
@@ -154,7 +155,7 @@ fn released() -> Released {
     Released { root, first, director, owner }
 }
 
-fn read_then_park(root: &mut Driver, director: &engine::Assignment, owner: u64, first: &Agent) -> Agent {
+fn read_then_park(root: &mut Driver, director: &ObservedRun, owner: u64, first: &Agent) -> Agent {
     let history = (!director.transcript.is_empty()).then(|| world::transcript(first));
     let owner_spec = serde_json::json!({"task": owner, "field": "specification"}).to_string();
     let mut agent = world::scripted_waiting_agent_with_guide(

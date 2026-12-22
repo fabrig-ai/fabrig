@@ -60,7 +60,7 @@ pub struct MergeJobReport {
 pub(super) struct Story {
     pub(super) row: Row,
     pub(super) held: Option<engine::Link>,
-    pub(super) pending: Option<(Token, engine::Assignment)>,
+    pub(super) pending: Option<(Token, super::ObservedRun)>,
     pub(super) base: Option<u64>,
     pub(super) hello: Vec<JobBound>,
     pub(super) clean_answered: bool,

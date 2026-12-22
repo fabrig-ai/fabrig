@@ -23,6 +23,7 @@ use temper_engine_domain_boundary::WaysBatchRead;
 use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_domain_forge_change::{State, Status};
 use temper_engine_domain_reporting::way_pages::batch::Composed;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::starting::words_documents_way;
 use temper_engine_service_vocabulary::{family, forges::Forges};
 use temper_protocol_reaches::Kind;
@@ -272,7 +273,7 @@ fn home(mut world: World) -> World {
     world
 }
 
-fn home_editor(world: &mut World) -> engine::Assignment {
+fn home_editor(world: &mut World) -> ObservedRun {
     let ask = world.standing(PROJECT, 14, 95_000, b"Adopt the repository's ways");
     let editor = assigned_chat(world, 100, ask);
     let row = live_task(world, editor.task);
@@ -427,7 +428,7 @@ pub(super) fn produce_head(
     );
 }
 
-pub(super) fn reviewer(world: &mut World, task: u64, next: usize, expected: &[u8]) -> engine::Assignment {
+pub(super) fn reviewer(world: &mut World, task: u64, next: usize, expected: &[u8]) -> ObservedRun {
     let run = next_assignment(world, next);
     assert_eq!(live_task(world, run.task).requester, tasks::Party::Task(task));
     assert!(matches!(live_task(world, run.task).contract, tasks::Contract::Verdict { .. }));

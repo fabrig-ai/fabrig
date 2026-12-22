@@ -1,10 +1,11 @@
 //! The goal answers its closer's live change.
 use super::*;
 use temper_engine_domain_forge_closer::relay::{Held, Stands};
+use temper_engine_domain_world::observed_run::ObservedRun;
 const QUESTION: &[u8] = b"Two reds remain: known reds, or change the golden test's policy?";
 const ANSWER: &[u8] = b"Use known reds.";
 
-fn repairing_landing() -> (World, engine::Assignment, Box<[u8]>, u64, u64, engine::Assignment) {
+fn repairing_landing() -> (World, ObservedRun, Box<[u8]>, u64, u64, ObservedRun) {
     let (mut world, goal, branch, closer, landing) = landing_with_settlement(false);
     let repair = start_repair(&mut world, &branch, landing);
     let words = core::str::from_utf8(&live_task(&world, repair.task).spec.words).expect("repair context");
@@ -17,7 +18,7 @@ fn repairing_landing() -> (World, engine::Assignment, Box<[u8]>, u64, u64, engin
     (world, goal, branch, closer, landing, repair)
 }
 
-fn landing_with_settlement(settle: bool) -> (World, engine::Assignment, Box<[u8]>, u64, u64) {
+fn landing_with_settlement(settle: bool) -> (World, ObservedRun, Box<[u8]>, u64, u64) {
     let (mut world, goal, branch) = goal_world_with_updates(
         CloseKind::fixture(settle),
         true,
@@ -51,7 +52,7 @@ fn pending_head(world: &mut World, branch: &[u8]) {
     status(world, head, raw::Check::Pending);
 }
 
-fn start_repair(world: &mut World, branch: &[u8], landing: u64) -> engine::Assignment {
+fn start_repair(world: &mut World, branch: &[u8], landing: u64) -> ObservedRun {
     let head = branch_tip(world, branch);
     status(world, head, raw::Check::Failed);
     let repair = producer_for(world, landing);
@@ -86,7 +87,7 @@ fn ask(world: &mut World, goal: u64, closer: u64, landing: u64, agent: &engine::
     );
     (number, up)
 }
-fn resumed(world: &mut World, agent: &engine::Assignment, number: u64) -> engine::Assignment {
+fn resumed(world: &mut World, agent: &engine::Assignment, number: u64) -> ObservedRun {
     for _ in 0..STEPS {
         if let Some(run) = world.assigned.iter().find(|run| run.task == agent.task && run.attempt > agent.attempt) {
             assert!(

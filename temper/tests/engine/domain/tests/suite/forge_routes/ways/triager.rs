@@ -8,6 +8,7 @@ use jig_domain_contract::{
     ops::{MessageKind, Op},
     requests::ApplicationScope,
 };
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const TRIAGER: u32 = 14;
 const TRIAGER_FILE: &[u8] = b".temper/charters/triager.md";
@@ -159,7 +160,7 @@ fn the_start_backfill_without_a_role_file_leaves_a_live_triager_unbound() {
     world.close();
 }
 
-fn wake(world: &mut World, task: u64, key: u8) -> engine::Assignment {
+fn wake(world: &mut World, task: u64, key: u8) -> ObservedRun {
     let assignment = assigned_chat(
         world,
         key,

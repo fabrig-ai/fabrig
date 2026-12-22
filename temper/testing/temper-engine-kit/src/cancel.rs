@@ -38,7 +38,6 @@ impl D {
             .iter()
             .rev()
             .find(|run| run.task == task)
-            .cloned()
             .unwrap_or_else(|| panic!("task {task} has no run to stop"));
         let event = self.world.protocol.answer(
             crate::CHANNEL,
@@ -55,7 +54,7 @@ impl D {
     /// The runs a task's delegates left unanswered (`Act::Wait`) answer as their roles do by default: a producer
     /// delivers its change.
     pub fn resume(&mut self, task: u64) {
-        let runs = self.world.assigned[..self.agents.runs].to_vec();
+        let runs: Vec<_> = self.world.assigned[..self.agents.runs].iter().map(|run| run.assignment.clone()).collect();
         for run in runs {
             if run.requester != tasks::Party::Task(task) || self.running(run.task).is_none() {
                 continue;
@@ -80,6 +79,6 @@ impl D {
             .iter()
             .rev()
             .find(|run| run.task == task && run.attempt == row.attempt)
-            .cloned()
+            .map(|run| run.assignment.clone())
     }
 }

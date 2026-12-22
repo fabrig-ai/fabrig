@@ -3,6 +3,7 @@ use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Finish, Line, Part, Query, Script, Turn};
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{direct::Driver, fixtures, store::Store, walking};
 use temper_system_world::world;
 
@@ -11,7 +12,7 @@ const REPORT: &[u8] = b"The implementer finished.";
 const CHANGE: &[u8] = b"The change landed.";
 const CHANNEL: Token = Token::new(7);
 
-fn configured() -> (Driver, engine::Assignment) {
+fn configured() -> (Driver, ObservedRun) {
     // Owner and two children; leave one task slot for the root's census.
     let mut limits = walking::limits();
     limits.fleet.slots = 3;
@@ -52,7 +53,7 @@ fn configured() -> (Driver, engine::Assignment) {
     root.settle();
     let ask = root.chat_ask(1, OWNER);
     person(&mut root, 41, ask);
-    let owner = root.last_assignment();
+    let owner = root.last_run();
     (root, owner)
 }
 
@@ -152,7 +153,7 @@ fn only_the_first_query_after_release_carries_both_endings() {
             jig_domain_contract::ops::Op::Release { task: owner.task, revision, again: None },
         ),
     );
-    let resumed = root.last_assignment();
+    let resumed = root.last_run();
     assert_eq!(resumed.task, owner.task);
     let call = |name: &[u8], arguments: &[u8]| Turn {
         lines: Box::new([Line::Call { name: name.into(), arguments: arguments.into() }]),

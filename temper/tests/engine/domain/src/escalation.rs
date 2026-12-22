@@ -911,9 +911,11 @@ impl World {
                     .expect("immediate refusal preserves the original saved winner");
                 self.asks.remove(&token).expect("one pending outside conflict terminal");
             }
-            Delivery::Assigned { channel, assignment } => {
+            Delivery::Assigned { channel, assignment, fitted } => {
                 assert_eq!(channel, Token::new(7));
-                self.referee.assigned(&self.store.rows, &assignment).expect("independent fresh actual claim and brief");
+                self.referee
+                    .assigned(&self.store.rows, &assignment, &fitted.charter)
+                    .expect("independent fresh actual claim and brief");
                 self.assignment = Some(*assignment);
                 self.assigned += 1;
                 self.answer();

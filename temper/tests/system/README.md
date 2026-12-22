@@ -9,10 +9,9 @@ repository state.
 The world plays what the two sides' own worlds play. Between the roots it
 is the channel and the protocol layers (`composed/link.rs`): jig's link
 records cross as they are, since both roots speak the hub's vocabulary; an
-assignment crosses with smith's charter encoded by smith's codec from
-temper's charter translation, and temper's workspace items beside it; an
-answer crosses with temper's parts, what landed and what was saved, in the
-engine's terms. The engine's hand-outs are answered as its protocol layer
+assignment crosses with the engine's fitted charter encoded by smith's
+codec, with temper's workspace items beside it. An answer crosses with
+temper's parts, what landed and what was saved, in the engine's terms. The engine's hand-outs are answered as its protocol layer
 would: a relayed call decoded into the engine's tools, a decided answer
 rendered as smith takes it, an ended run's outcome read back by smith's
 result codec; accounts and core reads as the engine world plays them. The

@@ -246,12 +246,12 @@ impl Workers {
         &mut self,
         now: Time,
         channel: Token,
-        value: root::Assignment,
+        value: (root::Assignment, Box<root::FittedCharter>),
         limits: root::AssignmentLimits,
         values: &Values,
         events: &mut Queue<root::Event>,
     ) {
-        let (task, attempt) = (value.task, value.attempt);
+        let (task, attempt) = (value.0.task, value.0.attempt);
         match self.encoded_assignment(now, channel, value, limits, values) {
             Ok(event) => self.down(now, event, events),
             Err(reason) => events.push(root::Event::Worker(root::WorkerInput::Link {
@@ -282,7 +282,7 @@ impl Workers {
         &self,
         now: Time,
         channel: Token,
-        value: root::Assignment,
+        value: (root::Assignment, Box<root::FittedCharter>),
         limits: root::AssignmentLimits,
         values: &Values,
     ) -> Result<kit::Event, kit::Unencoded> {

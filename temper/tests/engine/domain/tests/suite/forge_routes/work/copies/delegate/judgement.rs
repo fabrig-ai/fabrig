@@ -1,5 +1,6 @@
 //! The change walk on the two dials and its copy chat's question judgements.
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const PROJECT_WAYS: &[u8] = br"
 offer = ['change']
@@ -32,7 +33,7 @@ fn dependency(answers: Option<u64>) -> engine::Tool {
     engine::Tool::Decided(call)
 }
 
-fn change_walk() -> (World, engine::Assignment, u64, engine::Assignment) {
+fn change_walk() -> (World, ObservedRun, u64, ObservedRun) {
     let method = [b"takes = ['words']\n".as_slice(), GIVE].concat();
     start_handover(PROJECT_WAYS, &method, Always::Neither, 8)
 }
@@ -80,7 +81,7 @@ fn dependency_question(
     first: &engine::Assignment,
     change: u64,
     builder: &engine::Assignment,
-) -> (engine::Assignment, u64) {
+) -> (ObservedRun, u64) {
     world.producer_question(builder, 2, b"Can I add crc32fast?\n\nOur patch needs a checksum.");
     let chat = next_chat(world, first.task, first.attempt);
     let question = open_question(world, chat.task, change);

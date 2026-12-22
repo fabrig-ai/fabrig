@@ -1,15 +1,16 @@
 //! Cross-repository dependencies keep landing order, not producer order.
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const APP: &[u8] = b"org/lib";
 
 struct Pair {
     world: World,
-    owner: engine::Assignment,
+    owner: ObservedRun,
     kit: u64,
     app: u64,
-    kit_producer: engine::Assignment,
-    app_producer: engine::Assignment,
+    kit_producer: ObservedRun,
+    app_producer: ObservedRun,
 }
 
 fn pair() -> Pair {
@@ -104,7 +105,7 @@ fn produce(world: &mut World, run: &engine::Assignment, repository: &[u8], file:
     head
 }
 
-fn reviewer(world: &mut World, change: u64) -> engine::Assignment {
+fn reviewer(world: &mut World, change: u64) -> ObservedRun {
     for _ in 0..STEPS {
         world.tick();
         if let Some((task, change::Delegate::Gate { .. })) = world.store.change_hot(change).expect("change").delegate

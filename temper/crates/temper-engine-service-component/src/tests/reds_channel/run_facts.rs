@@ -30,8 +30,8 @@ struct Stand {
 
 impl Stand {
     fn live() -> Self {
-        let (service, assignment) = fixtures::claimed_chat_on(CONNECTION);
-        let (task, attempt) = (assignment.task, assignment.attempt);
+        let (service, assignment) = fixtures::fitted_chat_on(CONNECTION);
+        let (task, attempt) = (assignment.0.task, assignment.0.attempt);
         let engine = service.engine.as_ref().unwrap();
         let assign = engine
             .workers

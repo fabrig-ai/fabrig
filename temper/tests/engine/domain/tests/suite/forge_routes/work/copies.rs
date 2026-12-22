@@ -6,6 +6,7 @@ use jig_domain_contract::{
 };
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_worker_wire::v1 as wire;
 
 #[path = "copies/attention.rs"]
@@ -76,7 +77,7 @@ pub(crate) fn offer_for_test(world: &mut World, run: &engine::Assignment, way: &
     number
 }
 
-pub(crate) fn first_turn(world: &mut World, task: u64) -> engine::Assignment {
+pub(crate) fn first_turn(world: &mut World, task: u64) -> ObservedRun {
     for _ in 0..BOUND {
         if let Some(run) = world.assigned.iter().find(|run| run.task == task) {
             return run.clone();
@@ -103,7 +104,7 @@ pub(crate) fn first_turn(world: &mut World, task: u64) -> engine::Assignment {
     )
 }
 
-pub(super) fn say(world: &mut World, task: u64, key: u8) -> engine::Assignment {
+pub(super) fn say(world: &mut World, task: u64, key: u8) -> ObservedRun {
     let run = assigned_chat(
         world,
         key,
@@ -376,10 +377,10 @@ fn stock_chat_gets_checked_copy_tools_and_inherits_shell() {
         assert!(item.copy.is_some() && item.landing.is_none(), "deliver to the offer, not to a goal's design");
         assert_eq!(run.charter, 17);
         assert_eq!(run.run.authority.delegation.depth, 0);
-        let charter = temper_engine_smith::charter(&run);
+        let charter = run.charter();
         assert_eq!(charter.mode, smith_domain_run::Mode::Finite);
         assert!(charter.conversation);
-        assert!(charter.grants.deliver.expect("copy delivery").checks_must_pass);
+        assert!(charter.grants.deliver.as_ref().expect("copy delivery").checks_must_pass);
         assert!(charter.grants.save);
         assert!(charter.grants.tools.modify);
         assert_eq!(charter.grants.tools.shell, shell);
@@ -401,7 +402,7 @@ fn a_kept_chat_gets_the_stock_shell_on_its_next_run_after_upgrade() {
     let mut world = adopted(unadopted_with(&previous));
     let (task, first) = delegate::chat(&mut world);
     let old = first.run.revision;
-    assert!(!temper_engine_smith::charter(&first).grants.tools.shell);
+    assert!(!first.charter().grants.tools.shell);
     reply(&mut world, &first, engine::Parts::none());
 
     world.drain_cut();
@@ -413,7 +414,7 @@ fn a_kept_chat_gets_the_stock_shell_on_its_next_run_after_upgrade() {
     assert_eq!(live_task(&world, task).settings.task, old, "the restart does not move the chat's revision");
     let next = say(&mut world, task, WAKE_CHAT);
     assert_eq!(next.run.revision, newest);
-    assert!(temper_engine_smith::charter(&next).grants.tools.shell);
+    assert!(next.charter().grants.tools.shell);
     reply(&mut world, &next, engine::Parts::none());
     world.close();
 }

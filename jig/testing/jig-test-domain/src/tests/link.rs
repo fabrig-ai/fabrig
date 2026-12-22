@@ -422,6 +422,7 @@ fn release_claimed(
             out
         }
         input @ Assembled::Job(_) => placed(domain, env, HostWork::Assembled(input)),
+        Assembled::Refused { .. } => panic!("the fixture assembles a runnable claim"),
     };
     crate::routes::route_engine(domain, &mut decision, out, &mut fixtures::work());
     domain.journal.accept(decision);

@@ -41,6 +41,22 @@ pub(crate) fn append_tasks(core: &mut Core, env: &Env<Limits>, event: tasks::Eve
     }
 }
 
+/// Settle a claimed attempt without charging it, keeping its terminal for the task acknowledgement.
+pub(crate) fn unpriced_activation(core: &mut Core, run: Token, attempt: Token, end: tasks::End) -> tasks::Event {
+    core.remember_unpriced_terminal(run, attempt, end.clone());
+    let token = core.flights.internal(super::flight::Internal::Acknowledge);
+    tasks::Event::Activation {
+        reads_project: false,
+        reply_to: ReplyTo::new(token),
+        task: run.raw(),
+        attempt: attempt.raw(),
+        cause: tasks::Cause::Unpriced,
+        end,
+        saved: None,
+        stopped: tasks::RunStop::empty(),
+    }
+}
+
 /// The release's withdrawals keep their records in its decision. A run's activation or
 /// relay is the start's to make from those records, after the durable Wires.
 fn release_outputs(mut child: Queue<tasks::Request>) -> Queue<tasks::Request> {
@@ -843,7 +859,6 @@ pub(crate) fn route_account(
     tag_account(core, env, work, out)
 }
 
-#[expect(clippy::too_many_lines, reason = "the fleet entrance keeps its fences and refusal routing together")]
 pub(crate) fn route_fleet(
     core: &mut Core,
     env: &Env<Limits>,
@@ -864,23 +879,8 @@ pub(crate) fn route_fleet(
         && !core.fleet.placement_available(*placement)
     {
         let mut out = Queue::uncapped();
-        core.remember_unpriced_terminal(*run, *attempt, tasks::End::Recheck);
-        let token = core.flights.internal(super::flight::Internal::Acknowledge);
-        append_tasks(
-            core,
-            env,
-            tasks::Event::Activation {
-                reads_project: false,
-                reply_to: ReplyTo::new(token),
-                task: run.raw(),
-                attempt: attempt.raw(),
-                cause: tasks::Cause::Unpriced,
-                end: tasks::End::Recheck,
-                saved: None,
-                stopped: tasks::RunStop::empty(),
-            },
-            &mut out,
-        );
+        let event = unpriced_activation(core, *run, *attempt, tasks::End::Recheck);
+        append_tasks(core, env, event, &mut out);
         out.push(Output::Host(HostWork::DropAssignment { task: run.raw() }));
         return out;
     }

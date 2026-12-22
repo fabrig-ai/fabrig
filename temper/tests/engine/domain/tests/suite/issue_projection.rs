@@ -139,6 +139,7 @@ fn assigned(world: &World, task: u64) -> engine::Assignment {
         .rev()
         .find(|run| run.task == task)
         .unwrap_or_else(|| panic!("task {task} not assigned: {:?}", record(world, task)))
+        .assignment
         .clone()
 }
 

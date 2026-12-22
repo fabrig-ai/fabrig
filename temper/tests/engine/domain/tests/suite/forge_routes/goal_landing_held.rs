@@ -315,19 +315,7 @@ fn saving_repair_rebriefs(reported: bool) {
     assert_eq!(resumed.task, repair.task, "the same repair continues");
     assert!(resumed.attempt > repair.attempt);
     assert!(resumed.messages.iter().any(|word| word.kind == tasks::MessageKind::Answer { question }));
-    let pull = resumed
-        .sections
-        .iter()
-        .find_map(|section| {
-            if section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Pull)
-                && let engine::BriefBody::Text(words) = &section.body
-            {
-                Some(words.as_ref())
-            } else {
-                None
-            }
-        })
-        .expect("the resumed repair reads its pull section");
+    let pull = resumed.section(b"Pull request").expect("the resumed repair reads its pull section");
     let head = forge_top::commit_text(&translate::commit(saved));
     assert!(contains(pull, &head), "{}", String::from_utf8_lossy(pull));
     assert!(contains(pull, b"saved repair in progress"));

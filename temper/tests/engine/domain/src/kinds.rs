@@ -1,4 +1,5 @@
 //! Kinds through the party entrance and the root's real store.
+use crate::observed_run::ObservedRun;
 use jig_domain_core::settings as s;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain::{self as engine, Key, Record};
@@ -285,7 +286,7 @@ pub fn forge_world() -> crate::forge_routes::World {
 
 /// Adopt the repository and start a tracked goal holding its own branch.
 #[must_use]
-pub fn goal(world: &mut crate::forge_routes::World) -> engine::Assignment {
+pub fn goal(world: &mut crate::forge_routes::World) -> ObservedRun {
     world.adopt();
     world.send(crate::protocol::hello_slots(Token::new(7), 2, Box::new([])));
     crate::walking::goal(
@@ -298,7 +299,7 @@ pub fn goal(world: &mut crate::forge_routes::World) -> engine::Assignment {
 
 /// A change made by the goal, using its held branch as the landing.
 #[must_use]
-pub fn goal_change(world: &mut crate::forge_routes::World, goal: &engine::Assignment) -> (u64, engine::Assignment) {
+pub fn goal_change(world: &mut crate::forge_routes::World, goal: &engine::Assignment) -> (u64, ObservedRun) {
     use crate::forge_routes::Until;
     world.until(Until::Ready);
     let event = world.protocol.call(

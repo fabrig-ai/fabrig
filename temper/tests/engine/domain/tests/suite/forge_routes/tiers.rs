@@ -2,6 +2,7 @@
 use super::*;
 use temper_engine_domain_forge_change::State;
 use temper_engine_domain_forge_tiers as policy;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::tier_runs::{
     self, LANDING_TICKS, RUN_TICKS, SEED, Tier, change, change_state, merge, produce_delegated, restart_cut, task,
     tier, until,
@@ -16,19 +17,19 @@ mod post;
 #[path = "tiers/proofs.rs"]
 mod proofs;
 
-fn chat_world(turn: bool, options: Tier) -> (World, engine::Assignment) {
+fn chat_world(turn: bool, options: Tier) -> (World, ObservedRun) {
     start_chat(tier_runs::world(turn, options))
 }
 
-fn start_chat(world: World) -> (World, engine::Assignment) {
+fn start_chat(world: World) -> (World, ObservedRun) {
     start_chat_on(world, protocol::hello_slots(Token::new(7), 2, Box::new([])))
 }
 
-fn start_chat_on(world: World, hello: engine::Event) -> (World, engine::Assignment) {
+fn start_chat_on(world: World, hello: engine::Event) -> (World, ObservedRun) {
     start_chat_with_files(world, hello, &[])
 }
 
-fn start_chat_with_files(world: World, hello: engine::Event, files: &[(&[u8], &[u8])]) -> (World, engine::Assignment) {
+fn start_chat_with_files(world: World, hello: engine::Event, files: &[(&[u8], &[u8])]) -> (World, ObservedRun) {
     use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method_with, start_change_owner};
     let bound = world.env.limits.tasks.result_bytes;
     let mut world = change_method_with(world, ChangeOwner::Untracked, false, bound, files);
@@ -666,7 +667,7 @@ fn a_single_failed_landing_names_its_test_run_and_commit_after_restart() {
     );
 }
 
-fn failed_landing(failures: &[u8]) -> (World, engine::Assignment, u64, u64) {
+fn failed_landing(failures: &[u8]) -> (World, ObservedRun, u64, u64) {
     let world = tier_runs::world(false, Tier::default());
     let mut client = world.env.limits.forge.client;
     // The selected full-length ID travels beside the commit and dispatch key.

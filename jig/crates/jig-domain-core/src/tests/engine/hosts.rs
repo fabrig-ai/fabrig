@@ -348,6 +348,128 @@ fn a_committed_claim_leaves_as_the_same_assignment() {
 }
 
 #[test]
+fn a_refused_assembly_settles_without_placing_the_attempt() {
+    const REASON: &[u8] = b"the assignment cannot include every required section";
+    let (mut engine, env, assembled) = committed_claim(0);
+    let Assembled::Run { assignment, .. } = assembled else { panic!("a durable agent claim") };
+    let task = RUN.raw();
+    let attempt = assignment.attempt;
+    let spent = engine.core.tasks.task(task).expect("claimed task").numbers.spent;
+    let refusal = Assembled::Refused { task, attempt, reason: REASON.into() };
+    let out = step(&mut engine, &env, Event::Hosting(Hosting::Assembled(refusal)));
+
+    let (terminal, row) = refusal_writes(&out, task);
+    assert_eq!((terminal.task, terminal.attempt, terminal.cumulative), (task, attempt, 0));
+    assert_eq!(terminal.end, tasks::End::FailedWithReason { class: tasks::Class::Permanent, reason: REASON.into() });
+    assert_eq!((row.last_answer(), row.numbers.spent), (Some(attempt), spent));
+    assert_eq!(
+        row.retry_notice(),
+        Some(&tasks::RetryNotice::Failed {
+            class: tasks::Class::Permanent,
+            count: 1,
+            allowance: env.limits.tasks.retries.permanent.retries,
+            reason: Some(REASON.into()),
+        })
+    );
+    let placed = place(&mut engine, &env);
+    let acknowledged = step(&mut engine, &env, Event::Resume(resume_from(&out)));
+    for request in out.iter().chain(&placed).chain(&acknowledged) {
+        match request {
+            Request::Held(peer) | Request::Now(peer) => match peer {
+                Peer::Host(..) => unreachable!("the refusal sends nothing to a worker: {request:?}"),
+                Peer::Party(_)
+                | Peer::Store(_)
+                | Peer::Connector(..)
+                | Peer::Hosting(_)
+                | Peer::Application(_)
+                | Peer::Resume(_)
+                | Peer::Account(_) => {}
+            },
+            Request::Write(_) | Request::Ask(..) | Request::AskApplication(_) | Request::AskDecided(..) => {}
+        }
+    }
+    assert!(engine.core.fleet.attempt_views().is_empty(), "the claim did not enter the fleet");
+}
+
+fn refusal_writes(out: &Queue<Request>, task: u64) -> (&crate::TerminalRecord, &tasks::TaskRecord) {
+    let mut terminal = None;
+    let mut live = None;
+    for request in out {
+        match request {
+            Request::Write(crate::Write::Save(Record::Core(CoreRecord::Terminal(row)))) => {
+                terminal = terminal.or(Some(row));
+            }
+            Request::Write(crate::Write::Save(Record::Tasks(tasks::Stored::Live(row)))) => {
+                if row.number == task {
+                    live = live.or(Some(row.as_ref()));
+                }
+            }
+            Request::Write(
+                crate::Write::Save(
+                    Record::Core(
+                        CoreRecord::Settings(_)
+                        | CoreRecord::Deployment(_)
+                        | CoreRecord::RunProof(_)
+                        | CoreRecord::Part(_)
+                        | CoreRecord::Call(_)
+                        | CoreRecord::Projection(_)
+                        | CoreRecord::Turn(_)
+                        | CoreRecord::ProposalDecision(_)
+                        | CoreRecord::EscalationDecision(_),
+                    )
+                    | Record::Tasks(
+                        tasks::Stored::Timeline(_)
+                        | tasks::Stored::Summary(_)
+                        | tasks::Stored::Retention(_)
+                        | tasks::Stored::PlacedHold(_)
+                        | tasks::Stored::Update(_)
+                        | tasks::Stored::Result(_)
+                        | tasks::Stored::EndedByParty(_)
+                        | tasks::Stored::EndedByProject(_)
+                        | tasks::Stored::EndedDelegate(_)
+                        | tasks::Stored::Delegate(_)
+                        | tasks::Stored::Activity(_)
+                        | tasks::Stored::Attempt(_)
+                        | tasks::Stored::Hold(_)
+                        | tasks::Stored::PersonProposal(_)
+                        | tasks::Stored::DecidedProposal(_)
+                        | tasks::Stored::ClosedLedger(_)
+                        | tasks::Stored::History(_)
+                        | tasks::Stored::Work(_)
+                        | tasks::Stored::LiveCold { .. }
+                        | tasks::Stored::Ended(_)
+                        | tasks::Stored::Stub(_)
+                        | tasks::Stored::Ledger(_)
+                        | tasks::Stored::Writer(_)
+                        | tasks::Stored::Pool(_)
+                        | tasks::Stored::EndedWorkByProject(_)
+                        | tasks::Stored::EndedTrackedByProject(_),
+                    )
+                    | Record::People(_)
+                    | Record::Notes(_)
+                    | Record::Accounts(_),
+                )
+                | crate::Write::Output { .. }
+                | crate::Write::DropTranscript { .. }
+                | crate::Write::DropHistory { .. }
+                | crate::Write::CopySettingsRevision(_)
+                | crate::Write::Erase(_)
+                | crate::Write::Wires,
+            )
+            | Request::Ask(..)
+            | Request::AskApplication(_)
+            | Request::AskDecided(..)
+            | Request::Held(_)
+            | Request::Now(_) => {}
+        }
+    }
+    (
+        terminal.expect("the refusal writes the claim's terminal"),
+        live.expect("the refusal writes the task's settled state"),
+    )
+}
+
+#[test]
 fn a_busy_job_is_offered_on_another_channel_with_its_workspace() {
     let (mut engine, env) = fresh(Box::new([JOB]));
     hello(&mut engine, &env, FIRST, 0, Box::new([JOB]));

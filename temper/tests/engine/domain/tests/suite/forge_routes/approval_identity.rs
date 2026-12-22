@@ -4,6 +4,7 @@ use jig_domain_core::settings as s;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_domain_forge::settings;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{forge_routes::SETTINGS_CHARTER, kinds, starting};
 
 const ASK_CHARTER: u32 = 11;
@@ -164,7 +165,7 @@ pub(super) fn hello_approval_worker(world: &mut World) {
     world.send(hello_event);
 }
 
-fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> engine::Assignment {
+fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> ObservedRun {
     hello_approval_worker(world);
     let intent = world.chat(1, b"Agent review and one person's approval. Keep reports short.");
     let project = intent.project();
@@ -512,7 +513,7 @@ fn a_returning_signoff_follows_the_owner_and_yields_when_its_exact_gate_is_asked
     world.close();
 }
 
-fn change_gate(world: &mut World, change: u64, after: Option<skein_forge::api::Commit>) -> engine::Assignment {
+fn change_gate(world: &mut World, change: u64, after: Option<skein_forge::api::Commit>) -> ObservedRun {
     use temper_engine_domain_forge_change::State;
     for _ in 0..200 {
         let row = light_rules::change_row(world, change);

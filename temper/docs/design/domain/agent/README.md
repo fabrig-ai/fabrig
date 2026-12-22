@@ -38,11 +38,11 @@ those agents do.
   are the doors for the rest. `read_ways` tells a run how work runs and
   judges its copy.
 - **The room:** instructions, brief and declarations share an allowance.
-  At start and settings entrances, fitting marks cuts to the brief or
-  names a fixed part that won't fit. It counts Smith's ownership and
-  encoded bytes using the selected models' endpoints and display routes.
-  The assignment names endpoints by number and dialect, and display routes
-  by number for each model and its own grant.
+  At claim assembly the engine counts Smith's ownership and encoded
+  bytes using the selected models' endpoints and display routes. It cuts
+  only the brief; a charter that still won't fit fails the attempt before
+  placement, permanently and without spend. The fitted charter names each
+  endpoint by number and dialect, and its display route by number.
 - **Delivery is a push.** smith's `deliver` and `finish` with a change are
   the worker's push of exactly the checked tree, never forced; a `save` is
   the same push unchecked. A goal's design delivery goes straight to its
@@ -61,11 +61,10 @@ those agents do.
 
 ## Invariants
 
-- The engine domain builds smith's typed charter and the starting inbox.
-  Its host-tool definitions also describe the protocol's tool contract;
-  smith interprets no temper vocabulary. The engine domain can fit the
-  typed charter without encoding it or filling its references. The worker fits its own
-  prepared start to its receiving limits.
+- The engine domain builds and fits smith's typed charter without encoding
+  it or filling its references; the sender binds and encodes it. The worker
+  fits its own prepared start to its receiving limits. Smith interprets no
+  temper vocabulary.
 - The engine never reads a repository and is the only client of the
   store and the forge; the agent acts on the world only through its
   worker's push and host tools.

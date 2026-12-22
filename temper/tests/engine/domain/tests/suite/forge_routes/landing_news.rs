@@ -1,5 +1,6 @@
 //! The member's goal hears every committed transition.
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
 fn produced_goal_with_checks(passes: u32) -> (World, u64, u64) {
@@ -51,7 +52,7 @@ pub(super) fn news(world: &World, goal: u64, landing: u64) -> Vec<String> {
     lines.sort_by_key(|(position, _)| *position);
     lines.into_iter().map(|(_, words)| words).collect()
 }
-fn candidate_repair() -> (World, u64, engine::Assignment) {
+fn candidate_repair() -> (World, u64, ObservedRun) {
     let (mut world, _, change) = produced_goal_with_checks(0);
     for _ in 0..1200 {
         world.prepare_tick();
@@ -117,7 +118,7 @@ fn a_real_candidate_failure_delegates_an_own_head_repair_with_its_run_and_jobs()
     );
 }
 
-fn reported_failure() -> (World, u64, engine::Assignment, forge_top::Receipt) {
+fn reported_failure() -> (World, u64, ObservedRun, forge_top::Receipt) {
     let (mut world, _, change) = produced_goal_in(StoryLimits {
         turn: true,
         dispatch_by_test: true,
@@ -138,7 +139,7 @@ fn reported_failure() -> (World, u64, engine::Assignment, forge_top::Receipt) {
     (world, change, repair, receipt)
 }
 
-fn wait_for_landing_repair(world: &mut World, change: u64, after: Option<u64>) -> engine::Assignment {
+fn wait_for_landing_repair(world: &mut World, change: u64, after: Option<u64>) -> ObservedRun {
     for _ in 0..1200 {
         world.prepare_tick();
         if let Some((child, temper_engine_domain_forge_change::Delegate::Repair(_))) =
@@ -270,7 +271,7 @@ fn a_landing_repair_reads_gate_checks_at_its_head_and_candidate_and_follows_the_
     assert_eq!(repair_checks, ordinary, "another commit gets only forge checks");
 }
 
-fn joined_batch() -> (World, engine::Assignment, Vec<u64>) {
+fn joined_batch() -> (World, ObservedRun, Vec<u64>) {
     let mut world = World::configured_limits(
         true,
         true,

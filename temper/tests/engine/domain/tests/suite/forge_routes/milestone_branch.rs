@@ -9,6 +9,7 @@ use super::{
 };
 use jig_domain_core::test_access;
 use temper_engine_domain::ways::WorkValues;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::tier_runs::LANDING_TICKS;
 
 const REPO: &[u8] = b"org/repo";
@@ -103,7 +104,7 @@ fn start_milestone(world: &mut World) -> (u64, String) {
     (task, branch)
 }
 
-fn start_goal(world: &mut World, milestone: u64) -> engine::Assignment {
+fn start_goal(world: &mut World, milestone: u64) -> ObservedRun {
     let mut call = work::call(None);
     call.words = b"Polish the second example".as_slice().into();
     call.into = Some(milestone);

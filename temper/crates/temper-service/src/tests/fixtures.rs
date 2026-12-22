@@ -81,18 +81,28 @@ pub fn assignment_with(repository: temper_engine_domain::ForgeRepository) -> tem
     assignment_with_settings(repository, &settings)
 }
 
-pub fn resolution_with_pull(bytes: usize) -> temper_engine_domain::Assignment {
+mod fitted;
+pub(crate) use fitted::{BriefAssignment, FittedAssignment, fit_assignment};
+
+pub(crate) fn fitted_assignment(
+    assignment: temper_engine_domain::Assignment,
+    settings: &settings::Engine,
+) -> FittedAssignment {
+    fit_assignment((assignment, Box::new([])), settings)
+}
+
+pub(crate) fn resolution_with_pull(bytes: usize) -> BriefAssignment {
     let mut repository = repository(7, b"acme", b"shop");
     repository.start =
         temper_engine_domain::ForgeStart::Merge { branch: b"temper/task-7".as_slice().into(), base: [7; 32] };
-    let mut assignment = assignment_with(repository);
+    let assignment = assignment_with(repository);
     let mut body = skein_lib::bytes::zeroed(bytes);
     body.fill(b'x');
-    assignment.sections = Box::new([temper_engine_domain::BriefSection {
+    let sections = Box::new([temper_engine_domain::BriefSection {
         kind: temper_engine_domain::BriefKind::Forge(temper_engine_domain::ForgeBriefKind::Pull),
         body: temper_engine_domain::BriefBody::Text(body),
     }]);
-    assignment
+    (assignment, sections)
 }
 
 pub fn forge_runtime() -> skein_lib::List<crate::ForgeRuntime> {

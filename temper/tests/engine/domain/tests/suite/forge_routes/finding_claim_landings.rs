@@ -7,6 +7,7 @@ use forge_top::{ClaimIntegration, ClaimTest, Finding, FindingClaim, FindingKind,
 use jig_domain_tasks as tasks;
 use skein_forge::api::Commit;
 use temper_engine_domain_forge_change::State;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{starting, tier_runs};
 
 pub(super) const NUMBER: u32 = 4;
@@ -28,11 +29,11 @@ pub(super) fn finding(world: &World, number: u32) -> &Finding {
     super::red_findings::findings(world).into_iter().find(|row| row.number == number).expect("durable finding")
 }
 
-fn first_goal() -> (World, engine::Assignment, Box<[u8]>) {
+fn first_goal() -> (World, ObservedRun, Box<[u8]>) {
     routed_qa_goal(NUMBER)
 }
 
-pub(super) fn routed_qa_goal(number: u32) -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn routed_qa_goal(number: u32) -> (World, ObservedRun, Box<[u8]>) {
     let mut world = tier_runs::goal_world_with_slots(Some(WORKER_SLOTS));
     world.store.seed(Box::new([change_claims::finding(number, FindingKind::Qa)]), Box::new([]));
     goal_tier::adopt_and_offer(&mut world, WORKER_SLOTS);
@@ -51,7 +52,7 @@ pub(super) fn routed_qa_goal(number: u32) -> (World, engine::Assignment, Box<[u8
     (world, goal, branch)
 }
 
-fn start_goal(world: &mut World, request: u8) -> (engine::Assignment, Box<[u8]>) {
+fn start_goal(world: &mut World, request: u8) -> (ObservedRun, Box<[u8]>) {
     let goal = tier_runs::goal(world, request);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     (goal, branch)

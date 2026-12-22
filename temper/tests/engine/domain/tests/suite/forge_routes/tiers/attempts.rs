@@ -1,6 +1,7 @@
 //! A range's kept forge job identities.
 use super::*;
 use forge_top::{LoggedVerdict, TierAttemptPart};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 pub(super) fn offset_run_ids(world: &mut World) {
     // One unrelated push creates a forge-wide run id, without spending a
@@ -53,7 +54,7 @@ pub(super) fn completed_job(world: &World, run: &raw::Run) -> CompletedJob {
     CompletedJob { run: run.clone(), job: job.clone() }
 }
 
-pub(super) fn red_with_jobs() -> (World, engine::Assignment, [u64; 3], u64, [CompletedJob; 4]) {
+pub(super) fn red_with_jobs() -> (World, ObservedRun, [u64; 3], u64, [CompletedJob; 4]) {
     let mut world = tier_runs::world(false, Tier::default());
     offset_run_ids(&mut world);
     let (world, chat) = start_chat(world);

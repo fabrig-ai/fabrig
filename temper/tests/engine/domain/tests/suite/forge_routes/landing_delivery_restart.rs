@@ -1,10 +1,11 @@
 //! Saved delivery beside proof across link loss and restart.
 use super::*;
 use temper_engine_domain_forge_change::State;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const REPOSITORY: &[u8] = b"org/lib";
 
-fn next_attempt(world: &mut World, producer: &engine::Assignment) -> engine::Assignment {
+fn next_attempt(world: &mut World, producer: &engine::Assignment) -> ObservedRun {
     for _ in 0..600 {
         world.tick();
         if let Some(run) = world.assigned.iter().find(|run| run.task == producer.task && run.attempt > producer.attempt)

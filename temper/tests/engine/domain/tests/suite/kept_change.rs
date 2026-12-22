@@ -3,6 +3,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::Token;
 use temper_engine_domain as engine;
 use temper_engine_domain_world::journal_limits as journal;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{direct::Driver, fixtures, protocol, walking};
 
 const CHANNEL: Token = Token::new(7);
@@ -65,20 +66,20 @@ fn configuration() -> engine::Config {
 struct Story {
     driver: Driver,
     parent: engine::Assignment,
-    target: engine::Assignment,
-    dependencies: Vec<engine::Assignment>,
+    target: ObservedRun,
+    dependencies: Vec<ObservedRun>,
 }
 
-fn assignment(driver: &Driver, task: u64) -> engine::Assignment {
+fn assignment(driver: &Driver, task: u64) -> ObservedRun {
     driver
         .delivered
         .iter()
         .rev()
         .find_map(|delivery| {
-            if let engine::Delivery::Assigned { assignment, .. } = delivery
+            if let engine::Delivery::Assigned { assignment, fitted, .. } = delivery
                 && assignment.task == task
             {
-                Some(assignment.as_ref().clone())
+                Some(ObservedRun::from_delivery(assignment, fitted))
             } else {
                 None
             }
@@ -178,23 +179,21 @@ fn park(story: &mut Story) {
     assert_eq!(row.tries(), tries, "parking must spend no retry");
 }
 
-fn results(run: &engine::Assignment) -> String {
-    run.sections
+fn results(run: &ObservedRun) -> String {
+    run.charter()
+        .brief
+        .sections
         .iter()
-        .filter_map(|section| match (&section.kind, &section.body) {
-            (engine::BriefKind::Core(jig_domain_brief::Core::Results), engine::BriefBody::Text(bytes)) => {
-                Some(String::from_utf8(bytes.to_vec()).expect("brief text"))
-            }
-            _ => None,
-        })
+        .filter(|section| section.title.as_ref() == b"Dependencies")
+        .map(|section| std::str::from_utf8(&section.text).expect("brief text"))
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-fn restart(story: &Story, live_dependencies: &[engine::Assignment]) -> Driver {
+fn restart(story: &Story, live_dependencies: &[ObservedRun]) -> Driver {
     let mut restored = Driver::cold(story.driver.store.fork(), configuration(), &limits());
     let hosting = std::iter::once(&story.parent)
-        .chain(live_dependencies)
+        .chain(live_dependencies.iter().map(|run| &run.assignment))
         .map(|run| protocol::hosting(run.task, run.attempt, jig_domain_link::Phase::Active))
         .collect();
     restored.send(protocol::hello_slots(CHANNEL, limits().fleet.slots, hosting));

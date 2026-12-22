@@ -3,6 +3,7 @@ use super::*;
 use skein_forge::api::Read;
 use std::collections::BTreeSet;
 use temper_engine_domain_forge_change as change_step;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000; // The world's durable-round-trip allowance.
@@ -35,7 +36,7 @@ fn adopted_watch_method(world: World) -> World {
     change_method(world, ChangeOwner::Untracked, false, bound)
 }
 
-fn owner(world: &mut World, key: u8) -> engine::Assignment {
+fn owner(world: &mut World, key: u8) -> ObservedRun {
     temper_engine_domain_world::forge_routes::start_change_owner(
         world,
         key,
@@ -122,7 +123,7 @@ fn verifying(world: &mut World, producer: &engine::Assignment) -> u64 {
     panic!("change did not reach verification: {:?}; {:?}", row(world, task), live_task(world, task).phase);
 }
 
-fn start_change(world: &mut World, key: u8) -> (u64, engine::Assignment) {
+fn start_change(world: &mut World, key: u8) -> (u64, ObservedRun) {
     let chat = owner(world, key);
     let before = world.assigned.len();
     let engine::CallAnswer::Delegated(made) =

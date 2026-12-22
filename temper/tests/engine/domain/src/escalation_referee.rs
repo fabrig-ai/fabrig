@@ -2,13 +2,11 @@
 //! Reads only submitted boundaries and atomic store evidence, never root/child
 //! private state.
 
-use jig_domain_brief as brief;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::Token;
 use std::collections::{BTreeMap, BTreeSet};
 use temper_engine_domain::{Assignment, EscalationDecisionRecord, Key, Record, TerminalRecord, Write};
-use temper_engine_domain::{BriefBody as Body, BriefKind as Kind};
 
 /// Independently supplied opening words.
 pub const QUESTION: &[u8] = b"retry held chat";
@@ -281,7 +279,12 @@ impl Referee {
     ///
     /// # Errors
     /// Rejects early, duplicate, wrong-task or stale-price assignments.
-    pub fn assigned(&mut self, rows: &BTreeMap<Key, Record>, assignment: &Assignment) -> Result<(), &'static str> {
+    pub fn assigned(
+        &mut self,
+        rows: &BTreeMap<Key, Record>,
+        assignment: &Assignment,
+        charter: &smith_domain_run::Charter,
+    ) -> Result<(), &'static str> {
         if self.task != Some(assignment.task) {
             return Err("assignment for another task");
         }
@@ -314,11 +317,9 @@ impl Referee {
         if assignment.charter != 1 || !granted {
             return Err("assignment without configured grant");
         }
-        let section = assignment.sections.first().ok_or("missing real task brief")?;
-        let Body::Text(bytes) = &section.body else {
-            return Err("brief task section unread");
-        };
-        if section.kind != Kind::Core(brief::Core::Task)
+        let section = charter.brief.sections.first().ok_or("missing real task brief")?;
+        let bytes = &section.text;
+        if section.title.as_ref() != b"Task"
             || !bytes.windows(QUESTION.len()).any(|part| part == QUESTION)
             || !bytes.windows(b"Report: at most 128 bytes".len()).any(|part| part == b"Report: at most 128 bytes")
         {

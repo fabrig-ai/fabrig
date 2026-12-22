@@ -2,6 +2,7 @@
 use super::*;
 use forge_top::settings::{self as settings, AreaOwner};
 use temper_engine_domain_forge_change::State;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{
     kinds,
     tier_runs::{self, LANDING_TICKS, RUN_TICKS, change, merge, task, tier, until},
@@ -129,7 +130,7 @@ fn call(world: &mut World, run: &engine::Assignment, name: u64, tool: &[u8], inp
     answer
 }
 
-fn park(world: &mut World, run: &engine::Assignment, name: u64, body: &str) -> engine::Assignment {
+fn park(world: &mut World, run: &ObservedRun, name: u64, body: &str) -> ObservedRun {
     let input =
         format!(r#"{{"kind":"search","scopes":[{{"kind":"goal","project":1,"goal":{}}}],"query":"now"}}"#, run.task);
     let answer = call(world, run, name * 10, b"recall", input.as_bytes());
@@ -157,7 +158,7 @@ fn park(world: &mut World, run: &engine::Assignment, name: u64, body: &str) -> e
     run
 }
 
-fn next_run(world: &mut World, previous: &engine::Assignment) -> engine::Assignment {
+fn next_run(world: &mut World, previous: &engine::Assignment) -> ObservedRun {
     until(world, LANDING_TICKS, "standing role wakes", |world| {
         world.assigned.iter().any(|run| run.task == previous.task && run.attempt != previous.attempt)
     });

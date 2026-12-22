@@ -9,6 +9,7 @@ use skein_lib::{Duration, ReplyTo, Token};
 use temper_engine_domain as engine;
 use temper_engine_domain::{CoreRange, Range};
 use temper_engine_domain_world::direct::{Driver, answer_token, say_ask};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::protocol;
 use temper_engine_domain_world::{store::Store, walking};
 
@@ -331,23 +332,12 @@ fn large_window_row(limits: &engine::Limits, name: &str, bytes: u32, around: boo
     }
     assert!(!driver.stopped && driver.root.ready(), "{name}: root remains ready");
     assert_eq!(driver.task(first.task).expect("woken chat").tries(), tasks::Tries::NONE, "{name}: no try spent");
-    let next = driver.last_assignment();
+    let next = driver.last_run();
     assert_eq!((next.task, next.attempt), (first.task, first.attempt + 1), "{name}: assigned at once");
     if cut {
         assert!(!next.run.policy.resume, "{name}: starts fresh");
         assert!(next.transcript.is_empty(), "{name}: no resumed body");
-        let tail = next
-            .sections
-            .iter()
-            .find_map(|section| {
-                if section.kind == engine::BriefKind::Core(jig_domain_brief::Core::TranscriptTail) {
-                    let engine::BriefBody::Text(text) = &section.body else { panic!("tail is text") };
-                    Some(text.as_ref())
-                } else {
-                    None
-                }
-            })
-            .expect("fresh brief carries a transcript tail");
+        let tail = next.section(b"Transcript tail").expect("fresh brief carries a transcript tail");
         let expected = if around {
             b"before one\nbefore two\nbefore three\n[a turn too large to load]\nafter\n".as_slice()
         } else {
@@ -358,18 +348,7 @@ fn large_window_row(limits: &engine::Limits, name: &str, bytes: u32, around: boo
         assert_eq!(next.transcript.as_ref(), [large.into_boxed_slice()], "{name}: the whole turn resumes");
     } else {
         assert!(next.transcript.is_empty(), "{name}: a fresh run resumes no body");
-        let tail = next
-            .sections
-            .iter()
-            .find_map(|section| {
-                if section.kind == engine::BriefKind::Core(jig_domain_brief::Core::TranscriptTail) {
-                    let engine::BriefBody::Text(text) = &section.body else { panic!("tail is text") };
-                    Some(text.as_ref())
-                } else {
-                    None
-                }
-            })
-            .expect("whole oversized window has a tail");
+        let tail = next.section(b"Transcript tail").expect("whole oversized window has a tail");
         assert!(tail.windows(64).any(|text| text == &large[..64]), "{name}: the loaded whole turn supplies its tail");
     }
 }
@@ -570,8 +549,8 @@ fn tasks_due_together_past_the_load_slots_each_read_their_ended_dependency() {
             .delivered
             .iter()
             .find_map(|delivery| match delivery {
-                engine::Delivery::Assigned { assignment, .. } if !resumed.contains(&assignment.task) => {
-                    Some(assignment.clone())
+                engine::Delivery::Assigned { assignment, fitted, .. } if !resumed.contains(&assignment.task) => {
+                    Some(ObservedRun::from_delivery(assignment, fitted))
                 }
                 _ => None,
             })
@@ -579,8 +558,11 @@ fn tasks_due_together_past_the_load_slots_each_read_their_ended_dependency() {
         let (previous, key) = parked.iter().find(|(run, _)| run.task == next.task).expect("a parked task resumed");
         assert!(next.attempt > previous.attempt);
         let proof = format!("dependency proof {key}");
-        assert!(next.sections.iter().any(|section| section.kind == engine::BriefKind::Core(jig_domain_brief::Core::Results)
-            && matches!(&section.body, engine::BriefBody::Text(text) if text.windows(proof.len()).any(|part| part == proof.as_bytes()))), "each brief carries its dependency's result");
+        assert!(
+            next.section(b"Dependencies")
+                .is_some_and(|text| text.windows(proof.len()).any(|part| part == proof.as_bytes())),
+            "each brief carries its dependency's result"
+        );
         if *key == CHAT_KEYS[0] {
             assert_eq!(
                 next.transcript.as_ref(),

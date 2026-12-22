@@ -9,7 +9,7 @@ fn assigned(repository: bool) -> jig_protocol_worker_link::Request {
     }
     let values = crate::values::Values::new(2, 8192);
     let jig_protocol_engine_workers::Event::Down { mut down, mut parts, .. } = crate::assignment::down(
-        assignment,
+        super::fitted_assignment(assignment, &settings),
         &crate::tests::fixtures::forge_table(&crate::tests::fixtures::forges()),
         &encoding,
         super::assignment_limits(&settings),

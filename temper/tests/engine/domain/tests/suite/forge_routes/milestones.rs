@@ -1,6 +1,7 @@
 //! A milestone's last landing and end survive a restart; its helpers serve the world's other modules.
 use super::goal_landing::{ended, finish_goal, mine, row};
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 const STEPS: u32 = 1000;
 
 pub(super) fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> people::Outcome {
@@ -80,10 +81,10 @@ pub(crate) fn conclude_with_goal(world: &mut World, milestone: u64, goal: &engin
     );
     finish_goal(world, goal);
 }
-fn goal(world: &mut World, milestone: u64, own_branch: bool) -> engine::Assignment {
+fn goal(world: &mut World, milestone: u64, own_branch: bool) -> ObservedRun {
     goal_with_words(world, milestone, own_branch, b"Make a small fix on my branch")
 }
-pub(super) fn goal_with_words(world: &mut World, milestone: u64, own_branch: bool, words: &[u8]) -> engine::Assignment {
+pub(super) fn goal_with_words(world: &mut World, milestone: u64, own_branch: bool, words: &[u8]) -> ObservedRun {
     goal_with_budget(world, 181, milestone, own_branch, words, 300)
 }
 pub(crate) fn goal_with_budget(
@@ -93,7 +94,7 @@ pub(crate) fn goal_with_budget(
     own_branch: bool,
     words: &[u8],
     budget: u64,
-) -> engine::Assignment {
+) -> ObservedRun {
     goal_with_room(world, key, milestone, own_branch, words, budget, 10)
 }
 
@@ -105,7 +106,7 @@ pub(super) fn goal_with_room(
     words: &[u8],
     budget: u64,
     room: u32,
-) -> engine::Assignment {
+) -> ObservedRun {
     let mut call = gathered_goal(milestone, words, budget, Box::new([]));
     call.values.priority = Some(0);
     let task = temper_engine_domain_world::starting::task(

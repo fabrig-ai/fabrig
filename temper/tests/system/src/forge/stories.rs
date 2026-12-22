@@ -41,11 +41,11 @@ fn repair_script() -> Script {
     }
 }
 
-fn start_change_world(passes: u32) -> (World, engine::Assignment) {
+fn start_change_world(passes: u32) -> (World, ObservedRun) {
     start_change_world_for(passes, b"@coding Small fix")
 }
 
-fn start_change_world_for(passes: u32, words: &[u8]) -> (World, engine::Assignment) {
+fn start_change_world_for(passes: u32, words: &[u8]) -> (World, ObservedRun) {
     let mut world = World::configured_policy(true, true, false, passes, None);
     world.adopt();
     for _ in 0..200 {
@@ -278,12 +278,12 @@ fn a_smith_change_with_failed_ci_is_repaired_reviewed_and_landed() {
     let repair = world.assigned.get(1).expect("failed CI assigned a repair").clone();
     let failed_step = b"Failed step: 1 Run build\nEnd of its log:\n[log bytes cut]\n";
     assert!(
-        repair.sections.iter().any(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Ci)
-            && matches!(&section.body, engine::BriefBody::Text(words)
-            if words.windows(failed_step.len()).any(|part| part == failed_step)
-                && words.windows(b"failing check build 3\n".len()).any(|part| part == b"failing check build 3\n"))),
+        repair.section(b"CI").is_some_and(|words| {
+            skein_lib::bytes::find(words, failed_step).is_some()
+                && skein_lib::bytes::find(words, b"failing check build 3\n").is_some()
+        }),
         "CI sections: {:?}",
-        repair.sections
+        repair.charter().brief.sections
     );
     let repaired_head = world.run_push_edit(&repair, &branch, b"repaired");
     for _ in 0..5 {

@@ -335,7 +335,6 @@ pub fn assignment_with_settings(
 ) -> temper_engine_domain::Assignment {
     let task = task_record(7);
     temper_engine_domain::Assignment {
-        model_routes: temper_engine_domain::charter_fit::ModelRoutes::empty(),
         requester: task.requester,
         confined: false,
         in_work: false,
@@ -358,7 +357,6 @@ pub fn assignment_with_settings(
             authority: task.authority,
             budget: 20,
         }),
-        sections: Box::new([]),
         messages: Box::new([]),
         saved: Box::new([]),
         workstream: 7,
@@ -372,6 +370,20 @@ pub fn assignment_with_settings(
         settled: Box::new([]),
         grants: Box::new([]),
     }
+}
+
+pub fn fitted_assignment(
+    assignment: temper_engine_domain::Assignment,
+    settings: &settings::Engine,
+) -> (temper_engine_domain::Assignment, Box<temper_engine_domain::FittedCharter>) {
+    use temper_engine_domain::{FittedCharter, charter, charter_fit};
+
+    let bindings = settings::charter_bindings(&settings.jig);
+    let routes = bindings.context_routes.select(&assignment.run, &assignment.grants);
+    let charter = charter::from_assignment(&assignment, Box::new([]));
+    let charter = charter_fit::fit(charter, &routes, &bindings, assignment_limits(settings).charter_bytes)
+        .expect("the fixture charter fits");
+    (assignment, Box::new(FittedCharter { charter, routes, gathered_text_bytes: 0 }))
 }
 
 pub fn assignment_limits(settings: &settings::Engine) -> temper_engine_domain::AssignmentLimits {

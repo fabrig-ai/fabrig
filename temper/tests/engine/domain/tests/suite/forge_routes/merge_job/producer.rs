@@ -1,15 +1,16 @@
 //! A conflict waits for the producer's terminal.
 use super::*;
 use jig_domain_core::test_access;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
 const BRANCH: &[u8] = b"temper/handed";
 
-fn live_producer(world: World) -> (World, u64, engine::Assignment, u64, u64) {
+fn live_producer(world: World) -> (World, u64, ObservedRun, u64, u64) {
     live_producer_with_route(world, false)
 }
 
-fn live_producer_with_route(world: World, questions_up: bool) -> (World, u64, engine::Assignment, u64, u64) {
+fn live_producer_with_route(world: World, questions_up: bool) -> (World, u64, ObservedRun, u64, u64) {
     use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, scripted_change, start_change_owner};
     const RESULT_WORDS: u32 = 128;
     let mut world = change_method(world, ChangeOwner::Untracked, false, RESULT_WORDS);
@@ -162,7 +163,7 @@ fn wait_for_conflict(world: &mut World, task: u64, base: u64, assignments: usize
     }
 }
 
-fn resume(world: &mut World, producer: &engine::Assignment) -> engine::Assignment {
+fn resume(world: &mut World, producer: &engine::Assignment) -> ObservedRun {
     world.sign_in();
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
@@ -222,12 +223,7 @@ fn a_conflict_waits_for_the_producers_last_push_and_terminal() {
         resolution.workspace.repositories[0].start,
         engine::ForgeStart::Merge { branch: BRANCH.into(), base: translate::commit(base) }
     );
-    let pull = resolution
-        .sections
-        .iter()
-        .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Pull))
-        .expect("pull section");
-    let engine::BriefBody::Text(words) = &pull.body else { panic!("readable pull section") };
+    let words = resolution.section(b"Pull request").expect("pull section");
     let head_text = forge_top::commit_text(&translate::commit(head));
     assert!(
         words.windows(head_text.len()).any(|part| part == head_text.as_ref()),
@@ -250,7 +246,7 @@ fn a_conflict_waits_for_the_producers_last_push_and_terminal() {
     world.close();
 }
 
-pub(crate) fn turn_producer() -> (World, u64, engine::Assignment, u64, u64) {
+pub(crate) fn turn_producer() -> (World, u64, ObservedRun, u64, u64) {
     let configured = World::configured_limits(
         true,
         true,
@@ -367,7 +363,7 @@ fn a_turn_preparation_waits_for_its_producers_final_head() {
     world.close();
 }
 
-pub(crate) fn displaced_producer() -> (World, u64, engine::Assignment, u64, u64, usize) {
+pub(crate) fn displaced_producer() -> (World, u64, ObservedRun, u64, u64, usize) {
     displaced_producer_in(displaced_producer_fixture())
 }
 
@@ -383,7 +379,7 @@ pub(crate) fn displaced_producer_fixture() -> World {
     )
 }
 
-pub(crate) fn displaced_producer_in(configured: World) -> (World, u64, engine::Assignment, u64, u64, usize) {
+pub(crate) fn displaced_producer_in(configured: World) -> (World, u64, ObservedRun, u64, u64, usize) {
     let (mut world, task, producer, head, base) = live_producer_with_route(configured, true);
     let mut gate = None;
     for _ in 0..STEPS {

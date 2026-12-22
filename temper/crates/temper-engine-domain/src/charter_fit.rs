@@ -1,6 +1,7 @@
 //! Fit a typed charter before the protocol fills its configured bindings.
 
 use alloc::boxed::Box;
+use skein_lib::{Decimal, bytes};
 use smith_domain_run::Charter;
 
 pub use temper_engine_domain_room::bindings::{
@@ -55,6 +56,46 @@ impl Refusal {
             Self::Endpoint { number: _, dialect: _ } => "charter.endpoints",
             Self::Schema { field, reason: _ } => field,
         }
+    }
+
+    /// The bounded terminal reason on the engine's failed attempt.
+    #[must_use]
+    pub(crate) fn words(self, result_bytes: u32) -> Box<[u8]> {
+        let field = self.field().as_bytes();
+        let words = match self {
+            Self::Size { measure: _, figure, bound } => bytes::concat(&[
+                field,
+                b": ",
+                Decimal::of(figure).as_bytes(),
+                b" bytes, bound ",
+                Decimal::of(bound).as_bytes(),
+            ]),
+            Self::Endpoint { number, dialect } => bytes::concat(&[
+                field,
+                b": missing name for endpoint ",
+                Decimal::of(u64::from(number)).as_bytes(),
+                b", dialect ",
+                Decimal::of(u64::from(dialect)).as_bytes(),
+            ]),
+            Self::Ownership => bytes::concat(&[field, b" could not be measured"]),
+            Self::Schema { field: _, reason } => bytes::concat(&[field, schema_words(reason)]),
+        };
+        // Restart restores the reason on the terminal proof as well.
+        let bound = skein_lib::usize_of(jig_domain_core::tasks::REASON_BYTES.min(result_bytes.saturating_mul(2)));
+        if words.len() <= bound { words } else { Box::from(bytes::utf8_prefix(&words, bound)) }
+    }
+}
+
+fn schema_words(reason: skein_codec::Reason) -> &'static [u8] {
+    match reason {
+        skein_codec::Reason::Short => b" too short",
+        skein_codec::Reason::Bound => b" too large",
+        skein_codec::Reason::Tag => b" bad tag",
+        skein_codec::Reason::Bool => b" bad boolean",
+        skein_codec::Reason::Utf8 => b" not UTF-8",
+        skein_codec::Reason::Version => b" unknown version",
+        skein_codec::Reason::Trailing => b" trailing bytes",
+        skein_codec::Reason::Malformed => b" malformed",
     }
 }
 

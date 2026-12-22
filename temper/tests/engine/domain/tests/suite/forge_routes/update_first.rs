@@ -2,18 +2,16 @@
 //! for its turn and a rule not asking an update sends none (`update_turn`, `update_facts`).
 use super::goal_branch::branch_tip;
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const STEPS: u32 = 1000; // A full landing with fresh reads and hold release.
 
 // The early-start goal fixture, with this story's landing rule on the goal branch.
-pub(super) fn goal_world(up_to_date: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
+pub(super) fn goal_world(up_to_date: bool) -> (World, ObservedRun, Box<[u8]>, u64) {
     goal_world_stall(up_to_date, None)
 }
 
-pub(super) fn goal_world_stall(
-    up_to_date: bool,
-    stall: Option<Duration>,
-) -> (World, engine::Assignment, Box<[u8]>, u64) {
+pub(super) fn goal_world_stall(up_to_date: bool, stall: Option<Duration>) -> (World, ObservedRun, Box<[u8]>, u64) {
     let world = World::configured_limits(
         true,
         true,

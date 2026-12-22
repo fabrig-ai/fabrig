@@ -14,13 +14,7 @@ fn a_producer_asking_its_own_task_is_told_where_its_change_is() {
     let change = make_change(&mut world, &goal, OWN_TASK_CALL - 1);
     let producer = next_producer(&mut world, change);
     world.until(Until::Ready);
-    let brief = producer
-        .sections
-        .iter()
-        .map(temper_engine_smith::section)
-        .find(|section| section.title.as_ref() == b"Task")
-        .expect("task brief");
-    let brief = std::str::from_utf8(&brief.text).expect("task brief text");
+    let brief = std::str::from_utf8(producer.section(b"Task").expect("task brief")).expect("task brief text");
     assert!(brief.contains(&format!("[This task: {},", producer.task)), "{brief}");
     assert!(brief.contains(&format!("[Requested by task {change}]")));
 

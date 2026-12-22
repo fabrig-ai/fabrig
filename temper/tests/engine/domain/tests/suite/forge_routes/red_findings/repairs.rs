@@ -2,6 +2,7 @@
 use super::*;
 use forge_top::{self as forge, settings as s};
 use skein_lib::Wall;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 mod ways;
 
@@ -55,18 +56,18 @@ pub(super) fn landing() -> s::ProjectLanding {
         ..s::ProjectLanding::default()
     }
 }
-fn world() -> (World, engine::Assignment) {
+fn world() -> (World, ObservedRun) {
     world_with(true, false, 4)
 }
-pub(super) fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, engine::Assignment) {
+pub(super) fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, ObservedRun) {
     configured(closer_kind, prior, seeded_findings, false, Vec::new(), None)
 }
 
-pub(super) fn with_questions() -> (World, engine::Assignment) {
+pub(super) fn with_questions() -> (World, ObservedRun) {
     with_question_findings(Vec::new())
 }
 
-pub(super) fn with_question_findings(extra: Vec<forge::Finding>) -> (World, engine::Assignment) {
+pub(super) fn with_question_findings(extra: Vec<forge::Finding>) -> (World, ObservedRun) {
     configured(true, true, 5, true, extra, None)
 }
 
@@ -77,7 +78,7 @@ fn configured(
     questions: bool,
     extra: Vec<forge::Finding>,
     reaches: Option<&[u8]>,
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     let mut world = repair_world(1, questions, None, None);
     if let Some(reaches) = reaches {
         super::super::decided::write_project_reaches(&mut world, None, reaches, true);
@@ -92,7 +93,7 @@ pub(super) fn project_two(
     words: &[u8],
     findings: Vec<forge::Finding>,
     existing: Option<forge::Decided>,
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     project_two_with_goal(words, findings, existing, &[])
 }
 
@@ -100,7 +101,7 @@ pub(super) fn settled_project_two(
     words: &[u8],
     findings: Vec<forge::Finding>,
     existing: Option<forge::Decided>,
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     let (mut world, triager) = project_two(words, findings, existing);
     super::settle_slow(&mut world, 1);
     (world, triager)
@@ -111,7 +112,7 @@ pub(in crate::forge_routes) fn project_two_with_goal(
     findings: Vec<forge::Finding>,
     existing: Option<forge::Decided>,
     goal_files: &'static [(&'static [u8], &'static [u8])],
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     let mut world = repair_world_with_goal(2, true, existing.as_ref().map(|_| 1), None, goal_files);
     // Task, Holdings, Now and Ways fit beside one another.
     world.env.limits.brief.sections = 4;
@@ -189,7 +190,7 @@ fn start_triager(
     closer_kind: bool,
     tier_baseline: bool,
     words: &[u8],
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     world.adopt_in(project);
     standing_triager(world, project, closer_kind, tier_baseline, words)
 }
@@ -200,7 +201,7 @@ fn standing_triager(
     closer_kind: bool,
     tier_baseline: bool,
     words: &[u8],
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     if project == 2 {
         world.send(engine::Event::Party(engine::PartyInput::Period { project, period: 1, budget: 1000, next: None }));
     }
@@ -593,7 +594,7 @@ fn repair_refuses_no_standing_triager_permission_and_jigs_making_without_finding
     world.close();
 }
 
-pub(super) fn assignment(world: &mut World, goal: u64) -> engine::Assignment {
+pub(super) fn assignment(world: &mut World, goal: u64) -> ObservedRun {
     until(world, LANDING_TICKS, "repair goal assigned", |world| world.assigned.iter().any(|run| run.task == goal));
     world.assigned.iter().find(|run| run.task == goal).expect("repair goal assignment").clone()
 }

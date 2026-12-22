@@ -14,6 +14,7 @@ use forge_top::{
 };
 use jig_domain_tasks as tasks;
 use temper_engine_domain_forge_closer::AcceptanceStands;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{starting::send_application, tier_runs};
 
 const PROJECT: u32 = 1;
@@ -61,25 +62,21 @@ fn assert_held(world: &mut World, goal: u64, closer: u64) {
     assert_eq!(row.closer.acceptance.left.as_ref(), [FINDING]);
 }
 
-fn unclaimed_goal(close: bool) -> (World, engine::Assignment, Box<[u8]>) {
+fn unclaimed_goal(close: bool) -> (World, ObservedRun, Box<[u8]>) {
     let (mut world, goal, branch) = goal_closer::goal_world_with_findings(close);
     file(&mut world, 105, FINDING);
     route(&mut world, 106, FINDING, goal.task);
     (world, goal, branch)
 }
 
-fn held_goal() -> (World, engine::Assignment, Box<[u8]>, u64) {
+fn held_goal() -> (World, ObservedRun, Box<[u8]>, u64) {
     let (world, goal, branch) = unclaimed_goal(true);
     let (mut world, goal, branch, closer) = hold_after_close(world, goal, branch);
     assert_held(&mut world, goal.task, closer);
     (world, goal, branch, closer)
 }
 
-fn hold_after_close(
-    mut world: World,
-    goal: engine::Assignment,
-    branch: Box<[u8]>,
-) -> (World, engine::Assignment, Box<[u8]>, u64) {
+fn hold_after_close(mut world: World, goal: ObservedRun, branch: Box<[u8]>) -> (World, ObservedRun, Box<[u8]>, u64) {
     goal_closer::add_change(&mut world, &goal, &branch, 93, b"First", b"done");
     let closer = goal_closer::make_closer(&mut world, &goal, 94);
     let job = goal_closer::close_job(&mut world);
@@ -92,14 +89,14 @@ fn hold_after_close(
 
 const WAIT_STEPS: u32 = 1000; // A held-branch landing's world bound, including its forge reads.
 
-fn checked_findings_goal() -> (World, engine::Assignment, Box<[u8]>) {
+fn checked_findings_goal() -> (World, ObservedRun, Box<[u8]>) {
     let (mut world, goal, branch) = goal_closer::goal_world_with_checked_findings();
     file(&mut world, 105, FINDING);
     route(&mut world, 106, FINDING, goal.task);
     (world, goal, branch)
 }
 
-fn checking_claim() -> (World, engine::Assignment, Box<[u8]>, u64, u64, u64, u64) {
+fn checking_claim() -> (World, ObservedRun, Box<[u8]>, u64, u64, u64, u64) {
     let (mut world, goal, branch) = checked_findings_goal();
     let (claim, _) = finding_claim_landings::land_goal_change(&mut world, &goal, &branch, 93, CLAIM);
     let head = goal_branch::branch_tip(&mut world, &branch);

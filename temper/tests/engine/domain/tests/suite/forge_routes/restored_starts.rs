@@ -224,7 +224,7 @@ fn stock_copy_chat_gets_the_kept_shell_grant_after_restore() {
         assert_eq!(translate::commit(offer_head), kept.offer_head);
         assert!(home.delivers && home.landing.is_none());
         // Smith offers both shell and job from this same grant.
-        assert!(temper_engine_smith::charter(&run).grants.tools.shell, "{store:?}");
+        assert!(run.charter().grants.tools.shell, "{store:?}");
         world.close();
     }
 }

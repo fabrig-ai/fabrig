@@ -1,8 +1,11 @@
-use super::{Encoding, Grant, bind_context, encode_charter, fitted_charter, text_tail};
+use super::{Encoding, Grant, bind_context, down, encode_charter, host, kit, text_tail};
 use crate::{settings, tests::fixtures};
+use alloc::boxed::Box;
+use jig_domain_core::{CarriedModels, tasks::Tools};
 use jig_domain_link::{Form, Scheme};
-use skein_lib::{Duration, len_u64};
+use skein_lib::{Duration, List, Time, Token, len_u64};
 use smith_domain_run::{Charter, Section};
+use smith_protocol_translate::{Endpoint, Endpoints};
 use temper_engine_domain::{
     self as root,
     charter_fit::{Bindings, Measure, ModelRoutes, Refusal, fit},
@@ -47,7 +50,7 @@ fn routed_assignment(settings: &settings::Engine) -> root::Assignment {
 }
 
 fn fixed(settings: &settings::Engine) -> Charter {
-    let mut charter = root::charter::build(&routed_assignment(settings));
+    let mut charter = root::charter::from_assignment(&routed_assignment(settings), Box::new([]));
     charter.instructions = b"Review the change.".as_slice().into();
     charter.grants.host_tools = Box::new([]);
     charter
@@ -70,8 +73,21 @@ const fn grant(scheme: Scheme) -> Grant {
     Grant { form: Form::Credential(scheme), account: ACCOUNT, generation: 1, valid: Duration::from_secs(30) }
 }
 
+// Use Smith's measured framing to budget the cut, independently of the
+// engine's endpoint and route measurements.
+fn cut_expected(charter: &mut Charter, bound: u64, smith: &Endpoints) {
+    let brief = ::core::mem::replace(&mut charter.brief.sections, Box::new([]));
+    let owned = charter.owned_bytes().unwrap();
+    let wire =
+        len_u64(smith_protocol_translate::encode_charter(charter, &smith_charter::CEILINGS, smith).unwrap().len());
+    charter.brief.sections = brief;
+    let brief_bound = bound.checked_sub(wire.saturating_sub(owned)).expect("the fixed charter fits");
+    temper_protocol_brief::fit_brief_bytes(charter, brief_bound);
+}
+
 fn compare_fit(
-    [source, mut old]: [Charter; 2],
+    source: Charter,
+    mut expected: Charter,
     routes: &ModelRoutes,
     bindings: &Bindings,
     encoding: &Encoding,
@@ -87,18 +103,19 @@ fn compare_fit(
     assert!(len_u64(bytes.len()) <= allowance);
     assert!(bound.owned_bytes().unwrap() <= allowance);
 
-    bind_context(&mut old, &encoding.context_routes, routes).unwrap();
-    assert_eq!(bytes, fitted_charter(old, encoding, allowance).expect("sender fits the charter"));
+    let whole = smith_protocol_translate::encode_charter(&expected, &smith_charter::CEILINGS, &encoding.endpoints)
+        .expect("Smith encodes the whole fixture");
+    if len_u64(whole.len()).max(expected.owned_bytes().unwrap()) > allowance {
+        cut_expected(&mut expected, allowance, &encoding.endpoints);
+    }
+    let expected = smith_protocol_translate::encode_charter(&expected, &smith_charter::CEILINGS, &encoding.endpoints)
+        .expect("Smith encodes the expected charter");
+    assert_eq!(bytes, expected);
     (bound, bytes)
 }
 
 #[test]
 fn down_encodes_only_the_selected_routes_with_the_independent_smith_bytes() {
-    use super::{down, host, kit};
-    use jig_domain_core::{CarriedModels, tasks::Tools};
-    use skein_lib::{List, Time, Token};
-    use smith_protocol_translate::{Endpoint, Endpoints};
-
     const CLAUDE_ROUTE: u32 = 19;
     const PROGRAM_ACCOUNT: u32 = 23;
     const KEY_ACCOUNT: u32 = 25;
@@ -130,9 +147,11 @@ fn down_encodes_only_the_selected_routes_with_the_independent_smith_bytes() {
         },
         Grant { account: KEY_ACCOUNT, ..grant(Scheme::Key) },
     ]);
-    start.sections = Box::new([root::BriefSection {
+    let words = "Review café.\n".repeat(130).into_bytes().into_boxed_slice();
+    let gathered_text_bytes = len_u64(words.len());
+    let sections = Box::new([root::BriefSection {
         kind: root::BriefKind::Core(jig_domain_core::brief::Core::Task),
-        body: root::BriefBody::Text("Review café.\n".repeat(130).into_bytes().into_boxed_slice()),
+        body: root::BriefBody::Text(words),
     }]);
 
     let mut entries = List::with_capacity(2);
@@ -145,24 +164,30 @@ fn down_encodes_only_the_selected_routes_with_the_independent_smith_bytes() {
     };
     let forges = fixtures::forge_table(&fixtures::forges());
     let values = crate::values::Values::new(0, 0);
-    let send = |start, bound| -> Result<Box<[u8]>, kit::Unencoded> {
+    let send = |charter, routes, bound| {
+        let fitted = Box::new(root::FittedCharter { charter, routes, gathered_text_bytes });
         let limits = root::AssignmentLimits { charter_bytes: bound, ..fixtures::assignment_limits(&settings) };
-        let event = down(start, &forges, &encoding, limits, &values, Token::new(8), Time::ZERO)?;
+        let event = down((start.clone(), fitted), &forges, &encoding, limits, &values, Token::new(8), Time::ZERO)
+            .expect("the fixture workspace encodes");
         let kit::Event::Down { down: host::LinkDown::Assign { assignment }, .. } = event else {
             panic!("assignment event")
         };
-        Ok(assignment.assignment.charter)
+        assignment.assignment.charter
     };
-    let bare = root::charter::build(&start);
-    let bare_bytes = encode(&bare);
-    let unbound = send(start.clone(), len_u64(bare_bytes.len()).max(bare.owned_bytes().unwrap())).unwrap();
+    let bare = || root::charter::from_assignment(&start, sections.clone());
+    let whole = bare();
+    let bare_bytes = encode(&whole);
+    let unbound_limit = len_u64(bare_bytes.len()).max(whole.owned_bytes().unwrap());
+    let unselected = ModelRoutes::empty();
+    let unbound = fit(whole, &unselected, &bindings, unbound_limit).unwrap();
+    let unbound = send(unbound, unselected, unbound_limit);
     let decoded = smith_protocol_translate::decode_charter(&unbound, &smith_charter::CEILINGS, &smith).unwrap();
     assert_eq!(decoded.llm.context_reference, None, "the sender must not select routes from the grants");
     assert_eq!(unbound, bare_bytes);
 
-    start.model_routes = bindings.context_routes.select(&start.run, &start.grants);
-    let mut expected = bare;
-    expected.llm.context_reference = Some(475_000);
+    let routes = bindings.context_routes.select(&start.run, &start.grants);
+    let mut expected = bare();
+    expected.llm.context_reference = Some(REFERENCE);
     let [carried_sonnet, carried_key] = expected.models.as_mut() else { panic!("two carried models") };
     assert_eq!(
         (carried_sonnet.endpoint.0, carried_sonnet.dialect, carried_sonnet.account),
@@ -174,22 +199,26 @@ fn down_encodes_only_the_selected_routes_with_the_independent_smith_bytes() {
 
     let full = encode(&expected);
     let exact = len_u64(full.len()).max(expected.owned_bytes().unwrap());
-    assert_eq!(send(start.clone(), exact), Ok(full), "equality must keep every section");
-    let bound = exact - 1;
-    let brief = ::core::mem::replace(&mut expected.brief.sections, Box::new([]));
-    let fixed_owned = expected.owned_bytes().unwrap();
-    let fixed_wire = len_u64(encode(&expected).len());
-    let (field, figure) = if fixed_owned >= fixed_wire {
-        ("charter.fixed_owned", fixed_owned)
-    } else {
-        ("charter.fixed_encoded", fixed_wire)
-    };
-    let error = send(start.clone(), figure - 1).unwrap_err();
-    assert_eq!((error.field, error.reason, error.figure, error.bound), (field, None, Some(figure), Some(figure - 1)));
+    let fitted = fit(bare(), &routes, &bindings, exact).expect("the whole charter fits exactly");
+    assert_eq!(send(fitted, routes.clone(), exact), full, "equality must keep every section");
 
-    expected.brief.sections = brief;
-    temper_protocol_brief::fit_brief_bytes(&mut expected, bound - fixed_wire.saturating_sub(fixed_owned));
-    let cut = send(start.clone(), bound).expect("the brief can be cut");
+    let mut fixed = smith_protocol_translate::decode_charter(&full, &smith_charter::CEILINGS, &smith).unwrap();
+    fixed.brief.sections = Box::new([]);
+    let owned = fixed.owned_bytes().unwrap();
+    let wire = len_u64(encode(&fixed).len());
+    let (measure, figure) = if owned >= wire { (Measure::FixedOwned, owned) } else { (Measure::FixedEncoded, wire) };
+    let bound = figure - 1;
+    assert_eq!(fit(bare(), &routes, &bindings, bound), Err(Refusal::Size { measure, figure, bound }));
+
+    let bound = exact - 1;
+    cut_expected(&mut expected, bound, &smith);
+    let fitted = fit(bare(), &routes, &bindings, bound).expect("the brief can be cut");
+    let cut = send(fitted, routes, exact);
+    assert!(cut.len() < full.len(), "the roomier sender must not restore the cut brief");
+    let decoded = smith_protocol_translate::decode_charter(&cut, &smith_charter::CEILINGS, &smith).unwrap();
+    assert_eq!(decoded.llm.context_reference, Some(REFERENCE));
+    assert_eq!(decoded.models[0].context_reference, Some(CLAUDE_WINDOW));
+    assert_eq!(decoded.models[1].context_reference, None);
     assert_eq!(cut, encode(&expected));
     assert_standalone_model(&start, terra, &encoding, &smith, expected.llm);
 }
@@ -198,12 +227,11 @@ fn assert_standalone_model(
     start: &root::Assignment,
     model: jig_domain_core::Model,
     encoding: &Encoding,
-    smith: &smith_protocol_translate::Endpoints,
+    smith: &Endpoints,
     mut expected: smith_domain_run::charter::Llm,
 ) {
-    use super::{host, model_given};
+    use super::model_given;
     use jig_domain_core::engine::host::GivenModel;
-    use skein_lib::Token;
 
     let call = b"model-call".as_slice();
     let run = Token::new(start.task);
@@ -237,11 +265,15 @@ fn a_bound_context_reference_can_force_a_wire_only_cut() {
     let full = len_u64(bytes.len());
     assert!(raw.owned_bytes().unwrap() <= full);
     let bindings = settings::charter_bindings(&settings.jig);
-    let (unchanged, at_bound) = compare_fit([source(), source()], &unmatched, &bindings, &encoding, full);
+    let (unchanged, at_bound) = compare_fit(source(), source(), &unmatched, &bindings, &encoding, full);
     assert_eq!(unchanged, raw);
     assert_eq!(at_bound, bytes, "equality must keep every section");
 
-    let (cut, cut_bytes) = compare_fit([source(), source()], &matched, &bindings, &encoding, full);
+    let with_reference = |mut charter: Charter| {
+        charter.llm.context_reference = Some(REFERENCE);
+        charter
+    };
+    let (cut, cut_bytes) = compare_fit(source(), with_reference(source()), &matched, &bindings, &encoding, full);
     assert_eq!(cut.llm.context_reference, Some(REFERENCE));
     assert_eq!(cut.brief.sections[0], raw.brief.sections[0]);
     let tail = &cut.brief.sections[1].text;
@@ -254,7 +286,7 @@ fn a_bound_context_reference_can_force_a_wire_only_cut() {
     let encoding = fixtures::encoding(&settings);
     let bindings = settings::charter_bindings(&settings.jig);
     let source = || with_brief(fixed(&settings));
-    let (_, grown) = compare_fit([source(), source()], &matched, &bindings, &encoding, full);
+    let (_, grown) = compare_fit(source(), with_reference(source()), &matched, &bindings, &encoding, full);
     assert_eq!(grown, cut_bytes);
 }
 
@@ -279,7 +311,9 @@ fn carried_speed_and_its_own_endpoint_survive_a_brief_cut() {
         with_brief(charter)
     };
     let routes = bindings.context_routes.select(&routed_assignment(&settings).run, &[grant(Scheme::Bearer)]);
-    let (cut, _) = compare_fit([source(), source()], &routes, &bindings, &encoding, CUT_ALLOWANCE);
+    let mut expected = source();
+    expected.llm.context_reference = Some(REFERENCE);
+    let (cut, _) = compare_fit(source(), expected, &routes, &bindings, &encoding, CUT_ALLOWANCE);
     let before = source();
     assert_eq!(cut.models, before.models);
     assert_eq!(cut.llm.context_reference, Some(REFERENCE));
@@ -287,13 +321,13 @@ fn carried_speed_and_its_own_endpoint_survive_a_brief_cut() {
 }
 
 #[test]
-fn fixed_refusals_name_the_same_measure_figure_and_bound() {
+fn fixed_refusals_name_the_measure_figure_and_bound() {
     let settings = settings();
     let encoding = fixtures::encoding(&settings);
     let bindings = settings::charter_bindings(&settings.jig);
     let routes = bindings.context_routes.select(&routed_assignment(&settings).run, &[grant(Scheme::Bearer)]);
     let mut bound = fixed(&settings);
-    bind_context(&mut bound, &encoding.context_routes, &routes).unwrap();
+    bound.llm.context_reference = Some(REFERENCE);
     let owned = bound.owned_bytes().unwrap();
     let encoded = len_u64(encode_charter(&bound, &encoding).unwrap().len());
     assert!(encoded > owned);
@@ -301,21 +335,15 @@ fn fixed_refusals_name_the_same_measure_figure_and_bound() {
         [(Measure::FixedOwned, owned, "charter.fixed_owned"), (Measure::FixedEncoded, encoded, "charter.fixed_encoded")]
     {
         let allowance = figure - 1;
-        let source = || with_brief(fixed(&settings));
-        let refusal = fit(source(), &routes, &bindings, allowance).unwrap_err();
+        let refusal = fit(with_brief(fixed(&settings)), &routes, &bindings, allowance).unwrap_err();
         assert_eq!(refusal, Refusal::Size { measure, figure, bound: allowance });
         assert_eq!(refusal.field(), field);
-        let mut old = source();
-        bind_context(&mut old, &encoding.context_routes, &routes).unwrap();
-        let refusal = fitted_charter(old, &encoding, allowance).unwrap_err();
-        assert_eq!((refusal.field, refusal.figure, refusal.bound), (field, Some(figure), Some(figure - 1)));
     }
 }
 
 #[test]
 fn an_unknown_dialect_and_invalid_text_are_not_size_refusals() {
     let settings = settings();
-    let encoding = fixtures::encoding(&settings);
     let allowance = fixtures::assignment_limits(&settings).charter_bytes;
     let bindings = settings::charter_bindings(&settings.jig);
     let source = || {
@@ -326,8 +354,7 @@ fn an_unknown_dialect_and_invalid_text_are_not_size_refusals() {
     };
     let refusal = fit(source(), &ModelRoutes::empty(), &bindings, allowance).unwrap_err();
     assert_eq!(refusal, Refusal::Endpoint { number: ROUTE, dialect: 2 });
-    let old = fitted_charter(source(), &encoding, allowance).unwrap_err();
-    assert_eq!((old.field, old.figure, old.bound), (refusal.field(), None, None));
+    assert_eq!(refusal.field(), "charter.endpoints");
 
     let source = || {
         let mut charter = source();
@@ -336,9 +363,5 @@ fn an_unknown_dialect_and_invalid_text_are_not_size_refusals() {
     };
     let refusal = fit(source(), &ModelRoutes::empty(), &bindings, allowance).unwrap_err();
     assert_eq!(refusal, Refusal::Schema { field: "Charter.instructions", reason: skein_codec::Reason::Utf8 });
-    let old = fitted_charter(source(), &encoding, allowance).unwrap_err();
-    assert_eq!(
-        (old.field, old.reason, old.figure, old.bound),
-        (refusal.field(), Some(skein_codec::Reason::Utf8), None, None)
-    );
+    assert_eq!(refusal.field(), "Charter.instructions");
 }

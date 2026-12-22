@@ -7,6 +7,7 @@ use super::{
     *,
 };
 use temper_engine_domain_world::fixtures::task_amendment;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const GOALS: &[u8] =
     b"# Goals\n\n## a: Store layout\nBudget: 20\n\n## b: Store reader\nBudget: 20\n\n## c: Pages\nBudget: 20\n";
@@ -37,40 +38,27 @@ impl Story {
         Self { world, chat, milestone, goals }
     }
 
-    pub(crate) fn steer(&mut self) -> engine::Assignment {
+    pub(crate) fn steer(&mut self) -> ObservedRun {
         let first = first_turn(&mut self.world, self.chat);
         wake_chat(&mut self.world, &first, STEER)
     }
 }
 
-fn wake_chat(world: &mut World, previous: &engine::Assignment, key: u8) -> engine::Assignment {
+fn wake_chat(world: &mut World, previous: &engine::Assignment, key: u8) -> ObservedRun {
     let task = previous.task;
     act(world, key, Op::Message { task, words: b"Go on".as_slice().into(), kind: MessageKind::Words });
     next_chat(world, task, previous.attempt)
 }
 
-fn plan(chat: &engine::Assignment) -> String {
-    let section = chat
-        .sections
-        .iter()
-        .map(temper_engine_smith::section)
-        .find(|section| section.title.as_ref() == b"Plan")
-        .expect("Plan section");
-    String::from_utf8(section.text.into_vec()).expect("Plan is text")
+fn plan(chat: &ObservedRun) -> &str {
+    str::from_utf8(chat.section(b"Plan").expect("Plan section")).expect("Plan is text")
 }
 
 fn goal_line(goal: u64, milestone: u64) -> String {
     format!("delegate {goal} of {milestone}: ")
 }
 
-pub(crate) fn add_after(
-    world: &mut World,
-    chat: &engine::Assignment,
-    milestone: u64,
-    target: u64,
-    after: u64,
-    call: u64,
-) {
+pub(crate) fn add_after(world: &mut World, chat: &ObservedRun, milestone: u64, target: u64, after: u64, call: u64) {
     let brief = plan(chat);
     let prefix = goal_line(target, milestone);
     let revision: u64 = brief

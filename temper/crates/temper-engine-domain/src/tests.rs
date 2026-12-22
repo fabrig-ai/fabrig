@@ -9,7 +9,7 @@ use jig_domain_core as core;
 use jig_domain_core::test_access;
 use skein_lib::{Env, List, Queue, Token, Wall};
 use step_journal_fixture::{Journal, accept, decision, fresh};
-use temper_engine_step_kit::assignment::held_assignment;
+use temper_engine_step_kit::assignment::{held_assignment, held_fitted};
 use temper_engine_step_kit::journal::{DEPLOYMENT, LIMITS, bytes, turn};
 
 temper_engine_step_kit::journal_fixture!(crate);
@@ -336,33 +336,46 @@ fn held_assignment_checks_owned_bytes_and_section_backing_before_acceptance() {
         result_bytes: 4,
         run_bytes: 512,
     };
+    let mut assignment = Box::new(held_assignment());
+    let bytes = crate::limits::run_charter_bytes(&assignment.run).expect("fixture charter bytes");
+    let limits = crate::JournalLimits { run_bytes: u32::try_from(bytes).expect("tiny charter"), ..limits };
     let mut journal = SkeinJournal::uncapped(1, 0);
     let mut decision = Decision::decide(&mut journal, &limits);
-    let mut assignment = Box::new(held_assignment());
+    let channel = Token::new(1);
+    let mut over = held_fitted(&assignment, b"1234");
+    over.gathered_text_bytes = 5; // Fit cut the body, but the original section exceeded its limit.
     assert!(
         decision
-            .deliver(&limits, Delivery::Assigned { channel: Token::new(1), assignment: assignment.clone() })
+            .deliver(&limits, Delivery::Assigned { channel, assignment: assignment.clone(), fitted: over })
             .is_err()
     );
-    assignment.sections = Box::new([]);
-    let bytes = crate::limits::run_charter_bytes(&assignment.run).expect("fixture charter bytes");
-    let exact = crate::JournalLimits { run_bytes: u32::try_from(bytes).expect("tiny charter"), ..limits };
+    let mut too_many = held_fitted(&assignment, b"");
+    let first = ::core::mem::replace(&mut too_many.charter.brief.sections, Box::new([])).into_iter().next().unwrap();
+    let second = held_fitted(&assignment, b"").charter.brief.sections.into_iter().next().unwrap();
+    too_many.charter.brief.sections = Box::new([first, second]);
+    assert!(
+        decision
+            .deliver(&limits, Delivery::Assigned { channel, assignment: assignment.clone(), fitted: too_many })
+            .is_err()
+    );
     for waiting in [skein_lib::Duration::from_secs(1), skein_lib::Duration::ZERO] {
         assignment.run.policy.waiting = waiting;
         let mut journal = SkeinJournal::uncapped(1, 0);
-        let mut decision = Decision::decide(&mut journal, &exact);
+        let mut decision = Decision::decide(&mut journal, &limits);
+        let fitted = held_fitted(&assignment, b"1234");
         decision
-            .deliver(&exact, Delivery::Assigned { channel: Token::new(1), assignment: assignment.clone() })
-            .expect("the exact run byte envelope accepts its binding arrays, including zero waiting");
+            .deliver(&limits, Delivery::Assigned { channel, assignment: assignment.clone(), fitted })
+            .expect("the exact run and gathered brief envelopes accept the assignment");
     }
+    let fitted = held_fitted(&assignment, b"1234");
     assignment.run.sources = Box::new([Some(1), Some(2)]);
     assignment.run.accounts = Box::new([
         jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 },
         jig_domain_authority::AccountBinding { provider: 2, account: 2, source: 2 },
     ]);
     let mut journal = SkeinJournal::uncapped(1, 0);
-    let mut decision = Decision::decide(&mut journal, &exact);
-    assert!(decision.deliver(&exact, Delivery::Assigned { channel: Token::new(1), assignment }).is_err());
+    let mut decision = Decision::decide(&mut journal, &limits);
+    assert!(decision.deliver(&limits, Delivery::Assigned { channel, assignment, fitted }).is_err());
 }
 
 #[test]
@@ -490,7 +503,8 @@ fn keep_run_workspace(
 }
 
 fn agent_assignment(attempt: u64) -> core::Assignment {
-    let fixture = held_assignment();
+    let mut fixture = held_assignment();
+    fixture.run.policy.model.dialect = 3;
     core::Assignment {
         task: fixture.task,
         attempt,
@@ -559,7 +573,7 @@ fn confinement_uses_the_claims_project_even_for_a_delegate() {
         route_requests_for_test(&mut domain, &env, &mut decision, claim_requests(claim));
         accept_step(&mut domain, &env, decision);
         let assignment = prepared_assignment(&mut domain, &env.limits.journal);
-        assert_eq!(crate::link::assignment(&mut domain, *assignment).confined, confined, "project {project}");
+        assert_eq!(crate::link::assignment(&mut domain, *assignment).0.confined, confined, "project {project}");
     }
 }
 
@@ -591,8 +605,11 @@ fn a_restored_conversation_keeps_its_run_identity_on_a_later_attempt() {
         route_requests_for_test(&mut domain, &env, &mut decision, requests);
         accept_step(&mut domain, &env, decision);
         let delivered = step_start_fixture::settle(&mut domain, &env);
-        let [crate::Request::Worker(crate::WorkerRequest::Deliver(Delivery::Assigned { channel: to, assignment }))] =
-            delivered.as_ref()
+        let [
+            crate::Request::Worker(crate::WorkerRequest::Deliver(Delivery::Assigned {
+                channel: to, assignment, ..
+            })),
+        ] = delivered.as_ref()
         else {
             panic!("one assignment reaches the worker: {delivered:?}")
         };
@@ -607,7 +624,7 @@ fn a_restored_conversation_keeps_its_run_identity_on_a_later_attempt() {
 
 #[test]
 fn an_emitted_assignment_pairs_routes_with_the_carried_models_and_their_own_accounts() {
-    use crate::charter_fit::{ContextRoute, ContextRoutes, EndpointRef};
+    use crate::charter_fit::{ContextRoute, ContextRoutes, EndpointRef, EndpointSize};
     use core::engine::host::{Assembled, Channel, Down};
     use jig_domain_link::{Form, Grant, Scheme, SourceName};
 
@@ -615,6 +632,11 @@ fn an_emitted_assignment_pairs_routes_with_the_carried_models_and_their_own_acco
     let mut config = resume_fixture::config(7);
     let responses = EndpointRef { number: 17, dialect: 3 };
     let claude = EndpointRef { number: 24, dialect: 2 };
+    config.charter_bindings.endpoints = Box::new([
+        EndpointSize { number: responses.number, dialect: responses.dialect, name_bytes: 8 },
+        EndpointSize { number: claude.number, dialect: claude.dialect, name_bytes: 8 },
+        EndpointSize { number: responses.number, dialect: 2, name_bytes: 8 },
+    ]);
     config.charter_bindings.context_routes =
         ContextRoutes { openai_responses: Some(responses), claude_code: Some(claude) };
     let mut domain = Domain::new(config, &env.limits).unwrap();
@@ -668,16 +690,16 @@ fn an_emitted_assignment_pairs_routes_with_the_carried_models_and_their_own_acco
     route_requests_for_test(&mut domain, &env, &mut decision, requests);
     accept_step(&mut domain, &env, decision);
     let delivered = step_start_fixture::settle(&mut domain, &env);
-    let [crate::Request::Worker(crate::WorkerRequest::Deliver(Delivery::Assigned { channel: to, assignment }))] =
+    let [crate::Request::Worker(crate::WorkerRequest::Deliver(Delivery::Assigned { channel: to, fitted, .. }))] =
         delivered.as_ref()
     else {
         panic!("one assignment reaches the worker: {delivered:?}")
     };
     assert_eq!(*to, channel);
-    let charter = crate::charter::build(assignment);
+    let charter = &fitted.charter;
     let numeric = |llm: &smith_domain_run::charter::Llm| (llm.endpoint.0, llm.dialect, llm.account);
     assert_eq!(numeric(&charter.llm), (17, 3, Some(8)));
-    assert_eq!(assignment.model_routes.main(), Some(ContextRoute::OpenAiResponses));
+    assert_eq!(fitted.routes.main(), Some(ContextRoute::OpenAiResponses));
     let expected = [
         ((17, 3, Some(9)), None),
         ((24, 2, Some(9)), Some(ContextRoute::ClaudeCode)),
@@ -688,10 +710,10 @@ fn an_emitted_assignment_pairs_routes_with_the_carried_models_and_their_own_acco
     ];
     assert_eq!(charter.models.len(), expected.len());
     for (index, (llm, expected)) in charter.models.iter().zip(expected).enumerate() {
-        assert_eq!((numeric(llm), assignment.model_routes.carried(index)), expected, "carried model {index}");
+        assert_eq!((numeric(llm), fitted.routes.carried(index)), expected, "carried model {index}");
         assert_eq!(llm.context_reference, None);
     }
-    assert_eq!(assignment.model_routes.carried_count(), 2);
+    assert_eq!(fitted.routes.carried_count(), 2);
     assert_eq!(charter.llm.context_reference, None);
 }
 
@@ -719,7 +741,8 @@ fn a_conversations_prepared_text_ask_reaches_its_assignment() {
     assert!(!assignment.live.reasoning);
     assert!(!assignment.live.input);
     assert_eq!(assignment.parts.len(), 1);
-    assert_eq!(domain.held_bytes(), 5, "prepared parts hold transcript room");
+    let fitted = &domain.assignment_parts.get(&task).expect("prepared charter").fitted;
+    assert_eq!(domain.held_bytes(), fitted.owned_bytes() + 5, "prepared parts hold transcript room");
 }
 
 #[test]
@@ -746,7 +769,7 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
     let core::engine::host::Assembled::Run { assignment, .. } = crate::assemble::assemble(&mut domain, claim) else {
         panic!("the replacement agent starts");
     };
-    let assignment = crate::link::assignment(&mut domain, *assignment);
+    let (assignment, _) = crate::link::assignment(&mut domain, *assignment);
     assert_eq!(
         assignment.answered.as_ref(),
         &[

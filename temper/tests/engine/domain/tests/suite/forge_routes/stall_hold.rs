@@ -5,11 +5,12 @@ use super::*;
 use jig_domain_core::{documents, reads};
 use temper_engine_domain_forge_change::{Cause, State};
 use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000; // A stall's read, durable hold, escalation and worker delivery.
 
-pub(super) fn preparing(goal: bool) -> (World, engine::Assignment, u64, engine::Assignment) {
+pub(super) fn preparing(goal: bool) -> (World, ObservedRun, u64, ObservedRun) {
     preparing_rows(goal, None)
 }
 fn ci_world(rows: Option<u32>) -> World {
@@ -22,7 +23,7 @@ fn ci_world(rows: Option<u32>) -> World {
         world
     }
 }
-fn preparing_rows(goal: bool, rows: Option<u32>) -> (World, engine::Assignment, u64, engine::Assignment) {
+fn preparing_rows(goal: bool, rows: Option<u32>) -> (World, ObservedRun, u64, ObservedRun) {
     let (mut world, owner) = if goal {
         let world = World::configured_limits(
             true,
@@ -160,7 +161,7 @@ fn close(mut world: World, owner: &engine::Assignment) {
     stop(&mut world, owner);
 }
 
-fn ordinary_task(world: &mut World, goal: &engine::Assignment) -> engine::Assignment {
+fn ordinary_task(world: &mut World, goal: &engine::Assignment) -> ObservedRun {
     let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Prerequisite report", Box::new([]));
     let core = jig_domain_core::test_access::core(world.root.test_engine());
     let work = core.work(goal.task).expect("goal recipes");
@@ -266,7 +267,7 @@ fn a_producer_with_no_head_counts_its_stall_from_its_last_dependencys_end() {
     close(world, &goal);
 }
 
-fn held_after_live_task() -> (World, engine::Assignment, u64, engine::Assignment) {
+fn held_after_live_task() -> (World, ObservedRun, u64, ObservedRun) {
     let (mut world, goal, _, _) = goal_world_with_report();
     let dependency = ordinary_task(&mut world, &goal);
     let task = make(&mut world, &goal, b"Wait for the report", &[dependency.task]);
@@ -335,7 +336,7 @@ fn a_failed_dependency_does_not_release_a_producing_stall() {
     close(world, &goal);
 }
 
-fn updating_goal_landing() -> (World, engine::Assignment, u64) {
+fn updating_goal_landing() -> (World, ObservedRun, u64) {
     let mut world = World::configured_limits(
         true,
         true,
@@ -579,7 +580,7 @@ pub(super) fn execution_reads(world: &mut World, task: u64, state: skein_forge::
     panic!("execution reading: {:?}", row(world, task).change);
 }
 
-fn runner_waiting_change() -> (World, engine::Assignment, u64) {
+fn runner_waiting_change() -> (World, ObservedRun, u64) {
     use super::update_first;
     let (mut world, goal, branch, main) = update_first::goal_world(true);
     let task = make(&mut world, &goal, b"Keep the turn while CI queues", &[]);

@@ -35,6 +35,7 @@ pub mod forge_setup;
 pub mod forge_stand;
 pub mod kinds;
 pub mod link;
+pub mod observed_run;
 pub mod oracle;
 pub mod starting;
 pub mod stock;

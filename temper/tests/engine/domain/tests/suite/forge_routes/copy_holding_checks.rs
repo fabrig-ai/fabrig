@@ -2,6 +2,7 @@
 use super::*;
 use forge_top::{FindingHolding, HoldingState};
 use skein_lib::Wall;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const PACE: Duration = Duration::from_secs(30 * 60);
 const WHY: &str = "waiting for checks";
@@ -73,7 +74,7 @@ impl Held {
         self.jig(world, task).expect("still owed").state.reminder.expect("jig numbered a reminder")
     }
 
-    fn take_reminder(&self, world: &mut World, before: &engine::Assignment, number: u64) -> engine::Assignment {
+    fn take_reminder(&self, world: &mut World, before: &engine::Assignment, number: u64) -> ObservedRun {
         let run = next_run(world, before);
         let entry = run.messages.iter().find(|item| item.number == number).expect("reminder offered at the wake");
         self.assert_reminder(entry);
@@ -190,7 +191,7 @@ fn park(world: &mut World, run: &engine::Assignment) {
     world.until(Until::Ready);
 }
 
-fn next_run(world: &mut World, before: &engine::Assignment) -> engine::Assignment {
+fn next_run(world: &mut World, before: &engine::Assignment) -> ObservedRun {
     for _ in 0..96 {
         if let Some(run) = world.assigned.iter().find(|run| run.task == before.task && run.attempt > before.attempt) {
             return run.clone();

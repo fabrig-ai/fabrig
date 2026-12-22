@@ -6,7 +6,7 @@ use step_journal_fixture::*;
 use temper_engine_domain_boundary::{
     Decision, Delivery, Deployment, Family, Journal as SkeinJournal, JournalLimits as Limits, Key, Record, Write,
 };
-use temper_engine_step_kit::assignment::held_assignment;
+use temper_engine_step_kit::assignment::{held_assignment, held_fitted};
 use temper_engine_step_kit::journal::{DEPLOYMENT, LIMITS, turn};
 
 temper_engine_step_kit::journal_fixture!(temper_engine_domain_boundary);
@@ -301,31 +301,44 @@ fn a_retained_compound_counts_each_operation_and_its_payload() {
 fn held_assignment_checks_owned_bytes_and_section_backing_before_acceptance() {
     let limits =
         Limits { commits: 1, held: 1, writes: 1, deliveries: 1, transcript_bytes: 4, result_bytes: 4, run_bytes: 512 };
+    let mut assignment = Box::new(held_assignment());
+    let bytes = temper_engine_domain_limits::run_charter_bytes(&assignment.run).expect("fixture charter bytes");
+    let limits = Limits { run_bytes: u32::try_from(bytes).expect("tiny charter"), ..limits };
     let mut journal = SkeinJournal::uncapped(1, 0);
     let mut decision = Decision::decide(&mut journal, &limits);
-    let mut assignment = Box::new(held_assignment());
+    let channel = Token::new(1);
+    let mut over = held_fitted(&assignment, b"1234");
+    over.gathered_text_bytes = 5; // Fit cut the body, but the original section exceeded its limit.
     assert!(
         decision
-            .deliver(&limits, Delivery::Assigned { channel: Token::new(1), assignment: assignment.clone() })
+            .deliver(&limits, Delivery::Assigned { channel, assignment: assignment.clone(), fitted: over })
             .is_err()
     );
-    assignment.sections = Box::new([]);
-    let bytes = temper_engine_domain_limits::run_charter_bytes(&assignment.run).expect("fixture charter bytes");
-    let exact = Limits { run_bytes: u32::try_from(bytes).expect("tiny charter"), ..limits };
+    let mut too_many = held_fitted(&assignment, b"");
+    let first = ::core::mem::replace(&mut too_many.charter.brief.sections, Box::new([])).into_iter().next().unwrap();
+    let second = held_fitted(&assignment, b"").charter.brief.sections.into_iter().next().unwrap();
+    too_many.charter.brief.sections = Box::new([first, second]);
+    assert!(
+        decision
+            .deliver(&limits, Delivery::Assigned { channel, assignment: assignment.clone(), fitted: too_many })
+            .is_err()
+    );
     for waiting in [skein_lib::Duration::from_secs(1), skein_lib::Duration::ZERO] {
         assignment.run.policy.waiting = waiting;
         let mut journal = SkeinJournal::uncapped(1, 0);
-        let mut decision = Decision::decide(&mut journal, &exact);
+        let mut decision = Decision::decide(&mut journal, &limits);
+        let fitted = held_fitted(&assignment, b"1234");
         decision
-            .deliver(&exact, Delivery::Assigned { channel: Token::new(1), assignment: assignment.clone() })
-            .expect("the exact run byte envelope accepts its binding arrays, including zero waiting");
+            .deliver(&limits, Delivery::Assigned { channel, assignment: assignment.clone(), fitted })
+            .expect("the exact run and gathered brief envelopes accept the assignment");
     }
+    let fitted = held_fitted(&assignment, b"1234");
     assignment.run.sources = Box::new([Some(1), Some(2)]);
     assignment.run.accounts = Box::new([
         jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 },
         jig_domain_authority::AccountBinding { provider: 2, account: 2, source: 2 },
     ]);
     let mut journal = SkeinJournal::uncapped(1, 0);
-    let mut decision = Decision::decide(&mut journal, &exact);
-    assert!(decision.deliver(&exact, Delivery::Assigned { channel: Token::new(1), assignment }).is_err());
+    let mut decision = Decision::decide(&mut journal, &limits);
+    assert!(decision.deliver(&limits, Delivery::Assigned { channel, assignment, fitted }).is_err());
 }

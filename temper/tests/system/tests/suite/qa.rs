@@ -3,12 +3,13 @@ use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Part, Query, Script};
 use temper_engine_domain as engine;
+use temper_engine_domain_world::observed_run::{ObservedRun, copy_charter};
 use temper_engine_domain_world::{direct::Driver, fixtures, store::Store, walking};
 use temper_system_world::{composed::call, world};
 
 const M1: &str = "M1 ended.\nDesign followed.\nChanges landed.\nCI green.\nReviews passed.\nSTATUS updated.\nNo blocker.\nM2 may start.\nQA follows.\nA1 stays live.";
 
-fn root() -> (Driver, engine::Assignment) {
+fn root() -> (Driver, ObservedRun) {
     let mut bounds = walking::limits();
     // Director, A, A1 and M2; one message and relay, each with a provenance header.
     bounds.people.inbox_tasks = 8;
@@ -51,12 +52,7 @@ fn root() -> (Driver, engine::Assignment) {
     (root, run)
 }
 
-fn delegate(
-    root: &mut Driver,
-    parent: &engine::Assignment,
-    number: u64,
-    member: engine::Delegate,
-) -> engine::Assignment {
+fn delegate(root: &mut Driver, parent: &engine::Assignment, number: u64, member: engine::Delegate) -> ObservedRun {
     fixtures::tool_call(root, parent, number, engine::Tool::Delegate { batch: Box::new([member]) });
     let Some(engine::CallAnswer::Delegated(children)) = root.answered(number) else {
         panic!("delegation: {:?}", root.answered(number))
@@ -172,7 +168,7 @@ fn an_undeclared_tester_status_returns_unknown_tool_to_the_model() {
     settings.limits.session.failure_bytes = receiving.max_failure_bytes;
     // The protocol peer supplies account zero and its fixed model window; the
     // task's result contract, brief and authority-derived declarations stay intact.
-    let mut charter = temper_engine_smith::charter(&tester);
+    let mut charter = copy_charter(tester.charter());
     charter.llm.account = Some(0);
     charter.llm.window = smith_protocol_llm_world::MODEL_WINDOW;
     let mut agent = smith_protocol_llm_world::World::with_workspace_protocol_charter(

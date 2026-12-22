@@ -707,8 +707,13 @@ fn review_started(world: &mut World) -> [u8; 32] {
 
 fn assert_retry_brief(world: &World, reason: &[u8]) {
     assert!(
-        world.assignment().sections.iter().any(|section| matches!(&section.body,
-        temper_engine_domain::BriefBody::Text(text) if text.windows(reason.len()).any(|bytes| bytes == reason))),
+        world
+            .assignment()
+            .charter()
+            .brief
+            .sections
+            .iter()
+            .any(|section| { skein_lib::bytes::find(&section.text, reason).is_some() }),
         "retry brief must name {}",
         String::from_utf8_lossy(reason)
     );

@@ -336,7 +336,6 @@ fn tester_recipe_copies_a_stock_charter_without_landing_tools() {
     assert_eq!(coding.policy.tools.0, 514, "the recipe keeps coding charter 2's tools");
     assert_eq!(coding.policy.tools.0 & jig_domain_core::ToolFamilies::JIG.delegate.0, 0);
     let assignment = engine::Assignment {
-        model_routes: engine::charter_fit::ModelRoutes::empty(),
         requester: tasks::Party::Person(1),
         confined: false,
         in_work: false,
@@ -371,7 +370,6 @@ fn tester_recipe_copies_a_stock_charter_without_landing_tools() {
             },
             budget: 1000,
         }),
-        sections: Box::new([]),
         messages: Box::new([]),
         saved: Box::new([]),
         workstream: 1,
@@ -384,7 +382,7 @@ fn tester_recipe_copies_a_stock_charter_without_landing_tools() {
     };
     // charter calls tools_for; the report/workspace gate is already pinned by
     // temper-engine-smith's a_report_run_cannot_modify_without_delivery.
-    let charter = temper_engine_smith::charter(&assignment);
+    let charter = temper_engine_smith::charter(&assignment, Box::new([]));
     for name in [b"change".as_slice(), b"goal", b"delegate", b"effect_forge", b"propose"] {
         assert!(!charter.grants.host_tools.iter().any(|tool| tool.name.as_ref() == name), "not declared: {name:?}");
     }

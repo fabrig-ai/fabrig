@@ -6,13 +6,14 @@ use super::light_rules::change_row;
 use super::*;
 use jig_domain_link::JobKind;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
 const MAIN_PATH: &[u8] = b"main";
 const MAIN_WORK: &[u8] = b"main work";
 
-fn goal_world(kind: bool, control: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
+fn goal_world(kind: bool, control: bool) -> (World, ObservedRun, Box<[u8]>, u64) {
     goal_world_with_limits(kind, control, &StoryLimits::default())
 }
 
@@ -20,7 +21,7 @@ pub(super) fn goal_world_with_limits(
     kind: bool,
     control: bool,
     limits: &StoryLimits,
-) -> (World, engine::Assignment, Box<[u8]>, u64) {
+) -> (World, ObservedRun, Box<[u8]>, u64) {
     let world = World::configured_limits(
         true,
         true,

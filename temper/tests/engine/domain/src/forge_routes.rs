@@ -2,6 +2,7 @@
 use crate as temper_engine_domain_world;
 use crate::forge_routes as paths;
 use crate::journal_limits as journal;
+use crate::observed_run::ObservedRun;
 use crate::oracle::config::fixture_checks;
 use crate::starting;
 use jig_domain_authority as authority;
@@ -225,9 +226,9 @@ pub struct World {
     pub finding_triages: Vec<forge_top::TriageFindingAnswer>,
     pub signed_in: Option<u64>,
     pub web_replies: Vec<people::Reply>,
-    pub assigned: Vec<engine::Assignment>,
+    pub assigned: Vec<ObservedRun>,
     /// Assignments queued at the engine boundary, not yet received by a worker.
-    pub held_assignments: Option<Vec<engine::Assignment>>,
+    pub held_assignments: Option<Vec<ObservedRun>>,
     pub jobs: Vec<host::JobAssignment>,
     /// The channel each job assignment was delivered on, by its run.
     pub job_channels: std::collections::BTreeMap<u64, Token>,
@@ -4098,11 +4099,12 @@ impl World {
                     Delivery::WebReply { reply: people::Reply::SignedIn { sign_in, .. }, .. } => {
                         self.signed_in = Some(sign_in);
                     }
-                    Delivery::Assigned { assignment, .. } => {
+                    Delivery::Assigned { assignment, fitted, .. } => {
+                        let run = ObservedRun { assignment: *assignment, fitted };
                         if let Some(held) = &mut self.held_assignments {
-                            held.push(*assignment);
+                            held.push(run);
                         } else {
-                            self.assigned.push(*assignment);
+                            self.assigned.push(run);
                         }
                     }
                     Delivery::AssignedJob { job, workspace, channel } => {
@@ -5364,7 +5366,7 @@ pub fn change_world(
     silent_ci: bool,
     passes: u32,
     approval: Option<engine::Freshness>,
-) -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, ObservedRun, Box<[u8]>) {
     change_world_with_gate(silent_ci, passes, approval, false)
 }
 
@@ -5374,7 +5376,7 @@ pub fn change_world_with_gate(
     passes: u32,
     approval: Option<engine::Freshness>,
     agent_gate: bool,
-) -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, ObservedRun, Box<[u8]>) {
     change_world_with_policy(silent_ci, passes, approval, agent_gate, false, false, false)
 }
 
@@ -5388,7 +5390,7 @@ pub fn change_world_with_policy(
     no_ci: bool,
     owner_gate: bool,
     tracked: bool,
-) -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, ObservedRun, Box<[u8]>) {
     let world = World::configured_policy(
         true,
         true,
@@ -5401,10 +5403,7 @@ pub fn change_world_with_policy(
 }
 
 #[must_use]
-pub fn change_world_in(
-    world: World,
-    policy: paths::Change,
-) -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) {
+pub fn change_world_in(world: World, policy: paths::Change) -> (World, ObservedRun, ObservedRun, Box<[u8]>) {
     change_world_funded(world, policy, 40)
 }
 
@@ -5413,7 +5412,7 @@ pub fn change_world_funded(
     world: World,
     policy: paths::Change,
     spend: u64,
-) -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, ObservedRun, Box<[u8]>) {
     change_world_with_result_words(world, policy, spend, 32)
 }
 
@@ -5424,7 +5423,7 @@ pub fn change_world_with_result_words(
     policy: paths::Change,
     spend: u64,
     words: u32,
-) -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, ObservedRun, Box<[u8]>) {
     let paths::Change { no_ci, owner_gate: _, tracked } = policy;
     let shape = if tracked { ChangeOwner::NestedGoals } else { ChangeOwner::Untracked };
     world = change_method(world, shape, no_ci, words + RESULT_MESSAGE_BYTES);
@@ -5714,12 +5713,7 @@ pub fn host_change_owner(world: &mut World) {
 }
 
 /// Start the coordinator on the already adopted fixture method.
-pub fn start_change_owner(
-    world: &mut World,
-    key: u8,
-    words: &[u8],
-    budget: tasks::TemplateBudget,
-) -> engine::Assignment {
+pub fn start_change_owner(world: &mut World, key: u8, words: &[u8], budget: tasks::TemplateBudget) -> ObservedRun {
     let mut call = starting::call(Some(CHANGE_WAY));
     call.words = words.into();
     call.values.budget = Some(budget);
@@ -5761,7 +5755,7 @@ pub fn change_owner_delegate(world: &World, parent: &engine::Assignment, spend: 
     }
 }
 
-fn delegated_goal(world: &mut World, parent: &engine::Assignment) -> engine::Assignment {
+fn delegated_goal(world: &mut World, parent: &engine::Assignment) -> ObservedRun {
     let tool = change_owner_delegate(world, parent, 100, b"delegated goal");
     let event = world.protocol.call(
         Token::new(7),

@@ -444,7 +444,7 @@ pub static NAMES: [Name; 215] = [
         name: "transcript_memory",
         unit: Unit::Bytes,
         applies: Applies::AtOnce,
-        line: "Bounds transcripts and turns held while work prepares, not the process's memory.",
+        line: "Bounds transcripts, turns and fitted charters in flight, not the process's memory.",
         value: |limits| limits.root.transcript_memory,
     },
     Name {

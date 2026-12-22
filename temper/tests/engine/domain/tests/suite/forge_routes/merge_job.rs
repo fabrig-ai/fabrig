@@ -4,6 +4,7 @@ use super::*;
 use jig_domain_core::test_access;
 use jig_domain_link::JobKind;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const RESULT: &[u8] = b"{\"settled\":[\"file\"],\"left\":[]}";
@@ -161,7 +162,7 @@ pub(crate) fn finish_job(world: &mut World, job: &host::JobAssignment, result: &
 #[derive(Clone, Copy)]
 pub(crate) enum Writer<'a> {
     Job(Token, &'a host::JobAssignment),
-    Run(&'a engine::Assignment),
+    Run(&'a ObservedRun),
 }
 
 impl Writer<'_> {
@@ -281,7 +282,7 @@ fn an_unmergeable_pull_makes_a_find_merge_job_without_a_hook_read() {
     world.close();
 }
 
-pub(crate) fn next_resolution(world: &mut World, task: u64) -> engine::Assignment {
+pub(crate) fn next_resolution(world: &mut World, task: u64) -> ObservedRun {
     let deadline =
         world.env.now.saturating_add(world.env.limits.forge.client.settle).saturating_add(Duration::from_secs(20));
     while world.env.now <= deadline {

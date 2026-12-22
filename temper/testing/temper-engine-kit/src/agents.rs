@@ -57,7 +57,7 @@ impl D {
     /// Act on the runs and jobs the world has handed out since the last time. True when there was any.
     pub(crate) fn act(&mut self) -> bool {
         let mut acted = false;
-        while let Some(run) = self.world.assigned.get(self.agents.runs).cloned() {
+        while let Some(run) = self.world.assigned.get(self.agents.runs).map(|run| run.assignment.clone()) {
             self.agents.runs += 1;
             acted = true;
             // A run of a project charter goes by the charter's name; it acts by the stock role it was told, or its own.

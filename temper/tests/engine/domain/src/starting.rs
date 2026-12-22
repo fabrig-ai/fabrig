@@ -1,5 +1,6 @@
 //! Shared forge-world starts in a way.
 use crate::forge_routes::{World, box_limits};
+use crate::observed_run::ObservedRun;
 use crate::stock;
 use jig_domain_core as core;
 use jig_domain_people as people;
@@ -383,7 +384,7 @@ pub fn start_goal(world: &mut World, key: u8, call: StartWork) -> u64 {
 }
 
 /// Wait for the worker assignment of this task, not the next unrelated assignment.
-pub fn assigned(world: &mut World, task: u64) -> engine::Assignment {
+pub fn assigned(world: &mut World, task: u64) -> ObservedRun {
     for _ in 0..BOUND {
         if let Some(run) = world.assigned.iter().rev().find(|run| run.task == task) {
             return run.clone();

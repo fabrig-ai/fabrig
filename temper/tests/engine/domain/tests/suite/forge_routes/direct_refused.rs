@@ -6,6 +6,7 @@ use super::goal_landing::row;
 use super::milestones::{ask, branch_milestone, goal_with_room, method};
 use super::*;
 use temper_engine_domain_forge_change::{State, Way};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const BATCH: u16 = 2;
 const STEPS: u32 = 1000;
@@ -48,7 +49,7 @@ fn world() -> World {
 }
 
 /// The goal's task room is spent by its one change: its landing's make is refused `Tree`.
-fn refused_below_goal() -> (World, engine::Assignment, u64) {
+fn refused_below_goal() -> (World, ObservedRun, u64) {
     let mut world = world();
     let milestone = branch_milestone(&mut world, b"Store shape");
     let goal = goal_with_room(&mut world, 181, milestone, true, b"Make a small fix on my branch", 300, 2);

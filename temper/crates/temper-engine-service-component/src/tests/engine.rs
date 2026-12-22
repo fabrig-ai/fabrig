@@ -1223,9 +1223,7 @@ fn an_oversized_startup_page_keeps_its_load_range_and_failed_step_before_switch(
     let Some(jig_protocol_store::Event::Page { owner, .. }) = engine.store.host.above.pop() else {
         panic!("startup page")
     };
-    let header = jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(
-        temper_engine_domain_world::store::HEADER,
-    ));
+    let header = jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(engine.domain.deployment()));
     let mut rows = skein_lib::List::with_capacity(engine.env.limits.loads.rows + 1);
     for _ in 0..=engine.env.limits.loads.rows {
         rows.push(jig_protocol_store::restore::Item::Row(jig_protocol_store::Row::Jig(header.clone())))

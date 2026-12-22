@@ -1,6 +1,7 @@
 //! The service face offers raised figures only after the root's durable word.
 use super::*;
 use jig_domain_core::test_access;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 fn raise(world: &mut World, figure: u32) {
     use jig_domain_core::settings as s;
@@ -18,7 +19,7 @@ fn raise(world: &mut World, figure: u32) {
     world.send(engine::Event::LimitsRaised);
 }
 
-fn producer(world: &mut World, after: usize, task: u64) -> engine::Assignment {
+fn producer(world: &mut World, after: usize, task: u64) -> ObservedRun {
     for _ in 0..STEPS {
         world.tick();
         if let Some(run) = world

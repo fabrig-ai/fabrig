@@ -48,7 +48,7 @@ fn landing_repair(named_tests: bool) -> (World, u64, engine::Assignment) {
     let repair = repair.unwrap_or_else(|| {
         panic!("failed landing gate assigns a repair: {:?}; {:?}", change_row(&world, task), landing_rows(&world))
     });
-    (world, task, repair)
+    (world, task, repair.assignment)
 }
 
 #[test]

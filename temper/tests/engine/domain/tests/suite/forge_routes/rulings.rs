@@ -3,6 +3,7 @@ use super::questions::{call, make_change, next_producer, plan_world_with_gate, r
 use super::reviews::{finish_review, next_assignment, produce};
 use super::*;
 use temper_engine_domain_forge_change::Stands;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const TICKS: u32 = 200;
@@ -10,7 +11,7 @@ const QUESTION: &[u8] = b"Question: keep both lines?\nKeep one or both? I recomm
 const ANSWER: &[u8] = b"Keep both lines";
 const AMENDED: &[u8] = b"Drop the file named in the original request.";
 
-fn world() -> (World, engine::Assignment, u64, engine::Assignment, Box<[u8]>) {
+fn world() -> (World, ObservedRun, u64, ObservedRun, Box<[u8]>) {
     let (mut world, requester) = plan_world_with_gate(
         None,
         Gate { agent: true, ..Gate::default() },
@@ -36,7 +37,7 @@ fn review(world: &mut World, reviewer: &engine::Assignment, code: u32) {
     );
 }
 
-fn repair_answer() -> (World, u64, engine::Assignment, u64) {
+fn repair_answer() -> (World, u64, ObservedRun, u64) {
     let (mut world, requester, change, producer, branch) = world();
     produce(&mut world, &producer, &branch);
     let reviewer = next_assignment(&mut world, 3);

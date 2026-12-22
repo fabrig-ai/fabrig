@@ -7,6 +7,7 @@ use crate::forge_routes::{
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::{Delegate, State};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 // The stock change funds both the producer and its gates.
 const BUDGET: u64 = 95_000;
@@ -19,7 +20,7 @@ const QUESTION: &str = "Question: Which file?\nChoice: a (recommended)\nChoice: 
 // One ordinary member fills the create batch; the card is apart.
 const BATCH: u32 = 1;
 
-fn start() -> (World, u64, engine::Assignment) {
+fn start() -> (World, u64, ObservedRun) {
     let mut world = ways::world();
     let task = start_change(&mut world);
     let producer = reviews::producer_for(&mut world, task);

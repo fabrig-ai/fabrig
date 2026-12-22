@@ -8,6 +8,7 @@ use smith_agent_world::{Job, Settings, World as Agent};
 use smith_domain as smith;
 use smith_domain_run as run;
 use temper_engine_domain as engine;
+use temper_engine_domain_world::observed_run::copy_charter;
 use temper_system_world::world;
 
 // The task and a marked CI prefix fit; the repeated CI body must be cut.
@@ -21,7 +22,7 @@ const BRIEF_ROOM: u32 = 1_300;
 fn a_stock_charter_two_repair_starts_with_its_oversized_ci_cut_and_marked() {
     let mut chat = world::chat(b"@report", Job::Reporting);
     chat.run();
-    let mut repair = chat.assignment;
+    let mut repair = chat.assignment.assignment;
     let llm = jig_protocol_config::Llm {
         endpoints: Box::default(),
         providers: Box::default(),
@@ -52,7 +53,7 @@ fn a_stock_charter_two_repair_starts_with_its_oversized_ci_cut_and_marked() {
     let families = jig_domain_core::ToolFamilies::JIG;
     repair.run.authority.tools.0 &= !(families.message.0 | families.control.0);
     repair.run.budget = coder.spend;
-    repair.sections = Box::new([
+    let sections = Box::new([
         engine::BriefSection {
             kind: engine::BriefKind::Core(Core::Task),
             body: engine::BriefBody::Text(b"@trim-repair Repair the failed CI".as_slice().into()),
@@ -86,7 +87,7 @@ fn a_stock_charter_two_repair_starts_with_its_oversized_ci_cut_and_marked() {
     settings.limits.session.budget.time = coder.policy.time;
     settings.limits.run.host_tools = 40;
     settings.limits.run.schema_costs = smith_protocol_llm::schema_costs().expect("production renderer costs");
-    let uncut = temper_engine_smith::charter(&repair);
+    let uncut = temper_engine_smith::charter(&repair, sections);
     let non_brief = settings
         .limits
         .run
@@ -99,7 +100,7 @@ fn a_stock_charter_two_repair_starts_with_its_oversized_ci_cut_and_marked() {
     assert_eq!(run::brief_room(&uncut, Some(&workspace), &settings.limits.run), Some(BRIEF_ROOM));
     assert!(run::brief_bytes(&uncut.brief).expect("uncut brief bytes") > u64::from(BRIEF_ROOM));
     let start = temper_engine_smith::start(
-        &repair,
+        (&repair, copy_charter(&uncut)),
         Some(workspace),
         None,
         ReplyTo::new(Token::new(402)),
@@ -166,8 +167,8 @@ fn large_pull_review(seed: u64, bytes: usize) {
     let task = world.assignment().task;
     assert_eq!(world.assignment().charter, 4, "{:?}; {:?}", world.reviewed_change(), world.agent().answer());
     assert_eq!(world.pull_diff_bytes(), bytes);
-    let uncut = temper_engine_smith::charter(world.assignment());
-    eprintln!("pull_diff_bytes={bytes} gathered_charter_owned={:?}", uncut.owned_bytes());
+    let emitted = copy_charter(world.assignment().charter());
+    let gathered_text = world.assignment().fitted.gathered_text_bytes;
     let head = world.review_gate(1);
     world.assert_review_ci();
     world.until_review_or_terminal(task);
@@ -181,11 +182,9 @@ fn large_pull_review(seed: u64, bytes: usize) {
         "the review query names its exact head"
     );
     assert_forge_reads(agent);
-    let fitted = world.review_charter(task);
-    assert_eq!(fitted.instructions, uncut.instructions);
-    assert_eq!(fitted.grants, uncut.grants);
-    assert_eq!(fitted.outcome, uncut.outcome);
-    assert_eq!(fitted, uncut, "the reviewer's read-family offer leaves room for the whole gathered brief");
+    let received = world.review_charter(task);
+    assert_eq!(received, emitted, "the receiver keeps the engine's charter");
+    assert_review_brief(&received.brief, gathered_text, bytes);
 
     // The deployment's exact-head gate does not satisfy the capped way gate.
     let named = temper_engine_domain_forge::change_way::way_gate_number(0);
@@ -213,6 +212,20 @@ fn large_pull_review(seed: u64, bytes: usize) {
     assert!(landed.change.review_finished(named, landed.spec_revision, head));
     assert!(landed.change.gate_failures.is_empty());
     assert_eq!(world.observed.spawns, 3, "producer and both independent reviewers, with no retries");
+}
+
+fn assert_review_brief(brief: &run::Brief, gathered_text: u64, diff_bytes: usize) {
+    let carried_text: u64 = brief.sections.iter().map(|section| skein_lib::len_u64(section.text.len())).sum();
+    assert_eq!(
+        carried_text, gathered_text,
+        "the reviewer's read-family offer leaves room for the whole gathered brief"
+    );
+    let pull =
+        brief.sections.iter().find(|section| section.title.as_ref() == b"Pull request").expect("pinned pull brief");
+    let after = b"fruit,count\n";
+    let before = vec![b'x'; diff_bytes - after.len()];
+    let diff = [b"File: export.csv\nBefore:\n".as_slice(), &before, b"\nAfter:\n", after].concat();
+    assert!(skein_lib::bytes::find(&pull.text, &diff).is_some(), "the full fixture diff reaches the reviewer");
 }
 
 fn assert_forge_reads(agent: &smith_agent_world::World<temper_system_world::composed::provider::Provider>) {

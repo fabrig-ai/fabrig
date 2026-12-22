@@ -1,5 +1,6 @@
 //! Template creation shared by the domain worlds.
 use super::{config, limits};
+use crate::observed_run::ObservedRun;
 use jig_domain_people as people;
 use std::collections::BTreeMap;
 use temper_engine_domain::{self as engine, Record};
@@ -29,12 +30,12 @@ pub fn goal(
     key: u8,
     words: &[u8],
     terms: jig_test_profile::fixtures::Goal,
-) -> engine::Assignment {
+) -> ObservedRun {
     goal_from(world, key, crate::starting::goal_call(b"goal", 1, words, terms))
 }
 
 /// Start from a fully specified request when a story names a different way or terms.
-pub fn goal_from(world: &mut crate::forge_routes::World, key: u8, call: engine::StartWork) -> engine::Assignment {
+pub fn goal_from(world: &mut crate::forge_routes::World, key: u8, call: engine::StartWork) -> ObservedRun {
     let task = crate::starting::start_goal(world, key, call);
     crate::starting::assigned(world, task)
 }

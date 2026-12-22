@@ -146,7 +146,7 @@ fn follow_latest_assignment(story: &mut Story, retired: &mut Option<temper_engin
     if let Some(newer) =
         story.world.assigned.iter().rev().find(|run| run.task == task && run.attempt > story.run.attempt)
     {
-        *retired = Some(std::mem::replace(&mut story.run, newer.clone()));
+        *retired = Some(std::mem::replace(&mut story.run, newer.clone()).assignment);
     }
 }
 

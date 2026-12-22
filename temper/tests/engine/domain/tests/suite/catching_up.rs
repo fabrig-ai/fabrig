@@ -262,7 +262,7 @@ fn second_change(world: &mut World) -> (u64, engine::Assignment, Box<[u8]>) {
         Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) if row.requester == tasks::Party::Task(task))).expect("second producer").clone();
     let branch = world.store.change(task).expect("second change").branch;
     world.drain_cut();
-    (task, producer, branch)
+    (task, producer.assignment, branch)
 }
 
 fn deliver_second(world: &mut World, producer: &engine::Assignment, branch: &[u8]) {

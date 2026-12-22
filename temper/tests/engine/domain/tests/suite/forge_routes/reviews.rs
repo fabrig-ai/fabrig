@@ -2,6 +2,7 @@
 use super::*;
 use jig_domain_core::test_access;
 use skein_forge::api::{Answer, Error, Read};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const MAX_TICKS: u32 = 200;
@@ -39,7 +40,7 @@ fn read_answer(
     panic!("forge read was not answered");
 }
 
-pub(crate) fn next_assignment(world: &mut World, index: usize) -> engine::Assignment {
+pub(crate) fn next_assignment(world: &mut World, index: usize) -> ObservedRun {
     for _ in 0..MAX_TICKS {
         world.tick();
         if let Some(run) = world.assigned.get(index) {
@@ -75,7 +76,7 @@ pub(super) fn produce(world: &mut World, producer: &engine::Assignment, branch: 
     translate::commit(head)
 }
 
-pub(super) fn review_world() -> (World, engine::Assignment, [u8; 32]) {
+pub(super) fn review_world() -> (World, ObservedRun, [u8; 32]) {
     review_in(review_fixture())
 }
 
@@ -83,22 +84,18 @@ fn review_fixture() -> World {
     World::configured_policy(true, true, false, 1000, Gate { agent: true, ..Gate::default() }, None)
 }
 
-fn review_in(world: World) -> (World, engine::Assignment, [u8; 32]) {
+fn review_in(world: World) -> (World, ObservedRun, [u8; 32]) {
     let (world, _, producer, branch) = change_world_in(world, Change::default());
     review_production(world, &producer, &branch)
 }
 
-fn review_production(
-    mut world: World,
-    producer: &engine::Assignment,
-    branch: &[u8],
-) -> (World, engine::Assignment, [u8; 32]) {
+fn review_production(mut world: World, producer: &engine::Assignment, branch: &[u8]) -> (World, ObservedRun, [u8; 32]) {
     let head = produce(&mut world, producer, branch);
     let reviewer = next_assignment(&mut world, 2);
     (world, reviewer, head)
 }
 
-fn review_read_budget(pending: u32, reserve: u32) -> (World, engine::Assignment, [u8; 32]) {
+fn review_read_budget(pending: u32, reserve: u32) -> (World, ObservedRun, [u8; 32]) {
     review_in(review_read_world(pending, reserve))
 }
 
@@ -236,29 +233,24 @@ fn a_gate_reviews_a_named_pull_with_its_whole_section_at_a_sha1_head() {
         core::str::from_utf8(&engine::commit_text(&head)).expect("SHA-1"),
     );
     assert!(core::str::from_utf8(task_brief(&reviewer)).expect("task brief").contains(&identity));
-    let task_at = reviewer
-        .sections
-        .iter()
-        .position(|part| part.kind == engine::BriefKind::Core(jig_domain_brief::Core::Task))
-        .expect("task section");
+    let task_at =
+        reviewer.charter().brief.sections.iter().position(|part| part.title.as_ref() == b"Task").expect("task section");
     let pull_at = reviewer
+        .charter()
+        .brief
         .sections
         .iter()
-        .position(|part| part.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Pull))
+        .position(|part| part.title.as_ref() == b"Pull request")
         .expect("pull section");
     assert!(task_at < pull_at);
-    let engine::BriefBody::Text(words) = &reviewer.sections[pull_at].body else {
-        panic!("pull section must be readable: {:?}", reviewer.sections[pull_at]);
-    };
+    let words = &reviewer.charter().brief.sections[pull_at].text;
     let words = core::str::from_utf8(words).expect("pull text");
     for expected in
         ["Title: Small fix", "Body:", "Files and diff:", "File: file", "After:\nreview this diff", "Against base:"]
     {
         assert!(words.contains(expected), "missing {expected}: {words}");
     }
-    let rendered = temper_engine_smith::charter(&reviewer);
-    assert!(rendered.brief.sections[task_at].text.windows(identity.len()).any(|part| part == identity.as_bytes()));
-    assert!(rendered.brief.sections[pull_at].text.windows(CONTENT.len()).any(|part| part == CONTENT));
+    assert!(reviewer.charter().brief.sections[pull_at].text.windows(CONTENT.len()).any(|part| part == CONTENT));
 }
 
 #[test]
@@ -304,17 +296,13 @@ const GENERATED_BYTES: usize = 60 * 1024;
 const READ_BOUND: u32 = 32_768;
 const READ_ROOM: u32 = 262_144;
 
-fn rendered_review_world(
-    bound: u32,
-    journal: u32,
-    content: &[u8],
-) -> (World, engine::Assignment, engine::Assignment, [u8; 32]) {
+fn rendered_review_world(bound: u32, journal: u32, content: &[u8]) -> (World, ObservedRun, ObservedRun, [u8; 32]) {
     let (mut world, goal, producer, branch) = rendered_change_world(bound, journal);
     let (reviewer, head) = rendered_review_in(&mut world, &producer, &branch, content);
     (world, goal, reviewer, head)
 }
 
-fn rendered_change_world(bound: u32, journal: u32) -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) {
+fn rendered_change_world(bound: u32, journal: u32) -> (World, ObservedRun, ObservedRun, Box<[u8]>) {
     let mut world = World::configured_policy(true, true, false, 1000, Gate { agent: true, ..Gate::default() }, None);
     world.env.limits.call_answer_bytes = bound;
     world.env.limits.journal.transcript_bytes = journal;
@@ -331,7 +319,7 @@ fn rendered_review_in(
     producer: &engine::Assignment,
     branch: &[u8],
     content: &[u8],
-) -> (engine::Assignment, [u8; 32]) {
+) -> (ObservedRun, [u8; 32]) {
     let parent = world.fake.branch(b"org/repo", branch).unwrap_or_else(|| world.main_tip());
     let generated = world.worker_commit(parent, b"generated", content);
     world.run_push(producer, branch, generated, 1);
@@ -881,7 +869,7 @@ fn a_changes_producer_reads_the_forge() {
     assert_eq!(head, translate::commit(world.main_tip()));
 }
 
-fn repository_scoped_reviewer() -> (World, engine::Assignment, skein_forge::api::Commit) {
+fn repository_scoped_reviewer() -> (World, ObservedRun, skein_forge::api::Commit) {
     use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner};
     let world = review_fixture();
     let bound = world.env.limits.tasks.result_bytes;
@@ -1084,7 +1072,7 @@ fn a_review_repair_waiting_on_an_answer_ends_when_another_writer_advances_its_br
     delivered_review_repair(false, true);
 }
 
-fn waiting_review_repair(other_change: Option<u64>) -> (World, engine::Assignment, u64, Box<[u8]>, engine::Assignment) {
+fn waiting_review_repair(other_change: Option<u64>) -> (World, ObservedRun, u64, Box<[u8]>, ObservedRun) {
     let mut world = super::questions::plan_world_fixture(
         None,
         Gate { agent: true, ..Gate::default() },
@@ -1839,7 +1827,7 @@ fn concurrent_change(world: &mut World, key: u8, words: &[u8]) -> u64 {
     task
 }
 
-pub(super) fn producer_for(world: &mut World, change: u64) -> engine::Assignment {
+pub(super) fn producer_for(world: &mut World, change: u64) -> ObservedRun {
     for _ in 0..MAX_TICKS {
         world.tick();
         for run in &world.assigned {
@@ -1999,17 +1987,21 @@ fn a_gate_repairs_with_its_whole_remarks_before_its_named_pull() {
     );
     let repair = next_assignment(&mut world, 3);
     let pull_at = repair
+        .charter()
+        .brief
         .sections
         .iter()
-        .position(|part| part.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Pull))
+        .position(|part| part.title.as_ref() == b"Pull request")
         .expect("pull section");
     let reviews_at = repair
+        .charter()
+        .brief
         .sections
         .iter()
-        .position(|part| part.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Reviews))
+        .position(|part| part.title.as_ref() == b"Reviews")
         .expect("remarks section");
     assert!(reviews_at < pull_at);
-    let engine::BriefBody::Text(pull) = &repair.sections[pull_at].body else { panic!("readable pull") };
+    let pull = &repair.charter().brief.sections[pull_at].text;
     let row = change_row(&world, requester(&world, repair.task));
     let identity = format!(
         "Pull request: #{}\nBranch: {}\nBase: main\nHead: {}\n",
@@ -2019,11 +2011,8 @@ fn a_gate_repairs_with_its_whole_remarks_before_its_named_pull() {
     );
     assert!(pull.starts_with(identity.as_bytes()));
     assert!(pull.windows(CONTENT.len()).any(|part| part == CONTENT));
-    let engine::BriefBody::Text(words) = &repair.sections[reviews_at].body else { panic!("readable remarks") };
+    let words = &repair.charter().brief.sections[reviews_at].text;
     assert!(words.windows(remarks.len()).any(|part| part == remarks.as_bytes()), "whole gate remarks: {words:?}");
-    let rendered = temper_engine_smith::charter(&repair);
-    assert_eq!(rendered.brief.sections[pull_at].text.as_ref(), pull.as_ref());
-    assert_eq!(rendered.brief.sections[reviews_at].text.as_ref(), words.as_ref());
 }
 
 #[path = "reviews/retier.rs"]
@@ -2123,7 +2112,7 @@ fn third_append_conflict() -> (World, u64, Box<[u8]>) {
     (world, change, branch)
 }
 
-fn assert_preserving_assignment(world: &World, run: &engine::Assignment, context: &[u8]) {
+fn assert_preserving_assignment(world: &World, run: &ObservedRun, context: &[u8]) {
     let words = &live_task(world, run.task).spec.words;
     let expected = if words.starts_with(b"Resolve the merge conflict.") {
         [
@@ -2144,10 +2133,13 @@ fn assert_preserving_assignment(world: &World, run: &engine::Assignment, context
         assert!(words.contains(&expected), "{words}");
     }
     assert!(
-        run.sections.iter().any(|section| matches!(&section.body,
-        engine::BriefBody::Text(words) if words.windows(context.len()).any(|part| part == context))),
+        run.charter()
+            .brief
+            .sections
+            .iter()
+            .any(|section| section.text.windows(context.len()).any(|part| part == context)),
         "assignment carries change or review context: {:?}",
-        run.sections
+        run.charter().brief.sections
     );
 }
 

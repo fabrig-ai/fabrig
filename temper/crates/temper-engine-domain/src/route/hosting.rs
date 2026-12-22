@@ -40,8 +40,7 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         Assemble::Dropped { task } => {
             drop(domain.job_workspaces.remove(&task));
             if let Some(parts) = domain.assignment_parts.remove(&task) {
-                let section_bytes = crate::budget::section_bytes(&parts.sections);
-                domain.release_bytes(section_bytes, "dropped assignment sections were held");
+                domain.release_bytes(parts.fitted.owned_bytes(), "dropped assignment charter was held");
                 domain.release_bytes(parts.transcript_bytes, "dropped assignment transcript was held");
             }
         }

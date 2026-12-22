@@ -3,18 +3,31 @@ use super::*;
 use history::CHANNEL;
 use jig_domain_core::{documents, tasks};
 use skein_forge::api;
-use temper_engine_domain_world::host_tool::host_tool;
+use temper_engine_domain_world::{host_tool::host_tool, observed_run::ObservedRun};
 
 const PRODUCER: u32 = 2;
 const REVIEWER: u32 = 4;
 
 #[track_caller]
 pub(super) fn assignment(d: &Driver, which: impl Fn(&engine::Assignment) -> bool) -> engine::Assignment {
+    delivered(d, which).0.clone()
+}
+
+#[track_caller]
+pub(super) fn observed(d: &Driver, which: impl Fn(&engine::Assignment) -> bool) -> ObservedRun {
+    let (assignment, fitted) = delivered(d, which);
+    ObservedRun::from_delivery(assignment, fitted)
+}
+
+#[track_caller]
+fn delivered(d: &Driver, which: impl Fn(&engine::Assignment) -> bool) -> (&engine::Assignment, &engine::FittedCharter) {
     d.delivered
         .iter()
         .rev()
         .find_map(|value| match value {
-            Delivery::Assigned { assignment, .. } if which(assignment) => Some(assignment.as_ref().clone()),
+            Delivery::Assigned { assignment, fitted, .. } if which(assignment) => {
+                Some((assignment.as_ref(), fitted.as_ref()))
+            }
             _ => None,
         })
         .unwrap_or_else(|| {

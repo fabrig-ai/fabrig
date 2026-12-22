@@ -195,9 +195,8 @@ pub enum Delivery {
     Assigned {
         /// Worker protocol destination, bounded by fleet worker room.
         channel: Token,
-        /// Complete claim/brief/grant, boxed so small deliveries do not reserve assignment space.
-        /// Section slots and owned bytes are validated at journal admission.
         assignment: Box<crate::Assignment>,
+        fitted: Box<crate::FittedCharter>,
     },
     /// Root to web: one terminal people reply, after the decision it names.
     WebReply {
@@ -626,7 +625,7 @@ impl Decision {
                 owned <= skein_lib::usize_of(limits.result_bytes.max(limits.transcript_bytes))
             }
             Delivery::PlaygroundNote { line } => line.len() <= 256,
-            Delivery::Assigned { assignment, .. } => assignment_within(assignment, limits),
+            Delivery::Assigned { assignment, fitted, .. } => assignment_within(assignment, fitted, limits),
             Delivery::Host(host) => host_within(host, limits),
             Delivery::Hosting(_)
             | Delivery::LimitSettingsCommitted { .. }
@@ -826,7 +825,7 @@ pub fn uncommitted(journal: &mut Journal, number: u64, out: &mut Queue<Output>) 
     out.push(Output::Stop);
 }
 
-fn assignment_within(assignment: &crate::Assignment, limits: &Limits) -> bool {
+fn assignment_within(assignment: &crate::Assignment, fitted: &crate::FittedCharter, limits: &Limits) -> bool {
     let charter_within = match temper_engine_domain_limits::run_charter_bytes(&assignment.run) {
         Some(bytes) => bytes <= u64::from(limits.run_bytes),
         None => false,
@@ -836,9 +835,10 @@ fn assignment_within(assignment: &crate::Assignment, limits: &Limits) -> bool {
     }
     if assignment.task == 0
         || assignment.attempt == 0
-        || assignment.sections.len() > skein_lib::usize_of(limits.deliveries)
+        || fitted.charter.brief.sections.len() > skein_lib::usize_of(limits.deliveries)
+        || fitted.gathered_text_bytes > u64::from(limits.result_bytes)
         || assignment.saved.len() > skein_lib::usize_of(limits.deliveries)
-        || assignment.model_routes.carried_count() > assignment.run.policy.alternatives.len()
+        || fitted.routes.carried_count() > fitted.charter.models.len()
     {
         return false;
     }
@@ -865,17 +865,6 @@ fn assignment_within(assignment: &crate::Assignment, limits: &Limits) -> bool {
         return false;
     }
     let inbox_bytes = owned;
-    owned = 0;
-    for section in &assignment.sections {
-        let bytes = match &section.body {
-            crate::BriefBody::Text(bytes) => skein_lib::len_u64(bytes.len()),
-            crate::BriefBody::Missing(_) => 0,
-        };
-        let Some(total) = owned.checked_add(bytes) else {
-            return false;
-        };
-        owned = total;
-    }
     let mut transcript = 0_u64;
     for turn in &assignment.transcript {
         let Some(total) = transcript.checked_add(skein_lib::len_u64(turn.len())) else {
@@ -892,11 +881,10 @@ fn assignment_within(assignment: &crate::Assignment, limits: &Limits) -> bool {
         (Some(transcript), Some(answered)) => transcript.checked_add(answered),
         (None, _) | (_, None) => None,
     };
-    let within = match total {
+    match total {
         Some(all) => all <= u64::from(limits.transcript_bytes),
         None => false,
-    };
-    owned <= u64::from(limits.result_bytes) && within
+    }
 }
 
 fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {

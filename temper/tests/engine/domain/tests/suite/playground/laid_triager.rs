@@ -6,6 +6,7 @@ use skein_fake_llm_domain::api as llm;
 use temper_engine_domain_forge::playground_story::{Requester, Seed, SeedTriager};
 use temper_engine_domain_settings::playground::laying::Numbers;
 use temper_engine_domain_world::host_tool::host_tool;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const TRIAGER: &[u8] = b"triager";
 const WORDS: &[u8] = b"Watch the board's incoming work.\n\nWays: change\n";
@@ -152,22 +153,26 @@ fn a_laid_triager_revises_its_status_on_new_words() {
     driver.use_service_window_text();
     history::connect_worker(&mut driver, 1);
     driver.say(triager, NEW_WORDS);
-    let run = driver.last_assignment();
+    let run = driver.last_run();
     assert_eq!(run.task, triager);
     assert!(run.attempt > attempt);
     assert_eq!(run.conversation, run.attempt, "a model without cache starts a fresh session");
     assert!(run.transcript.is_empty());
-    assert!(run.sections.iter().any(|section| matches!(section,
-        engine::BriefSection { kind: engine::BriefKind::Core(core::brief::Core::Now), body: engine::BriefBody::Text(text) }
-            if text.ends_with(NOW)
-    )), "the fresh brief carries the laid Now");
+    assert!(
+        run.charter()
+            .brief
+            .sections
+            .iter()
+            .any(|section| section.title.starts_with(b"Now: ") && section.text.ends_with(NOW)),
+        "the fresh brief carries the laid Now"
+    );
     revise_now(&mut driver, &run);
     let saved = read_now(&mut driver, triager);
     assert_eq!((saved.number, saved.revision), (note, REVISED_NOTE));
     assert_eq!(saved.body.bytes.as_ref(), REVISED_NOW);
 }
 
-fn revise_now(driver: &mut Driver, run: &engine::Assignment) {
+fn revise_now(driver: &mut Driver, run: &ObservedRun) {
     let role = run.task;
     let arguments = format!(
         r#"{{"scope":{{"kind":"goal","project":{PROJECT},"goal":{role}}},"description":"now","headline":"{REVISED_HEADLINE}","body":"{REVISED_DETAIL}","name":"{{{{#note}}}}","recalled":"{{{{#revision}}}}"}}"#

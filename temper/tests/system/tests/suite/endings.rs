@@ -3,6 +3,7 @@ use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Part, Script};
 use temper_engine_domain as engine;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_domain_world::{direct::Driver, fixtures, store::Store};
 use temper_system_world::{composed::call, world};
 
@@ -24,7 +25,7 @@ fn delegate(
     parent: &engine::Assignment,
     batch: Box<[engine::Delegate]>,
     number: u64,
-) -> Vec<engine::Assignment> {
+) -> Vec<ObservedRun> {
     driver.call(
         world::CHANNEL,
         parent.task,
@@ -43,10 +44,10 @@ fn delegate(
                 .delivered
                 .iter()
                 .find_map(|delivery| {
-                    if let engine::Delivery::Assigned { assignment, .. } = delivery
+                    if let engine::Delivery::Assigned { assignment, fitted, .. } = delivery
                         && assignment.task == child.task
                     {
-                        Some(assignment.as_ref().clone())
+                        Some(ObservedRun::from_delivery(assignment, fitted))
                     } else {
                         None
                     }
@@ -67,10 +68,10 @@ fn hear(driver: &mut Driver, task: u64, results: &[(u64, &[u8])], report: &[u8])
         .iter()
         .rev()
         .find_map(|delivery| {
-            if let engine::Delivery::Assigned { assignment, .. } = delivery
+            if let engine::Delivery::Assigned { assignment, fitted, .. } = delivery
                 && assignment.task == task
             {
-                Some(assignment.clone())
+                Some(ObservedRun::from_delivery(assignment, fitted))
             } else {
                 None
             }

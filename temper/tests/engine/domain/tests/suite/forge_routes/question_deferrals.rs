@@ -6,6 +6,7 @@ use jig_domain_core::{
     reads::{self, WaitQuery},
 };
 use temper_engine_domain_world::fixtures::report_delegate;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const REASON: &str = "Waiting for the measurements";
@@ -240,7 +241,7 @@ fn assert_printed_deferral(
     }
 }
 
-fn met_run(world: &mut World, goal: &engine::Assignment, change: u64, relay: u64, question: u64) -> engine::Assignment {
+fn met_run(world: &mut World, goal: &engine::Assignment, change: u64, relay: u64, question: u64) -> ObservedRun {
     world.until(Until::Ready);
     let run = world
         .assigned
@@ -260,18 +261,7 @@ fn met_run(world: &mut World, goal: &engine::Assignment, change: u64, relay: u64
         run.messages
     );
     assert!(live_task(world, goal.task).run().expect("hosted fixture").reasons.contains(tasks::Reasons::QUESTION));
-    let waiting = run
-        .sections
-        .iter()
-        .find_map(|section| match &section.body {
-            engine::BriefBody::Text(text)
-                if section.kind == engine::BriefKind::Core(jig_domain_brief::Core::Waiting) =>
-            {
-                Some(text.as_ref())
-            }
-            _ => None,
-        })
-        .expect("the met deferral is still in the brief");
+    let waiting = run.section(b"Waiting").expect("the met deferral is still in the brief");
     let entry = format!(
         "Task {change} asks (question {relay}); answer with message target={change}, form=answer, question={relay}:\nDeferred until the answer to question {question}, because {REASON}. It is met.\n"
     );
@@ -319,7 +309,7 @@ fn project_waits(world: &mut World, project: u32, task: u64, object: &WaitObject
     }
 }
 
-fn delegates(world: &mut World, coordinator: &engine::Assignment) -> (engine::Assignment, engine::Assignment) {
+fn delegates(world: &mut World, coordinator: &engine::Assignment) -> (ObservedRun, ObservedRun) {
     let core = jig_domain_core::test_access::core(world.root.test_engine());
     let work = core.work(coordinator.task).expect("goal recipes");
     let recipe = work.named(b"report").expect("report recipe");

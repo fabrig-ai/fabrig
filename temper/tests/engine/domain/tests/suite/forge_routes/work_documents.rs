@@ -6,6 +6,7 @@ use jig_domain_contract::{
     requests::ApplicationScope,
 };
 use jig_domain_core::test_access;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_worker_wire::v1 as wire;
 
 #[path = "work_documents/holdings.rs"]
@@ -36,17 +37,11 @@ pub(super) fn chat_line(name: &str) -> String {
     )
 }
 
-pub(super) fn documents_text(run: &engine::Assignment) -> &[u8] {
-    let section = run
-        .sections
-        .iter()
-        .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Documents))
-        .expect("documents brief section");
-    let engine::BriefBody::Text(words) = &section.body else { panic!("documents brief text") };
-    words
+pub(super) fn documents_text(run: &ObservedRun) -> &[u8] {
+    run.section(b"Documents").expect("documents brief section")
 }
 
-pub(super) fn assert_line(run: &engine::Assignment, line: &str) {
+pub(super) fn assert_line(run: &ObservedRun, line: &str) {
     assert_eq!(documents_text(run), line.as_bytes());
 }
 
@@ -206,7 +201,7 @@ pub(super) fn park_with_documents(world: &mut World, run: &engine::Assignment, o
     world.until(Until::Ready);
 }
 
-pub(super) fn invite_next(world: &mut World, previous: &engine::Assignment, key: u8) -> engine::Assignment {
+pub(super) fn invite_next(world: &mut World, previous: &engine::Assignment, key: u8) -> ObservedRun {
     let task = previous.task;
     if let Some(next) = world.assigned.iter().find(|run| run.task == task && run.attempt > previous.attempt) {
         return next.clone();
@@ -231,11 +226,11 @@ pub(super) fn invite_next(world: &mut World, previous: &engine::Assignment, key:
     );
 }
 
-fn producer(world: &mut World, run: &engine::Assignment) -> engine::Assignment {
+fn producer(world: &mut World, run: &engine::Assignment) -> ObservedRun {
     producer_for(world, run, 96, "Build the contract")
 }
 
-fn producer_for(world: &mut World, run: &engine::Assignment, call: u64, words: &str) -> engine::Assignment {
+fn producer_for(world: &mut World, run: &engine::Assignment, call: u64, words: &str) -> ObservedRun {
     let before = world.assigned.len();
     let input = format!(r#"{{"words":"{words}","landing":"goal"}}"#);
     let answer = goal_landing::mine(world, run, call, input.as_bytes());

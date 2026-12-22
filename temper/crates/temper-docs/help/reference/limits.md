@@ -20,7 +20,7 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 
 | Name | Unit | Stock | Applies | Bounds |
 |---|---|---|---|---|
-| `transcript_memory` | bytes | 1,073,741,824 | at once | Bounds transcripts and turns held while work prepares, not the process's memory. |
+| `transcript_memory` | bytes | 1,073,741,824 | at once | Bounds transcripts, turns and fitted charters in flight, not the process's memory. |
 
 ## sign_in
 

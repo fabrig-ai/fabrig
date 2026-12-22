@@ -10,6 +10,7 @@ use jig_client::contract as c;
 use jig_domain_link::JobBound;
 use jig_domain_notes as notes;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_engine_service_vocabulary::limits::close_bound;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
@@ -31,11 +32,11 @@ const WORDS: &[u8] = b"Build the draft\n\nDraft: PATH";
 const SINGLE_ATTEMPT: u8 = 1; // The project's bound holds on the first unsuccessful attempt.
 const CLOSE_RETRIES: u32 = 1; // One retry distinguishes an untyped failure from a finished finding.
 
-fn goal_world_in(template: u32, branch: bool) -> (World, engine::Assignment, Box<[u8]>) {
+fn goal_world_in(template: u32, branch: bool) -> (World, ObservedRun, Box<[u8]>) {
     goal_world_with_attempts(template, branch, engine::LANDING_ATTEMPTS)
 }
 
-fn goal_world_with_attempts(template: u32, branch: bool, attempts: u8) -> (World, engine::Assignment, Box<[u8]>) {
+fn goal_world_with_attempts(template: u32, branch: bool, attempts: u8) -> (World, ObservedRun, Box<[u8]>) {
     let (world, goal, branch, _) = goal_world_with_authority(template, branch, attempts, None, None);
     (world, goal, branch)
 }
@@ -46,7 +47,7 @@ pub(super) fn goal_world_with_authority(
     attempts: u8,
     spend: Option<u64>,
     room: Option<u32>,
-) -> (World, engine::Assignment, Box<[u8]>, people::Authority) {
+) -> (World, ObservedRun, Box<[u8]>, people::Authority) {
     goal_world_on_landing(template, branch, attempts, spend, room, b"main", spend.is_some())
 }
 
@@ -58,7 +59,7 @@ fn goal_world_on_landing(
     room: Option<u32>,
     landing: &[u8],
     budgets_on: bool,
-) -> (World, engine::Assignment, Box<[u8]>, people::Authority) {
+) -> (World, ObservedRun, Box<[u8]>, people::Authority) {
     let defaults = stock_defaults();
     let mut world = closer_world_with_merge(landing, attempts, &defaults, None, false, budgets_on);
     if room.is_none() {
@@ -202,7 +203,7 @@ fn start_goal(
     spend: Option<u64>,
     room: Option<u32>,
     _landing: &[u8],
-) -> (World, engine::Assignment, Box<[u8]>, people::Authority) {
+) -> (World, ObservedRun, Box<[u8]>, people::Authority) {
     assert_eq!(template, 4, "this fixture starts stock held goals");
     assert!(branch);
     let mut call = stock_goal_ask(WORDS);
@@ -326,7 +327,7 @@ pub(super) fn legacy_goal_ask(world: &mut World, template: u32, words: &[u8]) ->
     ask
 }
 
-pub(crate) fn goal_world(template: u32) -> (World, engine::Assignment, Box<[u8]>) {
+pub(crate) fn goal_world(template: u32) -> (World, ObservedRun, Box<[u8]>) {
     if template == 2 {
         let mut world = goal_branch::direct_method(temper_engine_domain_world::starting::unadopted(), b"implementer");
         let spend = stock_defaults().rules.maximum_run_spend;
@@ -337,7 +338,7 @@ pub(crate) fn goal_world(template: u32) -> (World, engine::Assignment, Box<[u8]>
     goal_world_in(template, true)
 }
 
-fn make_change(world: &mut World, goal: &engine::Assignment, call: u64, title: &str) -> (u64, engine::Assignment) {
+fn make_change(world: &mut World, goal: &engine::Assignment, call: u64, title: &str) -> (u64, ObservedRun) {
     let input = format!(r#"{{"words":"{title}","landing":"goal"}}"#);
     let answer = mine(world, goal, call, input.as_bytes());
     let Some(engine::CallAnswer::Delegated(made)) = answer else {
@@ -556,17 +557,17 @@ fn answer_parked(world: &mut World, run: &engine::Assignment, spent: u64) {
     world.send(event);
 }
 
-pub(super) fn awakened(world: &mut World, goal: u64) -> engine::Assignment {
+pub(super) fn awakened(world: &mut World, goal: u64) -> ObservedRun {
     awakened_by(world, goal, tasks::Reasons::ESCALATION)
 }
 
-pub(super) fn awakened_by(world: &mut World, goal: u64, reason: tasks::Reasons) -> engine::Assignment {
+pub(super) fn awakened_by(world: &mut World, goal: u64, reason: tasks::Reasons) -> ObservedRun {
     let run = next_goal_run(world, goal);
     assert!(live_task(world, goal).run().expect("hosted fixture").reasons.contains(reason));
     run
 }
 
-fn next_goal_run(world: &mut World, goal: u64) -> engine::Assignment {
+fn next_goal_run(world: &mut World, goal: u64) -> ObservedRun {
     for _ in 0..STEPS {
         if let Some(run) = world.assigned.iter().filter(|run| run.task == goal).nth(1) {
             assert_eq!(goal_runs(world, goal), 2);
@@ -613,7 +614,7 @@ fn a_closer_reports_the_goals_later_finish_after_an_escalation() {
 
 struct RefusedClose {
     world: World,
-    run: engine::Assignment,
+    run: ObservedRun,
     close: u64,
     at: change::CloseAt,
 }

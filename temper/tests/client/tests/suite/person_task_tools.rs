@@ -328,9 +328,11 @@ fn a_person_starts_a_standing_role_that_writes_now_and_reads_it_next_run() {
     let next = ctl.front.assignments.last().expect("standing role woken").clone();
     assert_eq!(next.task, task);
     assert!(next.attempt > attempt);
-    assert!(next.sections.iter().any(|section| {
-        matches!(&section.body, engine::BriefBody::Text(text) if skein_lib::bytes::find(text, ROLE_NOW.as_bytes()).is_some())
-    }), "next brief: {:?}", next.sections);
+    let sections = &next.charter().brief.sections;
+    assert!(
+        sections.iter().any(|section| skein_lib::bytes::find(&section.text, ROLE_NOW.as_bytes()).is_some()),
+        "next brief: {sections:?}"
+    );
     let shown = ctl.text(&[b"role", b"show", task.to_string().as_bytes()]);
     assert!(shown.contains(ROLE_NOW));
 }
@@ -410,7 +412,14 @@ fn a_person_talks_with_a_role_lands_its_rule_and_leaves() {
     assert_ne!(fresh.conversation, resumed.conversation);
     assert!(fresh.transcript.is_empty());
     assert!(fresh.run.policy.instructions.windows(RULE.len()).any(|part| part == RULE.as_bytes()));
-    assert!(fresh.sections.iter().any(|section| matches!(&section.body, engine::BriefBody::Text(text) if text.windows(NOW.len()).any(|part| part == NOW.as_bytes()))));
+    assert!(
+        fresh
+            .charter()
+            .brief
+            .sections
+            .iter()
+            .any(|section| skein_lib::bytes::find(&section.text, NOW.as_bytes()).is_some())
+    );
     role_turn(&mut ctl, &fresh, RULE.as_bytes());
     role_park(&mut ctl, &fresh);
     account_acts::settle(&mut ctl.front, &mut ctl.root);

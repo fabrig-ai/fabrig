@@ -3,6 +3,7 @@ use super::goal_branch::branch_tip;
 use super::goal_landing::{ended, finish_run, row, status};
 use super::*;
 use temper_engine_domain_forge_change::State;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000; // The forge world's bound for a full landing and hold release.
@@ -31,7 +32,7 @@ pub(super) fn delivery_landing_rule() -> engine::LandingRule {
     }
 }
 
-fn running_goal() -> (World, engine::Assignment, Box<[u8]>) {
+fn running_goal() -> (World, ObservedRun, Box<[u8]>) {
     let world = World::configured_limits(
         true,
         true,

@@ -2,7 +2,6 @@
 //! lists them as notes: `notes.rs`), and the section of the brief that reads them back to the person's next asking
 //! chat.
 use crate::D;
-use jig_domain_core::brief;
 use temper_engine_domain as engine;
 use temper_engine_domain::{RememberAction, Tool};
 
@@ -18,9 +17,7 @@ impl D {
     #[must_use]
     pub fn preferences(&self, task: u64) -> Option<String> {
         let mut runs = self.world.assigned[..self.agents.runs].iter().filter(|run| run.task == task);
-        let kind = engine::BriefKind::Core(brief::Core::Preferences);
-        let section = runs.next_back()?.sections.iter().find(|section| section.kind == kind)?;
-        let engine::BriefBody::Text(text) = &section.body else { return None };
+        let text = runs.next_back()?.section(engine::charter::PREFERENCES_TITLE)?;
         Some(String::from_utf8_lossy(text).into_owned())
     }
 }

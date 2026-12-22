@@ -3,6 +3,7 @@ use super::*;
 use jig_protocol_engine_clients::translate::owner;
 use skein_forge::api::{self, Commit};
 use skein_lib::Wall;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 pub(crate) fn fixture() -> World {
     configured_follow(s::FollowStart::Owner, 1000, Gate::default(), true)
@@ -94,7 +95,7 @@ pub(crate) fn port(world: &mut World, change: u64, producer: &engine::Assignment
     );
     world.send(event);
 }
-pub(crate) fn delegate(world: &mut World, change: u64, previous: u64) -> engine::Assignment {
+pub(crate) fn delegate(world: &mut World, change: u64, previous: u64) -> ObservedRun {
     next_delegate(world, change, previous)
 }
 pub(crate) fn landed(world: &mut World, change: u64) {
@@ -182,15 +183,12 @@ fn an_owner_started_port_repairs_the_follow_check_and_ctl_reads_green_parity() {
     port(&mut world, change, &producer, true);
     let repair = delegate(&mut world, change, producer.task);
     assert!(
-        repair.sections.iter().any(|section| match &section.body {
-            engine::BriefBody::Text(words) => {
-                let text = String::from_utf8_lossy(words);
-                text.contains("tests/handoff") && text.contains("The follow's check failed at")
-            }
-            engine::BriefBody::Missing(_) => false,
+        repair.charter().brief.sections.iter().any(|section| {
+            let text = String::from_utf8_lossy(&section.text);
+            text.contains("tests/handoff") && text.contains("The follow's check failed at")
         }),
         "repair brief: {:?}",
-        repair.sections
+        repair.charter().brief.sections
     );
     assert_eq!(row(&world).parity.as_ref().expect("red verdict").verdict, forge_top::FollowVerdict::Failing(1));
     assert!(world.writes.iter().any(|write| matches!(write, api::Write::Dispatch { inputs, .. }

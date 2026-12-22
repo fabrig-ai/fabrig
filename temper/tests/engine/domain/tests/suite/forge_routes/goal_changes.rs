@@ -3,6 +3,7 @@
 //! `a_goal_makes_two_changes_the_second_after_the_first`.
 use super::goal_branch::{self, branch_tip, forge_hold};
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const CHANNEL: Token = Token::new(7);
 const GOAL_REQUEST: u8 = 92;
@@ -99,7 +100,7 @@ const PAGE_LINES: usize = 16;
 const DESIGN_LINES: usize = 32;
 const LINE_BYTES: usize = 64;
 
-fn inspecting_goal(beyond: &[&[u8]]) -> (World, engine::Assignment, Box<[u8]>) {
+fn inspecting_goal(beyond: &[&[u8]]) -> (World, ObservedRun, Box<[u8]>) {
     use jig_domain_core::settings as s;
     let mut world = world_for_goal(32, beyond);
     world.fake_env.limits.limits.content_bytes = 4096;
@@ -146,12 +147,7 @@ fn inspecting_goal(beyond: &[&[u8]]) -> (World, engine::Assignment, Box<[u8]>) {
     (world, goal, branch)
 }
 
-fn land_design(
-    world: &mut World,
-    goal: &engine::Assignment,
-    branch: &[u8],
-    marker: &[u8],
-) -> (engine::Assignment, u64) {
+fn land_design(world: &mut World, goal: &engine::Assignment, branch: &[u8], marker: &[u8]) -> (ObservedRun, u64) {
     super::goal_tier::read_messages(world, goal);
     let mut text = [b"x".repeat(LINE_BYTES - 1), b"\n".to_vec()].concat().repeat(DESIGN_LINES);
     text.extend_from_slice(marker);
@@ -242,13 +238,10 @@ fn design_scripts(input: &[u8]) -> Box<[skein_fake_llm_domain::api::Script]> {
     ])
 }
 
-fn scripted_parent_charter(
-    run: &engine::Assignment,
-    cue: &[u8],
-) -> (smith_agent_world::Settings, smith_domain_run::Charter) {
+fn scripted_parent_charter(run: &ObservedRun, cue: &[u8]) -> (smith_agent_world::Settings, smith_domain_run::Charter) {
     let mut settings = smith_agent_world::Settings::calm(251);
     settings.limits.run.host_reply_bytes = HOST_REPLY;
-    let mut charter = temper_engine_smith::charter(run);
+    let mut charter = temper_engine_domain_world::observed_run::copy_charter(run.charter());
     settings.limits.run.host_tools = u32::try_from(charter.grants.host_tools.len()).expect("host tools");
     settings.limits.run.brief_sections = u32::try_from(charter.brief.sections.len()).expect("brief sections");
     charter.llm = smith_agent_world::scripted_charter(&settings).llm;
@@ -256,7 +249,7 @@ fn scripted_parent_charter(
     (settings, charter)
 }
 
-fn inspection_charter(run: &engine::Assignment) -> (smith_agent_world::Settings, smith_domain_run::Charter) {
+fn inspection_charter(run: &ObservedRun) -> (smith_agent_world::Settings, smith_domain_run::Charter) {
     let (settings, mut charter) = scripted_parent_charter(run, b"@goal-design");
     assert!(charter.grants.tools.inspect && !charter.grants.tools.modify);
     assert!(charter.grants.deliver.is_none());
@@ -264,7 +257,7 @@ fn inspection_charter(run: &engine::Assignment) -> (smith_agent_world::Settings,
     (settings, charter)
 }
 
-fn read_landed_design(world: &mut World, run: &engine::Assignment, head: u64, marker: &[u8]) {
+fn read_landed_design(world: &mut World, run: &ObservedRun, head: u64, marker: &[u8]) {
     assert!(
         matches!(&run.workspace.repositories[0].start, engine::ForgeStart::Branch(branch) if branch.ends_with(format!("/g{}", run.task).as_bytes())),
         "goal workspace: {:?}",

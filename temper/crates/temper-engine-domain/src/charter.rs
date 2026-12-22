@@ -5,7 +5,7 @@ use jig_domain_core::{CarriedModels, brief, tasks};
 use jig_domain_host as host;
 use skein_lib::{List, Token, Writer, bytes};
 use smith_domain_run as run;
-use temper_engine_domain_boundary::{Assignment, BriefBody, BriefKind, BriefSection, ForgeBriefKind};
+use temper_engine_domain_boundary::{Assignment, BriefBody, BriefKind, BriefSection, ForgeBriefKind, ForgeWorkspace};
 
 #[doc(hidden)]
 pub mod start_schema;
@@ -27,20 +27,34 @@ pub const RAISED: &[u8] = b"raised";
 /// The fixed sub-agent offer for models beyond the named.
 pub const MORE_LINE: &[u8] = b"It may also run on any other model the deployment offers; read_models lists them.";
 
-/// Build the charter for a worker start, with text ready to fit. Endpoint
-/// numbers and `assignment.model_routes` are unresolved, in the same model
-/// order selected by the run's carried-model policy.
+/// The charter number and host-tool choices owned by temper.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Style {
+    pub charter: u32,
+    pub requester: tasks::Party,
+    pub in_work: bool,
+}
+
+/// Build the unresolved charter for a worker start, with text ready to fit.
 #[must_use]
-pub fn build(assignment: &Assignment) -> run::Charter {
-    let mut charter = with_history(assignment, !assignment.transcript.is_empty());
-    for (section, from) in charter.brief.sections.iter_mut().zip(&assignment.sections) {
-        if from.kind == BriefKind::Core(brief::Core::TranscriptTail) {
-            section.text = text_tail(&section.text);
-        }
-        make_text(&mut section.title);
-        make_text(&mut section.text);
-    }
-    charter
+pub fn build(
+    style: Style,
+    run: &jig_domain_core::RunCharter,
+    workspace: &ForgeWorkspace,
+    sections: Box<[BriefSection]>,
+    resumed: bool,
+) -> run::Charter {
+    build_with_text(style, run, workspace, sections, resumed, true)
+}
+
+/// Build a charter from assignment metadata and a brief owned by the caller.
+#[must_use]
+pub fn from_assignment(assignment: &Assignment, sections: Box<[BriefSection]>) -> run::Charter {
+    build(style(assignment), &assignment.run, &assignment.workspace, sections, !assignment.transcript.is_empty())
+}
+
+fn style(assignment: &Assignment) -> Style {
+    Style { charter: assignment.charter, requester: assignment.requester, in_work: assignment.in_work }
 }
 
 /// Render the starting inbox in order. The bound includes the sender, before
@@ -70,10 +84,14 @@ pub fn start_message(task: u64, word: &tasks::Word, bound: usize) -> host::Start
 /// Render one already bounded root brief section with its kind as a title.
 #[must_use]
 pub fn section(section: &BriefSection) -> run::Section {
-    let title: &[u8] = match &section.kind {
+    render(section.clone())
+}
+
+fn render(section: BriefSection) -> run::Section {
+    let title: &[u8] = match section.kind {
         BriefKind::Core(brief::Core::Task) => b"Task",
         BriefKind::Core(brief::Core::Now) => {
-            let text = section_text(&section.body);
+            let text = section_text(section.body);
             return run::Section { title: jig_protocol_charter::now_title(&text), text };
         }
         BriefKind::Core(brief::Core::Holdings) => b"Holdings",
@@ -89,8 +107,8 @@ pub fn section(section: &BriefSection) -> run::Section {
         BriefKind::Forge(ForgeBriefKind::Document(words)) => {
             let mut title = Writer::new(b"Document ".len().checked_add(words.len()).expect("bounded document title"));
             title.put(b"Document ").expect("title prefix");
-            title.put(words).expect("title words");
-            return run::Section { title: title.finish(), text: section_text(&section.body) };
+            title.put(&words).expect("title words");
+            return run::Section { title: title.finish(), text: section_text(section.body) };
         }
         BriefKind::Forge(ForgeBriefKind::Home) => b"Home",
         BriefKind::Forge(ForgeBriefKind::Exits) => b"Exits",
@@ -104,12 +122,12 @@ pub fn section(section: &BriefSection) -> run::Section {
         BriefKind::Forge(ForgeBriefKind::Findings) => b"Findings you fix",
         BriefKind::Forge(ForgeBriefKind::DecidedItems) => b"What may be decided for your person",
     };
-    run::Section { title: bytes::copy_of(title), text: section_text(&section.body) }
+    run::Section { title: bytes::copy_of(title), text: section_text(section.body) }
 }
 
-fn section_text(body: &BriefBody) -> Box<[u8]> {
+fn section_text(body: BriefBody) -> Box<[u8]> {
     match body {
-        BriefBody::Text(text) => text.clone(),
+        BriefBody::Text(text) => text,
         BriefBody::Missing(reason) => match reason {
             brief::GatherMissing::Failed => bytes::copy_of(b"[read failed]"),
             brief::GatherMissing::Late => bytes::copy_of(b"[read timed out]"),
@@ -118,11 +136,11 @@ fn section_text(body: &BriefBody) -> Box<[u8]> {
     }
 }
 
-fn stock_copy_chat(assignment: &Assignment) -> bool {
-    if assignment.charter != crate::room::COPY_CHAT_CHARTER {
+fn stock_copy_chat(charter: u32, workspace: &ForgeWorkspace) -> bool {
+    if charter != crate::room::COPY_CHAT_CHARTER {
         return false;
     }
-    for repository in &assignment.workspace.repositories {
+    for repository in &workspace.repositories {
         if repository.copy.is_some() {
             return true;
         }
@@ -132,37 +150,49 @@ fn stock_copy_chat(assignment: &Assignment) -> bool {
 
 /// Build with an explicit history decision, leaving brief text untouched.
 #[must_use]
-pub fn with_history(assignment: &Assignment, resumed: bool) -> run::Charter {
-    let mut sections = List::with_capacity(assignment.sections.len().try_into().expect("bounded brief sections"));
-    for item in &assignment.sections {
-        let item = section(item);
+pub fn with_history(assignment: &Assignment, brief: Box<[BriefSection]>, resumed: bool) -> run::Charter {
+    build_with_text(style(assignment), &assignment.run, &assignment.workspace, brief, resumed, false)
+}
+
+fn build_with_text(
+    style: Style,
+    run: &jig_domain_core::RunCharter,
+    workspace: &ForgeWorkspace,
+    brief: Box<[BriefSection]>,
+    resumed: bool,
+    normalized: bool,
+) -> run::Charter {
+    let mut sections = List::with_capacity(brief.len().try_into().expect("bounded brief sections"));
+    for item in brief {
+        let tail = item.kind == BriefKind::Core(brief::Core::TranscriptTail);
+        let mut item = render(item);
+        if normalized {
+            if tail {
+                item.text = text_tail(&item.text);
+            }
+            make_text(&mut item.title);
+            make_text(&mut item.text);
+        }
         sections
             .push(jig_protocol_charter::Section { title: item.title, text: item.text })
             .expect("bounded brief sections");
     }
-    let more = match assignment.run.carried_models {
+    let more = match run.carried_models {
         CarriedModels::Named { more, .. } => more,
         CarriedModels::All => false,
     };
-    let policy = &assignment.run.policy;
-    let work = if assignment.run.ended_by == tasks::EndedBy::Standing {
+    let policy = &run.policy;
+    let work = if run.ended_by == tasks::EndedBy::Standing {
         WorkTools::Standing
-    } else if assignment.in_work {
+    } else if style.in_work {
         WorkTools::Recipe
     } else {
         WorkTools::None
     };
-    let declarations = if stock_copy_chat(assignment) {
-        tools::copy_chat_tools(policy.call_timeout, policy.tools, assignment.run.authority.tools, work, more)
+    let declarations = if stock_copy_chat(style.charter, workspace) {
+        tools::copy_chat_tools(policy.call_timeout, policy.tools, run.authority.tools, work, more)
     } else {
-        tools::tools_for_charter(
-            assignment.charter,
-            policy.call_timeout,
-            policy.tools,
-            assignment.run.authority.tools,
-            work,
-            more,
-        )
+        tools::tools_for_charter(style.charter, policy.call_timeout, policy.tools, run.authority.tools, work, more)
     };
     let mut tools = List::with_capacity(u32::try_from(declarations.len()).expect("bounded host tools"));
     for tool in declarations {
@@ -179,10 +209,9 @@ pub fn with_history(assignment: &Assignment, resumed: bool) -> run::Charter {
             })
             .expect("bounded host tools");
     }
-    let mut charter =
-        jig_protocol_charter::assignment(*assignment.run.clone(), sections.into_boxed(), tools.into_boxed(), resumed)
-            .expect("agent contract and retained source bindings");
-    for repository in &assignment.workspace.repositories {
+    let mut charter = jig_protocol_charter::assignment(run.clone(), sections.into_boxed(), tools.into_boxed(), resumed)
+        .expect("agent contract and retained source bindings");
+    for repository in &workspace.repositories {
         if repository.delivers {
             charter.delivers = true;
         }
@@ -192,7 +221,7 @@ pub fn with_history(assignment: &Assignment, resumed: bool) -> run::Charter {
         hooks: Some(bytes::copy_of(b".temper/hooks")),
     });
     let mut charter = jig_protocol_charter::charter(charter).expect("bounded charter");
-    if offers_raised(assignment) {
+    if offers_raised(style.requester, run.ended_by) {
         jig_protocol_charter::add_optional_finish_field(
             &mut charter,
             RAISED,
@@ -204,7 +233,7 @@ pub fn with_history(assignment: &Assignment, resumed: bool) -> run::Charter {
         .expect("bounded finish fields");
     }
     charter.more = if more { Some(bytes::copy_of(MORE_LINE)) } else { None };
-    for repository in &assignment.workspace.repositories {
+    for repository in &workspace.repositories {
         if repository.copy.is_some() {
             offer_fields(&mut charter);
             break;
@@ -215,9 +244,9 @@ pub fn with_history(assignment: &Assignment, resumed: bool) -> run::Charter {
 }
 
 // Only a task requester reads a run's raised lines directly.
-fn offers_raised(assignment: &Assignment) -> bool {
-    match assignment.requester {
-        tasks::Party::Task(_) => match assignment.run.ended_by {
+fn offers_raised(requester: tasks::Party, ended_by: tasks::EndedBy) -> bool {
+    match requester {
+        tasks::Party::Task(_) => match ended_by {
             tasks::EndedBy::Result | tasks::EndedBy::Requester | tasks::EndedBy::Standing => true,
             tasks::EndedBy::Closer(_) => false,
         },

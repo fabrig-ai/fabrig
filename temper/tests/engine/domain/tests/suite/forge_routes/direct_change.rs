@@ -3,6 +3,7 @@ use super::goal_landing::{ended, mine, row};
 use super::*;
 use skein_forge::api::{Read, Write as ForgeWrite};
 use temper_engine_domain_forge_change::{State, Way};
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_temper_dir::LANDING_TOML;
 
 const PROJECT: u32 = 1;
@@ -72,7 +73,7 @@ fn configured_with(way: Way, timing: StoryLimits) -> World {
     .with_landing_deployment(Box::new([]))
 }
 
-fn project(way: Way, review: bool, repository_goal: bool) -> (World, engine::Assignment) {
+fn project(way: Way, review: bool, repository_goal: bool) -> (World, ObservedRun) {
     let mut world = prepared(configured(way), repository_goal, &file(way, review, false));
     hello(&mut world);
     let (mut world, goal) = assign_goal(world, way);
@@ -96,18 +97,18 @@ pub(super) fn project_with(
     file: &str,
     timing: StoryLimits,
     hello: impl FnOnce(&World) -> engine::Event,
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     let mut world = prepared(configured_with(way, timing), repository_goal, file);
     world.send(hello(&world));
     assign_goal(world, way)
 }
 
-pub(super) fn start_project(mut world: World, way: Way) -> (World, engine::Assignment) {
+pub(super) fn start_project(mut world: World, way: Way) -> (World, ObservedRun) {
     hello(&mut world);
     assign_goal(world, way)
 }
 
-fn assign_goal(mut world: World, way: Way) -> (World, engine::Assignment) {
+fn assign_goal(mut world: World, way: Way) -> (World, ObservedRun) {
     let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
     assert_eq!(world.root.forge().landing_way(PROJECT), way);
@@ -132,11 +133,11 @@ fn hello(world: &mut World) {
     ));
 }
 
-fn request(world: &mut World, goal: &engine::Assignment, input: &[u8]) -> (u64, engine::Assignment) {
+fn request(world: &mut World, goal: &engine::Assignment, input: &[u8]) -> (u64, ObservedRun) {
     request_at(world, goal, 94, input)
 }
 
-fn request_at(world: &mut World, goal: &engine::Assignment, call: u64, input: &[u8]) -> (u64, engine::Assignment) {
+fn request_at(world: &mut World, goal: &engine::Assignment, call: u64, input: &[u8]) -> (u64, ObservedRun) {
     world.forge_reads = Some(Vec::new());
     let answer = mine(world, goal, call, input);
     let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("change admitted: {answer:?}") };
@@ -146,7 +147,7 @@ fn request_at(world: &mut World, goal: &engine::Assignment, call: u64, input: &[
     (change.task, producer)
 }
 
-pub(super) fn goal_change(world: &mut World, goal: &engine::Assignment) -> (u64, engine::Assignment) {
+pub(super) fn goal_change(world: &mut World, goal: &engine::Assignment) -> (u64, ObservedRun) {
     let (task, producer) = request(world, goal, GOAL_CHANGE);
     let row = row(world, task);
     assert_eq!(row.base.as_ref(), format!("temper/{0}/g{0}", goal.task).as_bytes());

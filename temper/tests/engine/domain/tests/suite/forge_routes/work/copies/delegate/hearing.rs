@@ -1,6 +1,7 @@
 //! A copy chat follows the work named by its offers.
 use super::super::super::super::{change_tool, goal_landing};
 use super::*;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 const BOUND_BYTES: usize = 128;
 const WORK_BUDGET: u64 = 200_000;
@@ -75,7 +76,7 @@ pub(in super::super) fn handover(world: &mut World, title: &[u8]) -> (u64, u64) 
     (chat, change)
 }
 
-pub(in super::super) fn producer(world: &mut World, change: u64) -> engine::Assignment {
+pub(in super::super) fn producer(world: &mut World, change: u64) -> ObservedRun {
     let producer = (0..BOUND)
         .find_map(|_| {
             world.tick();
@@ -119,13 +120,13 @@ fn with_goal_way(world: World, offers: &[u8], extra: &[(&[u8], &[u8])]) -> World
     method_world(world, &files)
 }
 
-pub(crate) fn accepted_goal() -> (World, u64, engine::Assignment) {
+pub(crate) fn accepted_goal() -> (World, u64, ObservedRun) {
     let mut world = copy_goal_world(b"offer = ['deliver']", &[]);
     let (chat, run) = accept_goal(&mut world, 180, 181);
     (world, chat, run)
 }
 
-fn accept_goal(world: &mut World, start_key: u8, offer_key: u8) -> (u64, engine::Assignment) {
+fn accept_goal(world: &mut World, start_key: u8, offer_key: u8) -> (u64, ObservedRun) {
     host_stock(world);
     let (chat, _, _) = started(begin_chat(world, start_key, chat_request()), b"chat");
     let run = first_turn(world, chat);

@@ -1,13 +1,12 @@
 //! The brief shares smith's host bound with the rest of its charter.
 #![expect(clippy::disallowed_methods, reason = "fixtures validate the retained UTF-8 prefix")]
 
-use super::{assignment, run};
-use crate::charter;
+use super::{assignment, fixture_charter, run};
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 use temper_protocol_brief::fit_brief;
 
 fn selected() -> run::Charter {
-    let mut selected = charter(&assignment());
+    let mut selected = fixture_charter(&assignment());
     selected.brief.sections = Box::new([
         run::Section { title: b"Task".as_slice().into(), text: b"Keep this task".as_slice().into() },
         run::Section { title: b"CI".as_slice().into(), text: "λ".repeat(300).into_bytes().into_boxed_slice() },

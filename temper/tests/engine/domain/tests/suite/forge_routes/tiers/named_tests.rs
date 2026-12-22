@@ -2,6 +2,7 @@
 use super::*;
 use skein_forge::api::{Answer, Commit, Read};
 use temper_engine_domain_world::host_tool::forge_host_tool;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_temper_dir::CI_TOML;
 
 const READ_CI: &[u8] = b"read_ci";
@@ -15,7 +16,7 @@ const FULL: &[u8] = br"<testsuite>
 </testsuite>";
 const WITH_RESULTS: &[u8] = b"[[tiers]]\nname = 'slow'\nworkflow = 'slow.yml'\nignored = ['docs']\nartifact = 'report'\nformat = 'junit'\nresults = 'results'\n";
 
-fn results_chat(world: World, ci: &[u8]) -> (World, engine::Assignment) {
+fn results_chat(world: World, ci: &[u8]) -> (World, ObservedRun) {
     let hello = protocol::hello_slots(Token::new(7), 2, Box::new([]));
     start_chat_with_files(world, hello, &[(CI_TOML, ci)])
 }
@@ -66,7 +67,7 @@ const RUNNER_SETUP_FAULT: u32 = 1000; // The fake's permille rate for faulting e
 const WHOLE_LOG: &str = "failure: suite.F\nwhole run: remaining tests finished\n";
 const RERUN_LOG: &str = "failure: suite.F\nfailed-test rerun: reproduced in isolation\n";
 
-fn start_triager(world: &mut World) -> engine::Assignment {
+fn start_triager(world: &mut World) -> ObservedRun {
     sign_in(world);
     let mut intent = world.chat(TRIAGE_PROJECT, b"Triage the red tier verdict with read_ci.");
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =

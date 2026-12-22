@@ -2,6 +2,7 @@
 use super::*;
 use forge_top::HoldingState;
 use jig_domain_core::{CoreKey, CoreRecord, Key as Core, Record as Row};
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 #[test]
 fn a_red_told_to_a_goal_is_held_only_on_return() {
@@ -92,8 +93,8 @@ fn park_without_reading_more(world: &mut World, run: &engine::Assignment) {
     world.until(Until::Ready);
 }
 
-fn next_run(world: &mut World, previous: &engine::Assignment) -> engine::Assignment {
-    let newer = |run: &engine::Assignment| run.task == previous.task && run.attempt > previous.attempt;
+fn next_run(world: &mut World, previous: &engine::Assignment) -> ObservedRun {
+    let newer = |run: &ObservedRun| run.task == previous.task && run.attempt > previous.attempt;
     until(world, LANDING_TICKS, "the holding wakes the next run", |world| world.assigned.iter().any(newer));
     world.assigned.iter().find(|run| newer(run)).expect("the next assignment").clone()
 }

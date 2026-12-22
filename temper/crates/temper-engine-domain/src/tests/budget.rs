@@ -164,11 +164,10 @@ fn host_resume(out: Queue<core::Request>) -> core::engine::Resume {
     resume.expect("the host acknowledgement is held")
 }
 
-fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment) {
+fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment, fitted: Box<crate::FittedCharter>) {
     let crate::Assignment {
         requester,
         task,
-        sections,
         saved,
         workstream,
         workspace,
@@ -188,7 +187,7 @@ fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment) {
                 requester,
                 in_work,
                 confined,
-                sections,
+                fitted,
                 saved,
                 workstream,
                 workspace,
@@ -238,7 +237,9 @@ fn prepared_sections_are_counted_until_the_assignment_is_dropped() {
     }]);
     let claim = agent_claim(assignment, Box::new([workspace]), Box::new([]));
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, claim_requests(claim));
-    assert_eq!(domain.held_bytes(), 17);
+    let fitted = &domain.assignment_parts.get(&task).expect("prepared charter").fitted;
+    assert_eq!(fitted.gathered_text_bytes, 17);
+    assert_eq!(domain.held_bytes(), fitted.owned_bytes());
     now(&mut domain, &env, &mut decision, core::engine::Peer::Hosting(Assemble::Dropped { task }));
     assert_eq!(domain.held_bytes(), 0);
 }
@@ -257,14 +258,15 @@ fn dropped_and_released_assignments_release_their_turns_and_sections_once() {
             kind: jig_domain_link::PartKind::Answer,
             body: b"parts".as_slice().into(),
         }]);
-        let bytes = crate::budget::assignment_bytes(&assignment);
-        assert_eq!(bytes, 17);
+        let fitted = super::held_fitted(&assignment, b"12345");
+        let bytes = fitted.owned_bytes() + 12;
+        assert_eq!(crate::budget::assignment_bytes(&assignment, &fitted), bytes);
         domain.hold_bytes(bytes);
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         let mut out = Queue::uncapped();
         match path {
             0 => {
-                keep_assignment(&mut domain, assignment);
+                keep_assignment(&mut domain, assignment, fitted);
                 now(&mut domain, &env, &mut decision, core::engine::Peer::Hosting(Assemble::Dropped { task: 1 }));
                 assert_eq!(domain.held_bytes(), 0);
             }
@@ -272,7 +274,7 @@ fn dropped_and_released_assignments_release_their_turns_and_sections_once() {
                 crate::decision::carry_delivery(
                     &mut decision,
                     &env.limits.journal,
-                    Delivery::Assigned { channel: Token::new(7), assignment: Box::new(assignment) },
+                    Delivery::Assigned { channel: Token::new(7), assignment: Box::new(assignment), fitted },
                 );
                 assert_eq!(domain.held_bytes(), bytes, "a move into the decision changes nothing");
                 crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
@@ -288,6 +290,7 @@ fn dropped_and_released_assignments_release_their_turns_and_sections_once() {
                 out.push(crate::boundary::delivery_output(Delivery::Assigned {
                     channel: Token::new(7),
                     assignment: Box::new(assignment),
+                    fitted,
                 }));
                 crate::domain::stage_now(&mut domain, &mut out);
                 assert_eq!(domain.held_bytes(), bytes, "the journal door still owns the assignment");

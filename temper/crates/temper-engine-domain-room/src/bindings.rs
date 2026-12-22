@@ -96,6 +96,14 @@ impl ModelRoutes {
         None
     }
 
+    /// Allocation behind the sparse route list.
+    #[must_use]
+    pub fn owned_bytes(&self) -> u64 {
+        let cells = skein_lib::len_u64(self.carried.len());
+        let cell = skein_lib::len_u64(size_of::<CarriedRoute>());
+        cells.checked_mul(cell).expect("owned route cells fit u64")
+    }
+
     /// Each selected route adds at most one cell per retained policy alternative.
     #[must_use]
     pub const fn carried_count(&self) -> usize {

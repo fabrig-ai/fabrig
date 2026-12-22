@@ -5,12 +5,13 @@ use super::*;
 use jig_domain_core::test_access;
 use skein_forge::api::{Error, Read};
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_worker_wire::v1::{self, Record as WorkerRecord};
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
 
-pub(super) fn goal(turn: bool, update: bool) -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn goal(turn: bool, update: bool) -> (World, ObservedRun, Box<[u8]>) {
     goal_after(turn, update, Some(forge_top::DotGoal::Goal), |_| {})
 }
 
@@ -19,7 +20,7 @@ pub(super) fn goal_after(
     update: bool,
     ownership: Option<forge_top::DotGoal>,
     before_goal: impl FnOnce(&mut World),
-) -> (World, engine::Assignment, Box<[u8]>) {
+) -> (World, ObservedRun, Box<[u8]>) {
     let rules = Box::new([engine::LandingRule {
         sets: Box::new([]),
         connector: 0,

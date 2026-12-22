@@ -3,6 +3,7 @@ use super::super::{goal_landing, reviews, tiers};
 use super::*;
 use jig_domain_core::{documents, reads};
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_world::observed_run::ObservedRun;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
 const SLOTS: u32 = 3; // Two goal runs and one producer, review or prepare job.
@@ -50,7 +51,7 @@ fn hello_prepare_with_bounds(slots: u32, message_bytes: u32) -> engine::Event {
     event
 }
 
-fn goal(world: &mut World, key: u8, words: &[u8]) -> engine::Assignment {
+fn goal(world: &mut World, key: u8, words: &[u8]) -> ObservedRun {
     let run =
         walking::goal(world, key, words, jig_test_profile::fixtures::Goal { budget: 200, priority: 3, deadline: None });
     let answer = &world.work_answers.as_ref().expect("goal start receipt").last().expect("started").1;

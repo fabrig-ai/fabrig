@@ -2,6 +2,7 @@
 use super::*;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_link::EndpointBound;
+use temper_engine_domain_world::observed_run::ObservedRun;
 
 use jig_domain_core::{documents, reads};
 use temper_engine_domain_world::forge_routes::box_limits;
@@ -110,11 +111,11 @@ fn defaults() -> jig_domain_core::settings::Defaults {
     defaults
 }
 
-fn world_with(defaults: &jig_domain_core::settings::Defaults) -> (World, engine::Assignment) {
+fn world_with(defaults: &jig_domain_core::settings::Defaults) -> (World, ObservedRun) {
     started_world(World::configured_stock_limits(defaults, &model(), &box_limits()), defaults)
 }
 
-fn started_world(world: World, defaults: &jig_domain_core::settings::Defaults) -> (World, engine::Assignment) {
+fn started_world(world: World, defaults: &jig_domain_core::settings::Defaults) -> (World, ObservedRun) {
     started_world_with_words(world, defaults, WORK_WORDS, StartAs::Coordinator)
 }
 
@@ -123,7 +124,7 @@ fn started_world_with_words(
     defaults: &jig_domain_core::settings::Defaults,
     words: &[u8],
     mode: StartAs,
-) -> (World, engine::Assignment) {
+) -> (World, ObservedRun) {
     use temper_engine_domain_world::starting;
     // Two slots let a caller delegate before it parks; no actor needs a third.
     const SLOTS: u32 = 2;
@@ -199,7 +200,7 @@ fn start_legacy_chat(
     defaults: &jig_domain_core::settings::Defaults,
     key: u8,
     words: &[u8],
-) -> engine::Assignment {
+) -> ObservedRun {
     // jig's Creating fixture supplies authority but hard-codes its own chat contract
     // and ending. Apply the stock template's fields instead of inheriting those.
     let intent = world.chat(PROJECT, words);
@@ -238,7 +239,7 @@ fn start_legacy_chat(
     )
 }
 
-fn stock_world() -> (World, engine::Assignment) {
+fn stock_world() -> (World, ObservedRun) {
     world_with(&defaults())
 }
 
@@ -263,7 +264,7 @@ fn record(world: &World, task: u64) -> &tasks::TaskRecord {
     panic!("task {task} has no durable row");
 }
 
-fn admitted(world: &World, task: u64) -> engine::Assignment {
+fn admitted(world: &World, task: u64) -> ObservedRun {
     let row = record(world, task);
     assert!(
         !matches!(row.phase, tasks::Phase::Held { .. }),
@@ -558,7 +559,7 @@ fn agree_plan(world: &mut World, owner: u64, work: &engine::Assignment) {
     );
 }
 
-fn owner_turn(world: &mut World, owner: u64) -> engine::Assignment {
+fn owner_turn(world: &mut World, owner: u64) -> ObservedRun {
     if !matches!(record(world, owner).phase, tasks::Phase::Active(tasks::Active::Running { .. })) {
         review_person(
             world,
@@ -851,7 +852,7 @@ fn ask_plan(world: &mut World, target: u64, work: &engine::Assignment) -> u64 {
     message
 }
 
-fn accepted_chat_work(defaults: &jig_domain_core::settings::Defaults) -> (World, u64, engine::Assignment) {
+fn accepted_chat_work(defaults: &jig_domain_core::settings::Defaults) -> (World, u64, ObservedRun) {
     use temper_engine_domain_world::starting;
     let world = World::configured_stock_limits(defaults, &model(), &box_limits());
     let (mut world, chat) = started_world_with_words(world, defaults, WORK_WORDS, StartAs::Copy);
@@ -877,7 +878,7 @@ fn accepted_chat_work(defaults: &jig_domain_core::settings::Defaults) -> (World,
     (world, chat.task, work)
 }
 
-fn questioning_chat_work() -> (World, engine::Assignment, engine::Assignment, u64) {
+fn questioning_chat_work() -> (World, ObservedRun, ObservedRun, u64) {
     let (mut world, chat, work) = accepted_chat_work(&defaults());
     let question = ask_plan(&mut world, chat, &work);
     for _ in 0..STEPS {

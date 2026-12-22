@@ -76,7 +76,7 @@ fn stock_run_policies_fit_the_engines_assignment_bound() {
     }
 }
 
-fn first_assignment(charter: u32, template: u32) -> engine::Assignment {
+fn first_charter(charter: u32, template: u32) -> run::Charter {
     let (config, limits, parsed) = stock_config();
     let budget = config.core.defaults.policies.get(&1).expect("stock policy").policy.period_spend;
     let template = config
@@ -135,7 +135,7 @@ fn first_assignment(charter: u32, template: u32) -> engine::Assignment {
         kinds: Box::new([]),
     }));
     driver.settle();
-    let assignment = driver.last_assignment();
+    let assignment = driver.last_run();
     driver.answer(
         CHANNEL,
         assignment.task,
@@ -145,7 +145,7 @@ fn first_assignment(charter: u32, template: u32) -> engine::Assignment {
         engine::Parts::none(),
     );
     driver.settle();
-    assignment
+    assignment.fitted.charter
 }
 
 // Keep the Claude Code shape on its program source.
@@ -380,10 +380,9 @@ fn declarations(
 
 #[test]
 fn asks_first_request_fits_both_shapes() {
-    let assignment = first_assignment(ASKING_CHARTER, ASKING_TEMPLATE);
+    let charter = first_charter(ASKING_CHARTER, ASKING_TEMPLATE);
     let configuration = fixtures::stock_configuration(TOOL_PAYLOAD, OUTPUT_TOKENS).expect("stock agent bounds");
     let limits = configuration.service.limits.domain.run;
-    let charter = temper_engine_smith::charter(&assignment);
     let non_brief = limits
         .host_part
         .checked_sub(u64::from(run::brief_room(&charter, None, &limits).expect("stock host part")))
