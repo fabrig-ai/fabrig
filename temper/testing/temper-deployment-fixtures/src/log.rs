@@ -1,4 +1,4 @@
-//! Commit frames in a fixture's map log (skein/docs/design/data/kv.md, 3).
+//! Commit frames in a fixture's map log (skein/docs/design/data/kv-files.md, "A commit frame").
 use jig_protocol_store::transcripts;
 use skein_kv::Op;
 use skein_lib::Reader;
