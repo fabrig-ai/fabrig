@@ -93,14 +93,14 @@ fn a_starting_inbox_preserves_word_order_and_envelopes() {
 
 #[test]
 fn a_starting_result_reserves_raised_lines_within_sender_room() {
+    const SENDER: &[u8] = b"19";
+    const WORDS: &[u8] = b"Result from task 19:\nrrrrrrrr\n[56 bytes cut]\n\nRaised:\n- a\n- b";
+    const ROOM: usize = SENDER.len() + WORDS.len();
     let report = word(
         REPORT,
         tasks::Party::Task(REPORTER),
         tasks::MessageKind::Result(tasks::ResultKind::Report { raised: b"a\nb".as_slice().into() }),
         &[b'r'; 64],
     );
-    const SENDER: &[u8] = b"19";
-    const WORDS: &[u8] = b"Result from task 19:\nrrrrrrrr\n[56 bytes cut]\n\nRaised:\n- a\n- b";
-    const ROOM: usize = SENDER.len() + WORDS.len();
     assert_eq!(messages(RECEIVER, &[report], ROOM).as_ref(), [message(REPORT, SENDER, WORDS, false)]);
 }

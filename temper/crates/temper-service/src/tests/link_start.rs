@@ -325,15 +325,10 @@ fn check_start(
             };
             let (frame_bytes, whole) = frame.unwrap();
             assert_eq!(bytes, frame_bytes, "{profile:?} {part:?}+{extra}: fitted frame bytes");
-            assert_assignment(joint.assignments.get(0).unwrap(), expected, whole, settings);
+            let seen = joint.assignments.get(0).unwrap();
+            assert_assignment(seen, expected, whole, settings);
             if let Part::Charter = part {
-                assert_charter(
-                    &joint.assignments.get(0).unwrap().assignment.charter,
-                    assignment,
-                    workers,
-                    limits.charter_bytes,
-                    extra,
-                );
+                assert_charter(&seen.assignment.charter, assignment, workers, limits.charter_bytes, extra);
             }
             assert_eq!(joint.items.get(0), expected_items.as_ref(), "the whole workspace reaches the worker root");
             assert!(joint.answers.is_empty());

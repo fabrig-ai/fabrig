@@ -11,10 +11,10 @@ const ROLE_START_MEMBERS: [&[u8]; 4] = [b"way", b"ci", b"up_to_date", b"approval
 fn declarations() -> Box<[Spec]> {
     let mut specs = List::uncapped();
     for spec in SPECS {
-        assert!(specs.push(spec).is_ok());
+        specs.push(spec).expect("room for the tool declaration");
     }
     for spec in [PLAN_CHANGE, ASK_PROPOSE_SETTINGS] {
-        assert!(specs.push(spec).is_ok());
+        specs.push(spec).expect("room for the tool declaration");
     }
     specs.into_boxed()
 }

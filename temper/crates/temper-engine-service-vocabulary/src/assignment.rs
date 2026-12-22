@@ -427,6 +427,7 @@ mod tests {
     }
 
     #[test]
+    #[expect(clippy::disallowed_methods, reason = "the test checks the bound notices in a valid UTF-8 reply")]
     fn a_recovered_compare_uses_the_assignment_reply_and_forge_bounds() {
         use crate::tests::fixtures;
         use skein_forge::api;
